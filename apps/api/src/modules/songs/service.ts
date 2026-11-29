@@ -1,0 +1,378 @@
+import {
+  isPaidSong,
+  normalizeTitle,
+  songLangs,
+  songTags,
+  type PaginatedResult,
+  type SongSource,
+} from '@songlist/shared'
+import { and, asc, eq, isNull, like, max, ne, or } from 'drizzle-orm'
+import type { AppDb } from '../../db/client'
+import { songs, streamers, type SongRow } from '../../db/schema'
+import type { AppDeps } from '../../deps'
+import { AppError } from '../../lib/errors'
+import { withStreamerLock } from '../../lib/lock'
+import { bumpDataRev } from '../../lib/rev'
+import { nowIso, today } from '../../lib/time'
+import type { ReorderInput, SongCreateInput, SongListQuery, SongPatchInput } from './schemas'
+
+export interface SongDto {
+  id: number
+  position: number
+  title: string
+  singer: string
+  lang: string
+  genre: string
+  sc: string | null
+  paid: string | null
+  remark: string | null
+  video: string | null
+  source: SongSource
+  fieldProvenance: Record<string, string>
+  deletedAt: string | null
+  updatedAt: string
+}
+
+export interface DuplicateTitleWarning {
+  code: 'DUPLICATE_TITLE'
+  songIds: number[]
+}
+
+function parseProvenance(raw: string): Record<string, string> {
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+export function toSongDto(row: SongRow): SongDto {
+  return {
+    id: row.id,
+    position: row.position,
+    title: row.title,
+    singer: row.singer,
+    lang: row.lang,
+    genre: row.genre,
+    sc: row.sc,
+    paid: row.paid,
+    remark: row.remark,
+    video: row.video,
+    source: row.source as SongSource,
+    fieldProvenance: parseProvenance(row.fieldProvenance),
+    deletedAt: row.deletedAt,
+    updatedAt: row.updatedAt,
+  }
+}
+
+function findSameTitleIds(
+  db: AppDb,
+  streamerId: string,
+  normalizedTitle: string,
+  excludeSongId: number,
+): number[] {
+  return db
+    .select({ id: songs.id })
+    .from(songs)
+    .where(
+      and(
+        eq(songs.streamerId, streamerId),
+        eq(songs.normalizedTitle, normalizedTitle),
+        isNull(songs.deletedAt),
+        ne(songs.id, excludeSongId),
+      ),
+    )
+    .all()
+    .map((r) => r.id)
+}
+
+function buildManualProvenance(input: SongCreateInput): Record<string, string> {
+  const prov: Record<string, string> = { title: 'manual' }
+  const keys = ['singer', 'lang', 'genre', 'sc', 'paid', 'remark', 'video'] as const
+  for (const key of keys) {
+    const val = input[key]
+    if (val !== undefined && val !== null && val !== '') {
+      prov[key] = 'manual'
+    }
+  }
+  return prov
+}
+
+export function listSongs(
+  db: AppDb,
+  streamerId: string,
+  query: SongListQuery,
+): PaginatedResult<SongDto> {
+  const conditions = [eq(songs.streamerId, streamerId)]
+  if (!query.includeDeleted) {
+    conditions.push(isNull(songs.deletedAt))
+  }
+  if (query.keyword && query.keyword.length > 0) {
+    const pattern = `%${query.keyword}%`
+    conditions.push(or(like(songs.title, pattern), like(songs.singer, pattern))!)
+  }
+
+  let rows = db
+    .select()
+    .from(songs)
+    .where(and(...conditions))
+    .orderBy(asc(songs.position), asc(songs.id))
+    .all()
+
+  // 标签筛选在应用层按分隔符拆分过滤，避免 LIKE '%tag%' 误匹配
+  if (query.tagKind === 'paid') {
+    rows = rows.filter((r) => isPaidSong(r))
+  } else if (query.tagKind === 'free') {
+    rows = rows.filter((r) => !isPaidSong(r))
+  } else if (query.tagKind === 'language' && query.tag) {
+    rows = rows.filter((r) => songLangs(r).includes(query.tag!))
+  } else if (query.tagKind === 'genre' && query.tag) {
+    rows = rows.filter((r) => songTags(r).includes(query.tag!))
+  } else if (query.tag) {
+    rows = rows.filter(
+      (r) => songTags(r).includes(query.tag!) || songLangs(r).includes(query.tag!),
+    )
+  }
+
+  const total = rows.length
+  const offset = (query.page - 1) * query.pageSize
+  const items = rows.slice(offset, offset + query.pageSize).map(toSongDto)
+
+  return {
+    items,
+    total,
+    page: query.page,
+    pageSize: query.pageSize,
+  }
+}
+
+export async function createSong(
+  deps: AppDeps,
+  streamerId: string,
+  input: SongCreateInput,
+): Promise<{ song: SongDto; warnings: DuplicateTitleWarning[] }> {
+  return withStreamerLock(streamerId, () => {
+    const title = input.title.trim()
+    const normalized = normalizeTitle(title)
+    const now = nowIso()
+
+    const maxPosRow = deps.db
+      .select({ max: max(songs.position) })
+      .from(songs)
+      .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
+      .get()
+    const nextPos = (maxPosRow?.max ?? 0) + 10
+
+    const created = deps.db.transaction((tx) => {
+      const row = tx
+        .insert(songs)
+        .values({
+          streamerId,
+          position: nextPos,
+          title,
+          normalizedTitle: normalized,
+          singer: input.singer ?? '',
+          lang: input.lang ?? '',
+          genre: input.genre ?? '',
+          sc: input.sc ?? null,
+          paid: input.paid ?? null,
+          remark: input.remark ?? null,
+          video: input.video ?? null,
+          source: 'manual',
+          fieldProvenance: JSON.stringify(buildManualProvenance(input)),
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+        .get()
+
+      bumpDataRev(tx, streamerId, { songsUpdatedAt: today() })
+      return row
+    })
+
+    const duplicates = findSameTitleIds(deps.db, streamerId, normalized, created.id)
+    return {
+      song: toSongDto(created),
+      warnings: duplicates.length > 0 ? [{ code: 'DUPLICATE_TITLE', songIds: duplicates }] : [],
+    }
+  })
+}
+
+export async function updateSong(
+  deps: AppDeps,
+  streamerId: string,
+  songId: number,
+  input: SongPatchInput,
+): Promise<{ song: SongDto; warnings: DuplicateTitleWarning[] }> {
+  return withStreamerLock(streamerId, () => {
+    const existing = deps.db
+      .select()
+      .from(songs)
+      .where(and(eq(songs.id, songId), eq(songs.streamerId, streamerId)))
+      .get()
+    if (!existing) {
+      throw new AppError('NOT_FOUND', 404, '歌曲不存在')
+    }
+
+    const provenance = parseProvenance(existing.fieldProvenance)
+    const updates: Partial<typeof songs.$inferInsert> = { updatedAt: nowIso() }
+
+    if (input.title !== undefined) {
+      const trimmed = input.title.trim()
+      if (!trimmed) {
+        throw new AppError('VALIDATION_ERROR', 400, '歌名不能为空', { field: 'title' })
+      }
+      updates.title = trimmed
+      updates.normalizedTitle = normalizeTitle(trimmed)
+      provenance.title = 'manual'
+    }
+    if (input.singer !== undefined) {
+      updates.singer = input.singer
+      provenance.singer = 'manual'
+    }
+    if (input.lang !== undefined) {
+      updates.lang = input.lang
+      provenance.lang = 'manual'
+    }
+    if (input.genre !== undefined) {
+      updates.genre = input.genre
+      provenance.genre = 'manual'
+    }
+    if (input.sc !== undefined) {
+      updates.sc = input.sc
+      provenance.sc = 'manual'
+    }
+    if (input.paid !== undefined) {
+      updates.paid = input.paid
+      provenance.paid = 'manual'
+    }
+    if (input.remark !== undefined) {
+      updates.remark = input.remark
+      provenance.remark = 'manual'
+    }
+    if (input.video !== undefined) {
+      updates.video = input.video
+      provenance.video = 'manual'
+    }
+
+    updates.fieldProvenance = JSON.stringify(provenance)
+
+    const updated = deps.db.transaction((tx) => {
+      const row = tx
+        .update(songs)
+        .set(updates)
+        .where(and(eq(songs.id, songId), eq(songs.streamerId, streamerId)))
+        .returning()
+        .get()
+
+      bumpDataRev(tx, streamerId, { songsUpdatedAt: today() })
+      return row!
+    })
+
+    const duplicates = findSameTitleIds(deps.db, streamerId, updated.normalizedTitle, updated.id)
+    return {
+      song: toSongDto(updated),
+      warnings: duplicates.length > 0 ? [{ code: 'DUPLICATE_TITLE', songIds: duplicates }] : [],
+    }
+  })
+}
+
+export async function softDeleteSong(
+  deps: AppDeps,
+  streamerId: string,
+  songId: number,
+): Promise<void> {
+  return withStreamerLock(streamerId, () => {
+    const existing = deps.db
+      .select({ id: songs.id })
+      .from(songs)
+      .where(and(eq(songs.id, songId), eq(songs.streamerId, streamerId)))
+      .get()
+    if (!existing) {
+      throw new AppError('NOT_FOUND', 404, '歌曲不存在')
+    }
+
+    const now = nowIso()
+    deps.db.transaction((tx) => {
+      tx.update(songs)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(and(eq(songs.id, songId), eq(songs.streamerId, streamerId)))
+        .run()
+      bumpDataRev(tx, streamerId, { songsUpdatedAt: today() })
+    })
+  })
+}
+
+export async function restoreSong(
+  deps: AppDeps,
+  streamerId: string,
+  songId: number,
+): Promise<SongDto> {
+  return withStreamerLock(streamerId, () => {
+    const existing = deps.db
+      .select({ id: songs.id })
+      .from(songs)
+      .where(and(eq(songs.id, songId), eq(songs.streamerId, streamerId)))
+      .get()
+    if (!existing) {
+      throw new AppError('NOT_FOUND', 404, '歌曲不存在')
+    }
+
+    const updated = deps.db.transaction((tx) => {
+      const row = tx
+        .update(songs)
+        .set({ deletedAt: null, updatedAt: nowIso() })
+        .where(and(eq(songs.id, songId), eq(songs.streamerId, streamerId)))
+        .returning()
+        .get()
+      bumpDataRev(tx, streamerId, { songsUpdatedAt: today() })
+      return row!
+    })
+
+    return toSongDto(updated)
+  })
+}
+
+export async function reorderSongs(
+  deps: AppDeps,
+  streamerId: string,
+  input: ReorderInput,
+): Promise<{ updated: number; dataRev: number }> {
+  return withStreamerLock(streamerId, () => {
+    const active = deps.db
+      .select({ id: songs.id })
+      .from(songs)
+      .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
+      .all()
+
+    const activeSet = new Set(active.map((a) => a.id))
+    const uniqueInput = new Set(input.orderedIds)
+
+    if (
+      input.orderedIds.length !== active.length
+      || uniqueInput.size !== input.orderedIds.length
+      || input.orderedIds.some((id) => !activeSet.has(id))
+    ) {
+      throw new AppError('VALIDATION_ERROR', 422, '排序列表必须不多不少覆盖全部未删除歌曲')
+    }
+
+    const now = nowIso()
+    const dataRev = deps.db.transaction((tx) => {
+      input.orderedIds.forEach((id, idx) => {
+        tx.update(songs)
+          .set({ position: (idx + 1) * 10, updatedAt: now })
+          .where(and(eq(songs.id, id), eq(songs.streamerId, streamerId)))
+          .run()
+      })
+      bumpDataRev(tx, streamerId, { songsUpdatedAt: today() })
+      return tx
+        .select({ dataRev: streamers.dataRev })
+        .from(streamers)
+        .where(eq(streamers.id, streamerId))
+        .get()!.dataRev
+    })
+
+    return { updated: input.orderedIds.length, dataRev }
+  })
+}

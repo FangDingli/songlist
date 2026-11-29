@@ -31,25 +31,23 @@ const columns: TableColumnsType<DemoSong> = [
 ]
 
 const fileList = ref<UploadFile[]>([])
-const helloName = ref('主播')
-const helloResult = ref('')
-const helloLoading = ref(false)
+const healthResult = ref('')
+const healthLoading = ref(false)
 
 async function handlePingApi() {
-  helloLoading.value = true
+  healthLoading.value = true
   try {
-    const { data, error } = await apiClient.api.hello.post({ name: helloName.value })
+    const { data, error } = await apiClient.api.health.get()
     if (error) {
       message.error(`接口返回错误：${error.status}`)
       return
     }
-    // 此处 data.greeting 由 Eden treaty 端到端推导为 string
-    helloResult.value = `${data.greeting}（${data.shared}）`
-    message.success(helloResult.value)
+    healthResult.value = `API 正常 · v${data.version} · DB=${data.db}`
+    message.success(healthResult.value)
   } catch {
     message.error('无法连接 API（请先启动 bun run dev:api）')
   } finally {
-    helloLoading.value = false
+    healthLoading.value = false
   }
 }
 
@@ -138,13 +136,12 @@ function beforeUpload(file: UploadFile) {
         </a-upload-dragger>
       </a-card>
 
-      <a-card title="P0-4 Elysia + Zod + Eden 类型联调验证" size="small">
+      <a-card title="API 联调验证（Eden treaty）" size="small">
         <a-space>
-          <a-input v-model:value="helloName" placeholder="输入名称" class="w-48" />
-          <a-button type="primary" :loading="helloLoading" @click="handlePingApi">
-            调用 POST /api/hello
+          <a-button type="primary" :loading="healthLoading" @click="handlePingApi">
+            调用 GET /api/health
           </a-button>
-          <span v-if="helloResult" class="text-sm">{{ helloResult }}</span>
+          <span v-if="healthResult" class="text-sm">{{ healthResult }}</span>
         </a-space>
       </a-card>
     </main>
