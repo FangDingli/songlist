@@ -2,5 +2,6 @@ import { createApp } from 'vue'
 import 'virtual:uno.css'
 import 'antdv-next/dist/reset.css'
 import App from './App.vue'
+import { router } from './router'
 
-createApp(App).mount('#app')
+createApp(App).use(router).mount('#app')

@@ -14,7 +14,8 @@
     "@elysiajs/eden": "^1.4.9",
     "@songlist/shared": "workspace:*",
     "antdv-next": "^1.8.3",
-    "vue": "^3.5.44"
+    "vue": "^3.5.44",
+    "vue-router": "^5.5.3"
   },
   "devDependencies": {
     "@antdv-next/auto-import-resolver": "^1.2.0",
