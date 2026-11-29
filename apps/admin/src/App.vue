@@ -4,6 +4,7 @@ import { message, type TableColumnsType, type UploadFile } from 'antdv-next'
 import zhCN from 'antdv-next/locale/zh_CN'
 import { InboxOutlined, PlusOutlined } from '@antdv-next/icons'
 import { SHARED_PACKAGE_NAME } from '@songlist/shared'
+import { apiClient } from './api/client'
 
 interface DemoSong {
   key: number
@@ -30,6 +31,27 @@ const columns: TableColumnsType<DemoSong> = [
 ]
 
 const fileList = ref<UploadFile[]>([])
+const helloName = ref('主播')
+const helloResult = ref('')
+const helloLoading = ref(false)
+
+async function handlePingApi() {
+  helloLoading.value = true
+  try {
+    const { data, error } = await apiClient.api.hello.post({ name: helloName.value })
+    if (error) {
+      message.error(`接口返回错误：${error.status}`)
+      return
+    }
+    // 此处 data.greeting 由 Eden treaty 端到端推导为 string
+    helloResult.value = `${data.greeting}（${data.shared}）`
+    message.success(helloResult.value)
+  } catch {
+    message.error('无法连接 API（请先启动 bun run dev:api）')
+  } finally {
+    helloLoading.value = false
+  }
+}
 
 function handleAdd() {
   const title = formState.title.trim()
@@ -114,6 +136,16 @@ function beforeUpload(file: UploadFile) {
           </p>
           <p class="text-base m-0">点击或拖拽文件到此区域验证 Upload 组件</p>
         </a-upload-dragger>
+      </a-card>
+
+      <a-card title="P0-4 Elysia + Zod + Eden 类型联调验证" size="small">
+        <a-space>
+          <a-input v-model:value="helloName" placeholder="输入名称" class="w-48" />
+          <a-button type="primary" :loading="helloLoading" @click="handlePingApi">
+            调用 POST /api/hello
+          </a-button>
+          <span v-if="helloResult" class="text-sm">{{ helloResult }}</span>
+        </a-space>
       </a-card>
     </main>
   </a-config-provider>

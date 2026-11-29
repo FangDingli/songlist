@@ -1,4 +1,9 @@
-import { SHARED_PACKAGE_NAME } from '@songlist/shared'
+import { createApp } from './app'
 
-/** 后端 API 启动入口（阶段 0 骨架占位） */
-export const apiReady = Boolean(SHARED_PACKAGE_NAME)
+const host = Bun.env.HOST ?? '127.0.0.1'
+const port = Number(Bun.env.PORT ?? 3000)
+
+const app = createApp()
+app.listen({ hostname: host, port })
+
+console.log(`songlist api listening on http://${host}:${port}`)
