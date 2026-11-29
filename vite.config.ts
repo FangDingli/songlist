@@ -90,6 +90,11 @@ function localData(): Plugin {
 
 export default defineConfig({
   plugins: [vue(), UnoCSS(), localData()],
+  server: {
+    // 观众站固定 5174，避免与管理后台（5173，对应 .env APP_ORIGIN）抢端口或 IPv4/IPv6 串台
+    port: 5174,
+    strictPort: true,
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
