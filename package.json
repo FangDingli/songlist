@@ -3,12 +3,28 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite --host",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "deploy": "vue-tsc --noEmit && vite build && wrangler deploy",
-    "studio": "node scripts/studio.mjs"
+    "studio": "node scripts/studio.mjs",
+    "dev:api": "bun --filter @songlist/api dev",
+    "dev:admin": "bun --filter @songlist/admin dev",
+    "db:generate": "bun --filter @songlist/api db:generate",
+    "db:migrate": "bun --filter @songlist/api db:migrate",
+    "db:seed": "bun --filter @songlist/api db:seed",
+    "cli:create-admin": "bun --filter @songlist/api create-admin",
+    "test": "bun test",
+    "test:parity": "bun --filter @songlist/api test:parity",
+    "typecheck": "bun --filter @songlist/shared typecheck && bun --filter @songlist/api typecheck && bun --filter @songlist/admin typecheck",
+    "build:admin": "bun --filter @songlist/admin build",
+    "publish:local": "bun --filter @songlist/api publish:local",
+    "backup": "bun --filter @songlist/api backup"
   },
   "dependencies": {
     "@vueuse/core": "^15.0.0",

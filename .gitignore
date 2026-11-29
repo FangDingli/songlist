@@ -15,3 +15,9 @@ data-local/
 .workbuddy/
 .publish-tmp/
 .wrangler/
+
+# 后台开发运行数据与项目内 Bun 缓存
+.env
+.bun-cache/
+data/
+data-publish/

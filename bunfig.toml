@@ -1,0 +1,7 @@
+[install]
+# 扁平真实 node_modules，避免 isolated 的 node_modules/.bun 符号链接结构
+linker = "hoisted"
+
+[install.cache]
+# 下载缓存留在项目目录内，不使用磁盘级全局缓存
+dir = "./.bun-cache"
