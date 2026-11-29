@@ -1,8 +1,19 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import UnoCSS from 'unocss/vite'
+import Components from 'unplugin-vue-components/vite'
+import { AntdvNextResolver } from '@antdv-next/auto-import-resolver'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    UnoCSS(),
+    Components({
+      // antdv-next/global 已声明全局组件类型，关闭 dts 生成避免产生冗余文件
+      dts: false,
+      resolvers: [AntdvNextResolver({ resolveIcons: true })],
+    }),
+  ],
   server: {
     port: 5173,
     proxy: {
