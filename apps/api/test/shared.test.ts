@@ -1,0 +1,184 @@
+import { describe, expect, test } from 'bun:test'
+import {
+  deriveSeed,
+  isPaidSong,
+  isValidStreamerId,
+  normalizeAlias,
+  normalizeId,
+  normalizeTitle,
+  songLangs,
+  songTags,
+} from '@songlist/shared'
+import { AppError } from '../src/lib/errors'
+import { sha256, stableStringify } from '../src/lib/hash'
+import { tryWithLock, withLock } from '../src/lib/lock'
+import { assertStrongPassword } from '../src/lib/password'
+import { buildPublishedConfig, projectSong } from '../src/modules/publish/projection'
+import type { SongRow, StreamerRow } from '../src/db/schema'
+
+describe('共享纯函数与工具单元测试', () => {
+  test('normalizeTitle 处理全半角、大小写、连续空白与零宽字符', () => {
+    expect(normalizeTitle('  ＡＢＣ\u200B  Def  ')).toBe('abc def')
+    expect(normalizeTitle('晴天（Live）')).toBe('晴天(live)')
+    expect(normalizeTitle('')).toBe('')
+  })
+
+  test('normalizeId 与 isValidStreamerId 校验合法 slug 与保留段', () => {
+    expect(normalizeId('  Shio-01 ')).toBe('shio-01')
+    expect(isValidStreamerId('shio')).toBe(true)
+    expect(isValidStreamerId('SHIO-2')).toBe(true)
+    expect(isValidStreamerId('api')).toBe(false)
+    expect(isValidStreamerId('admin')).toBe(false)
+    expect(isValidStreamerId('鸡蛋饼')).toBe(false)
+    expect(isValidStreamerId('a_b')).toBe(false)
+    expect(isValidStreamerId('a'.repeat(33))).toBe(false)
+    expect(normalizeAlias('  鸡蛋饼  ')).toBe('鸡蛋饼')
+  })
+
+  test('songTags / songLangs / isPaidSong 与观众侧语义一致', () => {
+    expect(songTags({ genre: '流行;摇滚、民谣/流行' })).toEqual(['流行', '摇滚', '民谣'])
+    expect(songTags({ genre: '' })).toEqual([])
+    expect(songLangs({ lang: '闽南话+国语＋日语/国语' })).toEqual(['闽南话', '国语', '日语'])
+    expect(isPaidSong({ paid: '舰长', sc: null })).toBe(true)
+    expect(isPaidSong({ paid: null, sc: '30' })).toBe(true)
+    expect(isPaidSong({ paid: null, sc: '0' })).toBe(false)
+    expect(isPaidSong({ paid: '', sc: null })).toBe(false)
+  })
+
+  test('deriveSeed 保留中性色并调整浅淡种子色', () => {
+    expect(deriveSeed('#888888')).toBe('#888888')
+    const adjusted = deriveSeed('#f8e8d4')
+    expect(adjusted).toMatch(/^#[0-9a-f]{6}$/)
+    expect(adjusted).not.toBe('#f8e8d4')
+  })
+
+  test('stableStringify + sha256 对不同键序生成相同摘要', () => {
+    const a = { b: 2, a: 1, nested: { y: true, x: false } }
+    const b = { nested: { x: false, y: true }, a: 1, b: 2 }
+    expect(stableStringify(a)).toBe(stableStringify(b))
+    expect(sha256(stableStringify(a))).toBe(sha256(stableStringify(b)))
+  })
+
+  test('assertStrongPassword 拒绝过短、等于 UID、与旧密码相同及常见弱密码', () => {
+    expect(() => assertStrongPassword('short123', { uid: '123456' })).toThrow(AppError)
+    expect(() => assertStrongPassword('1234567890', { uid: '1234567890' })).toThrow(AppError)
+    expect(() => assertStrongPassword('password123', { uid: '999999' })).toThrow(AppError)
+    expect(() =>
+      assertStrongPassword('ValidStrongPass!1', { uid: '999999', currentPassword: 'ValidStrongPass!1' }),
+    ).toThrow(AppError)
+    expect(() => assertStrongPassword('ValidStrongPass!2', { uid: '999999' })).not.toThrow()
+  })
+
+  test('projectSong 过滤内部字段与空值，sc=0 省略', () => {
+    const row: SongRow = {
+      id: 99,
+      streamerId: 'shio',
+      position: 10,
+      title: '晴天',
+      normalizedTitle: '晴天',
+      singer: '周杰伦',
+      lang: '国语',
+      genre: '流行',
+      sc: '0',
+      paid: '',
+      remark: '降调',
+      video: null,
+      source: 'manual',
+      fieldProvenance: '{"title":"manual"}',
+      deletedAt: null,
+      createdAt: '2026-11-29T00:00:00.000Z',
+      updatedAt: '2026-11-29T00:00:00.000Z',
+    }
+    const projected = projectSong(row)
+    expect(projected).toEqual({
+      title: '晴天',
+      singer: '周杰伦',
+      lang: '国语',
+      genre: '流行',
+      remark: '降调',
+    })
+    expect('id' in projected).toBe(false)
+    expect('sc' in projected).toBe(false)
+    expect('source' in projected).toBe(false)
+  })
+
+  test('buildPublishedConfig 派生 uid/userProfileUrl/liveUrl/bg 并省略默认值', () => {
+    const streamer: StreamerRow = {
+      id: 'shio',
+      accountId: 1,
+      displayOrder: 10,
+      title: '溪璐歌单',
+      subtitle: null,
+      avatar: null,
+      avatarManual: 0,
+      mobileCols: 1,
+      orderTemplate: '点歌 {title}',
+      liveroomId: '32408436',
+      favicon: null,
+      theme: '#1677FF',
+      themeForced: 0,
+      songsUpdatedAt: '2026-11-29',
+      dataRev: 3,
+      publishedRev: 2,
+      publishedConfigJson: null,
+      lastPublishedAt: null,
+      createdAt: '2026-11-29T00:00:00.000Z',
+      updatedAt: '2026-11-29T00:00:00.000Z',
+    }
+    const cfg = buildPublishedConfig({
+      streamer,
+      accountUid: '123456',
+      aliases: [],
+      activeBg: null,
+      publicBaseUrl: '',
+    })
+    expect(cfg).toEqual({
+      title: '溪璐歌单',
+      orderTemplate: '点歌 {title}',
+      uid: '123456',
+      userProfileUrl: 'https://space.bilibili.com/123456',
+      liveroomId: '32408436',
+      liveUrl: 'https://live.bilibili.com/32408436',
+      theme: '#1677FF',
+      songsUpdatedAt: '2026-11-29',
+    })
+    expect('mobileCols' in cfg).toBe(false)
+    expect('avatarManual' in cfg).toBe(false)
+    expect('aliases' in cfg).toBe(false)
+  })
+
+  test('withLock 排队串行，tryWithLock 并发冲突立即抛 409', async () => {
+    const order: number[] = []
+    await Promise.all([
+      withLock('unit:q', async () => {
+        await Bun.sleep(20)
+        order.push(1)
+      }),
+      withLock('unit:q', async () => {
+        order.push(2)
+      }),
+    ])
+    expect(order).toEqual([1, 2])
+
+    let release!: () => void
+    const hold = new Promise<void>((r) => {
+      release = r
+    })
+    const first = tryWithLock('unit:mutex', 'PUBLISH_LOCKED', 'busy', async () => {
+      await hold
+      return 'ok'
+    })
+
+    let caught: AppError | undefined
+    try {
+      await tryWithLock('unit:mutex', 'PUBLISH_LOCKED', 'busy', () => 'second')
+    } catch (e) {
+      caught = e as AppError
+    }
+    expect(caught?.status).toBe(409)
+    expect(caught?.code).toBe('PUBLISH_LOCKED')
+
+    release()
+    expect(await first).toBe('ok')
+  })
+})
