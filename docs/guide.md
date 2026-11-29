@@ -167,7 +167,6 @@ scripts/
   songlistcc-to-json.mjs        # songlist.cc 导出格式
   songlistcc-fetch-to-json.mjs  # songlist.cc 在线抓取
   2some-to-json.mjs             # 2some.ren 在线抓取
-  xiaoshen-ocr-to-json.mjs      # OCR 结果转换
   publish.mjs                   # data-local 直传数据源 + 生成 streamers.json
   studio.mjs                    # 本地图形管理台
   lib/                          # theme-seed / streamer-order / songlistcc-convert 共用逻辑

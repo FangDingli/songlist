@@ -3,15 +3,27 @@ import { deriveSeed } from '../../scripts/lib/theme-seed.mjs'
 
 type Rgb = [number, number, number]
 
+const HEX_RE = /^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
+
+/** 解析 3/4/6/8 位 hex 为 RGB（带 alpha 的 4/8 位忽略 alpha 位，不误移通道） */
 function hexToRgb(hex: string): Rgb {
   const h = hex.replace('#', '').trim()
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
-  const v = Number.parseInt(full, 16)
+  let rgbHex = h
+  if (h.length === 3 || h.length === 4) {
+    rgbHex = h.slice(0, 3).split('').map((c) => c + c).join('')
+  } else if (h.length === 8) {
+    rgbHex = h.slice(0, 6)
+  }
+  const v = Number.parseInt(rgbHex, 16)
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255]
 }
 
+function roundRgb(rgb: Rgb): Rgb {
+  return [Math.round(rgb[0]), Math.round(rgb[1]), Math.round(rgb[2])]
+}
+
 function triplet(rgb: Rgb): string {
-  return rgb.map((c) => Math.round(c)).join(' ')
+  return roundRgb(rgb).join(' ')
 }
 
 function mix(a: Rgb, b: Rgb, t: number): Rgb {
@@ -33,24 +45,46 @@ function contrast(a: Rgb, b: Rgb): number {
 
 const WHITE: Rgb = [255, 255, 255]
 const BLACK: Rgb = [0, 0, 0]
-const DARK_CARD: Rgb = [30, 30, 48] // #1E1E30 暗色卡片底
+const DARK_CARD: Rgb = [22, 27, 40] // #161B28 与 tokens.css .dark --bg-card 一致
 
-/** 向黑色混合直到与背景对比达标,返回最深可用色 */
-function darkenUntil(brand: Rgb, bg: Rgb, min = 4.5): Rgb {
-  for (let t = 0.05; t <= 1; t += 0.05) {
-    const mixed = mix(brand, BLACK, t)
-    if (contrast(mixed, bg) >= min) return mixed
+/**
+ * 向目标色 target 混合直到与所有参考背景 bgs 的最低对比度达标。
+ * 先检查原色(t=0)避免对已达标颜色过度调整，再用二分查找最小混合比例并按取整后的实际 RGB 校验。
+ */
+function mixUntilContrast(
+  brand: Rgb,
+  target: Rgb,
+  bgs: Rgb[],
+  min = 4.5,
+): Rgb {
+  const passes = (rgb: Rgb) => bgs.every((bg) => contrast(rgb, bg) >= min)
+  const initial = roundRgb(brand)
+  if (passes(initial)) return initial
+
+  let lo = 0
+  let hi = 1
+  let best = roundRgb(target)
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) / 2
+    const candidate = roundRgb(mix(brand, target, mid))
+    if (passes(candidate)) {
+      best = candidate
+      hi = mid
+    } else {
+      lo = mid
+    }
   }
-  return BLACK
+  return best
 }
 
-/** 向白色混合直到与背景对比达标,返回最浅可用色 */
-function lightenUntil(brand: Rgb, bg: Rgb, min = 4.5): Rgb {
-  for (let t = 0.05; t <= 1; t += 0.05) {
-    const mixed = mix(brand, WHITE, t)
-    if (contrast(mixed, bg) >= min) return mixed
-  }
-  return WHITE
+/** 向黑色混合直到与所有背景对比达标,返回最浅的达标色 */
+function darkenUntil(brand: Rgb, bgs: Rgb[], min = 4.5): Rgb {
+  return mixUntilContrast(brand, BLACK, bgs, min)
+}
+
+/** 向白色混合直到与所有背景对比达标,返回最深的达标色 */
+function lightenUntil(brand: Rgb, bgs: Rgb[], min = 4.5): Rgb {
+  return mixUntilContrast(brand, WHITE, bgs, min)
 }
 
 /**
@@ -65,8 +99,8 @@ function lightenUntil(brand: Rgb, bg: Rgb, min = 4.5): Rgb {
 export function applyStreamerTheme(theme: string | undefined, dark: boolean, forced = false): void {
   const root = document.documentElement
 
-  // 未配置时使用默认种子色,派生逻辑与自定义主题完全一致
-  const seed = theme && /^#?[0-9a-f]{3,8}$/i.test(theme.trim()) ? theme.trim() : DEFAULT_THEME
+  // 未配置或格式非法时使用默认种子色,派生逻辑与自定义主题完全一致
+  const seed = theme && HEX_RE.test(theme.trim()) ? theme.trim() : DEFAULT_THEME
   // 非强制:brand 即种子色(转换脚本已做过适合性调整);强制:主色用原色
   const adjusted = hexToRgb(forced ? deriveSeed(seed) : seed)
   const brand = forced ? hexToRgb(seed) : adjusted
@@ -74,14 +108,18 @@ export function applyStreamerTheme(theme: string | undefined, dark: boolean, for
   // 主色填充/装饰
   root.style.setProperty('--brand', triplet(brand))
 
-  // 浅底上的可读文字色:亮色模式加深、暗色模式提亮,直至对比 ≥4.5:1
-  const strong = dark ? lightenUntil(adjusted, DARK_CARD) : darkenUntil(adjusted, WHITE)
+  // 可读文字色需同时在卡片底(--bg-card)与软底(--brand-soft = brand 12% 叠在卡片上)达标
+  const cardBg = dark ? DARK_CARD : WHITE
+  const softBg = roundRgb(mix(cardBg, brand, 0.12))
+  const strong = dark
+    ? lightenUntil(adjusted, [cardBg, softBg])
+    : darkenUntil(adjusted, [cardBg, softBg])
   root.style.setProperty('--brand-strong', triplet(strong))
 
   // 品牌色填充上的文字:一律白字;白字对比不足 4.5 时把该填充底压深到达标
   // (--on-brand-bg 仅用于品牌实底场景,如选中的筛选标签,不影响 --brand 本身)
   root.style.setProperty('--on-brand', triplet(WHITE))
-  const onBrandBg = contrast(WHITE, brand) >= 4.5 ? brand : darkenUntil(brand, WHITE, 4.5)
+  const onBrandBg = darkenUntil(brand, [WHITE], 4.5)
   root.style.setProperty('--on-brand-bg', triplet(onBrandBg))
 
   // 页面底与过渡层:向品牌色同源调浅/调暗,让整个页面染上主播色调

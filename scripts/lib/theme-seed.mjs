@@ -9,8 +9,13 @@
  */
 function hexToRgb(hex) {
   const h = hex.replace('#', '').trim()
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
-  const v = Number.parseInt(full, 16)
+  let rgbHex = h
+  if (h.length === 3 || h.length === 4) {
+    rgbHex = h.slice(0, 3).split('').map((c) => c + c).join('')
+  } else if (h.length === 8) {
+    rgbHex = h.slice(0, 6)
+  }
+  const v = Number.parseInt(rgbHex, 16)
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255]
 }
 
@@ -44,7 +49,7 @@ function hslToHex([h, s, l]) {
 
 /** 主题色 → 适合做主色种子的色值;返回 null 表示无需处理(缺省/非法输入由调用方决定) */
 export function deriveSeed(color) {
-  if (!/^[0-9a-f]{3,8}$/i.test(String(color).replace('#', '').trim())) return color
+  if (!/^([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(String(color).replace('#', '').trim())) return color
   const [h, s, l] = rgbToHsl(hexToRgb(color))
   if (s < 0.15) return String(color).trim()
   return hslToHex([h, Math.max(s, 0.5), Math.min(0.62, Math.max(0.45, l))])
