@@ -10,7 +10,7 @@ export const loginSchema = z.object({
 
 export const passwordSchema = z.object({
   currentPassword: z.string().min(1, '请输入当前密码').max(128),
-  newPassword: z.string().min(10, '新密码至少 10 个字符').max(128),
+  newPassword: z.string().min(8, '新密码至少 8 个字符').max(128),
 })
 
 export type LoginInput = z.infer<typeof loginSchema>

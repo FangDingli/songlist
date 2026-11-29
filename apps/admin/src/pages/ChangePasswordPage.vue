@@ -23,8 +23,8 @@ async function handleSubmit() {
     errorMsg.value = '请输入当前密码'
     return
   }
-  if (form.newPassword.length < 10 || form.newPassword.length > 128) {
-    errorMsg.value = '新密码长度需在 10 到 128 位之间'
+  if (form.newPassword.length < 8 || form.newPassword.length > 128) {
+    errorMsg.value = '新密码长度需在 8 到 128 位之间'
     return
   }
   if (form.newPassword !== form.confirmPassword) {
@@ -72,7 +72,7 @@ async function handleLogout() {
           {{ isForced ? '首次登录请先修改密码' : '修改密码' }}
         </h1>
         <p class="text-sm text-[#595959] mt-1 mb-0">
-          账号 UID：{{ auth.account?.uid }} · 新密码需 10-128 位且不能与 UID 相同
+          账号 UID：{{ auth.account?.uid }} · 新密码需 8-128 位且不能与 UID 相同
         </p>
       </div>
 
@@ -101,10 +101,10 @@ async function handleLogout() {
           />
         </a-form-item>
 
-        <a-form-item label="新密码（10-128 位）" name="newPassword" required>
+        <a-form-item label="新密码（8-128 位）" name="newPassword" required>
           <a-input-password
             v-model:value="form.newPassword"
-            placeholder="请输入至少 10 位强密码"
+            placeholder="请输入至少 8 位密码"
             autocomplete="new-password"
           />
         </a-form-item>

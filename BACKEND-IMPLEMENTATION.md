@@ -1302,7 +1302,7 @@ function buildManifest(
 ```
 
 - 204；`must_change_password=0`；吊销其他会话（当前保留）；写审计 `password_changed`。
-- 新密码规则：10–128 字符；不能等于 UID；不能与旧密码相同；拒绝常见弱密码（内置小表即可）。
+- 新密码规则：8–128 字符；不能等于 UID；不能与旧密码相同；拒绝常见弱密码（内置小表即可）。
 
 - 管理员建议启用 TOTP 2FA；**v1 不实现**，先要求管理员使用长且唯一的密码；2FA 作为后续独立任务（不阻塞 MVP）。
 
@@ -2115,7 +2115,7 @@ export const loginSchema = z.object({
 
 export const passwordSchema = z.object({
   currentPassword: z.string().min(1).max(128),
-  newPassword: z.string().min(10).max(128),
+  newPassword: z.string().min(8).max(128),
 })
 
 // 表单清空可选字段时常传空串 ""，统一转为 null，避免触发 url/regex 校验失败
@@ -2171,7 +2171,7 @@ export const createStreamerSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/),
   uid: uidSchema,
   title: z.string().trim().min(1).max(100),
-  password: z.string().min(10).max(128).optional(),
+  password: z.string().min(8).max(128).optional(),
 })
 
 export const paginationSchema = z.object({
@@ -3137,7 +3137,7 @@ server: {
 #### ChangePasswordPage
 
 - 字段：当前密码、新密码、确认新密码。
-- 规则：10–128；两次一致；不能等于 UID；不能与当前相同。
+- 规则：8–128；两次一致；不能等于 UID；不能与当前相同。
 - 成功后回首页；首登强制时不可跳过。
 - 可选「退出登录」。
 
@@ -3261,7 +3261,7 @@ Steps：
 - 常见规则：
   - 标题 1–100；副标题 ≤200。
   - UID 数字 1–20。
-  - 密码 10–128。
+  - 密码 8–128。
   - 别名 1–32，去重（前端先提示，后端最终查重）。
   - 主题 hex。
   - 图片 5MB/JPEG/PNG/WebP。

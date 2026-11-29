@@ -16,12 +16,12 @@ export const createStreamerBodySchema = z.object({
     .refine(isValidStreamerId, '主播 id 必须为小写字母/数字/连字符且不能为保留词'),
   uid: uidSchema,
   title: z.string().trim().min(1, '标题不能为空').max(100),
-  password: z.string().min(10, '密码至少 10 位').max(128).optional(),
+  password: z.string().min(8, '密码至少 8 位').max(128).optional(),
 })
 
 export const createAdminAccountBodySchema = z.object({
   uid: uidSchema,
-  password: z.string().min(10, '密码至少 10 位').max(128).optional(),
+  password: z.string().min(8, '密码至少 8 位').max(128).optional(),
 })
 
 export const patchAccountBodySchema = z.discriminatedUnion('action', [

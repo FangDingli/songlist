@@ -21,16 +21,25 @@ export function readCookie(name: string): string {
   return ''
 }
 
-/** 统一前端 API 异常 */
+export interface ValidationFieldError {
+  field: string
+  message: string
+}
+
+/** 统一前端 API 异常（自动提取 details.fields 中的字段级错误，便于弹窗/表单直接展示） */
 export class ApiError extends Error {
+  public readonly fieldErrors: Record<string, string>
+
   constructor(
     public readonly code: ErrorCode | 'NETWORK_ERROR',
     public readonly status: number,
     message: string,
     public readonly details?: unknown,
+    fieldErrors: Record<string, string> = {},
   ) {
     super(message)
     this.name = 'ApiError'
+    this.fieldErrors = fieldErrors
   }
 }
 
@@ -67,11 +76,68 @@ export const eden = treaty<App>(baseUrl, {
   fetcher: authedFetcher,
 })
 
+function extractFieldErrors(details: unknown): {
+  fieldErrors: Record<string, string>
+  messages: string[]
+} {
+  const fieldErrors: Record<string, string> = {}
+  const messages: string[] = []
+  if (!details || typeof details !== 'object') return { fieldErrors, messages }
+
+  const obj = details as {
+    field?: unknown
+    reason?: unknown
+    message?: unknown
+    fields?: unknown
+  }
+
+  if (Array.isArray(obj.fields)) {
+    for (const item of obj.fields) {
+      if (!item || typeof item !== 'object') continue
+      const f = item as { field?: unknown; message?: unknown }
+      const msg = typeof f.message === 'string' ? f.message.trim() : ''
+      const field = typeof f.field === 'string' ? f.field.trim() : ''
+      if (msg) {
+        if (field && !fieldErrors[field]) fieldErrors[field] = msg
+        if (!messages.includes(msg)) messages.push(msg)
+      }
+    }
+  } else if (typeof obj.field === 'string' && obj.field.trim()) {
+    const msg =
+      typeof obj.reason === 'string' && obj.reason.trim()
+        ? obj.reason.trim()
+        : typeof obj.message === 'string' && obj.message.trim()
+          ? obj.message.trim()
+          : ''
+    if (msg) {
+      fieldErrors[obj.field.trim()] = msg
+      messages.push(msg)
+    }
+  }
+
+  return { fieldErrors, messages }
+}
+
 function normalizeError(status: number, rawValue: unknown): ApiError {
-  if (rawValue && typeof rawValue === 'object' && 'error' in rawValue) {
-    const body = rawValue as ApiErrorBody
+  let payload: unknown = rawValue
+  if (typeof rawValue === 'string') {
+    try {
+      payload = JSON.parse(rawValue)
+    } catch {
+      payload = rawValue
+    }
+  }
+  if (payload && typeof payload === 'object' && 'error' in payload) {
+    const body = payload as ApiErrorBody
     if (body.error && typeof body.error.code === 'string') {
-      return new ApiError(body.error.code, status, body.error.message || '请求失败', body.error.details)
+      const { fieldErrors, messages } = extractFieldErrors(body.error.details)
+      const baseMsg = body.error.message?.trim() || '请求失败'
+      // 当 details.fields 给出明确字段级错误时，优先展示具体原因而不是笼统的「参数不合法」
+      const displayMsg =
+        messages.length > 0 && (baseMsg === '参数不合法' || body.error.code === 'VALIDATION_ERROR')
+          ? messages.join('；')
+          : baseMsg
+      return new ApiError(body.error.code, status, displayMsg, body.error.details, fieldErrors)
     }
   }
   if (status === 409) return new ApiError('CONFLICT', 409, '操作进行中，请稍后重试')

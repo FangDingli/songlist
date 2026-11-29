@@ -59,13 +59,15 @@ describe('共享纯函数与工具单元测试', () => {
     expect(sha256(stableStringify(a))).toBe(sha256(stableStringify(b)))
   })
 
-  test('assertStrongPassword 拒绝过短、等于 UID、与旧密码相同及常见弱密码', () => {
-    expect(() => assertStrongPassword('short123', { uid: '123456' })).toThrow(AppError)
+  test('assertStrongPassword 拒绝过短(<8)、等于 UID、与旧密码相同及常见弱密码', () => {
+    expect(() => assertStrongPassword('short12', { uid: '123456' })).toThrow(AppError)
+    expect(() => assertStrongPassword('12345678', { uid: '999999' })).toThrow(AppError)
     expect(() => assertStrongPassword('1234567890', { uid: '1234567890' })).toThrow(AppError)
     expect(() => assertStrongPassword('password123', { uid: '999999' })).toThrow(AppError)
     expect(() =>
       assertStrongPassword('ValidStrongPass!1', { uid: '999999', currentPassword: 'ValidStrongPass!1' }),
     ).toThrow(AppError)
+    expect(() => assertStrongPassword('Abc9!xyz', { uid: '999999' })).not.toThrow()
     expect(() => assertStrongPassword('ValidStrongPass!2', { uid: '999999' })).not.toThrow()
   })
 

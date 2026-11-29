@@ -2,6 +2,13 @@ import { randomBytes } from 'node:crypto'
 import { AppError } from './errors'
 
 const WEAK_PASSWORDS = new Set([
+  '12345678',
+  '00000000',
+  '11111111',
+  'password',
+  'qwertyui',
+  'admin123',
+  '123456789',
   '1234567890',
   '0123456789',
   '12345678901',
@@ -29,13 +36,13 @@ export function generateInitialPassword(length = 12): string {
   return out
 }
 
-/** 校验新密码强度：10-128 字符、不能等于 UID、不能与旧密码相同、拒绝常见弱密码 */
+/** 校验新密码强度：8-128 字符、不能等于 UID、不能与旧密码相同、拒绝常见弱密码 */
 export function assertStrongPassword(
   newPassword: string,
   opts: { uid: string; currentPassword?: string },
 ): void {
-  if (newPassword.length < 10 || newPassword.length > 128) {
-    throw new AppError('VALIDATION_ERROR', 400, '密码长度需在 10 到 128 个字符之间', {
+  if (newPassword.length < 8 || newPassword.length > 128) {
+    throw new AppError('VALIDATION_ERROR', 400, '密码长度需在 8 到 128 个字符之间', {
       field: 'newPassword',
     })
   }
