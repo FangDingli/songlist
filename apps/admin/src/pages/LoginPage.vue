@@ -1,19 +1,26 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'antdv-next'
-import {
-  CheckCircleOutlined,
-  HistoryOutlined,
-  LockOutlined,
-  RocketOutlined,
-  SoundOutlined,
-  UserOutlined,
-} from '@antdv-next/icons'
+import { LockOutlined, UserOutlined } from '@antdv-next/icons'
 import { ApiError } from '../api/client'
 import { sanitizeNextPath } from '../router'
 import { login } from '../stores/auth'
 import ThemeToggle from '../components/ThemeToggle.vue'
+
+interface SampleSong {
+  title: string
+  singer: string
+  lang: string
+  tag: string
+  paid?: string
+}
+
+const SAMPLE_SONGS: SampleSong[] = [
+  { title: '晴天', singer: '周杰伦', lang: '国语', tag: '流行' },
+  { title: 'Lemon', singer: '米津玄师', lang: '日语', tag: '日系', paid: '30SC' },
+  { title: '大鱼', singer: '周深', lang: '国语', tag: '古风' },
+]
 
 const route = useRoute()
 const router = useRouter()
@@ -24,6 +31,9 @@ const form = reactive({
 })
 const loading = ref(false)
 const errorMsg = ref('')
+const activeSampleIdx = ref(0)
+
+const activeSample = computed(() => SAMPLE_SONGS[activeSampleIdx.value] ?? SAMPLE_SONGS[0]!)
 
 async function handleSubmit() {
   errorMsg.value = ''
@@ -51,74 +61,106 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <main class="min-h-screen login-aurora flex flex-col items-center justify-center p-4 sm:p-6 relative">
+  <main class="min-h-screen login-grid-bg flex flex-col items-center justify-center p-4 sm:p-6 relative">
     <!-- 右上角主题切换 -->
-    <div class="fixed top-4 right-4 z-10">
-      <div class="studio-surface rounded-full p-0.5">
-        <ThemeToggle />
-      </div>
+    <div class="fixed top-4 right-4 z-10 studio-surface p-0.5">
+      <ThemeToggle />
     </div>
 
-    <div class="w-full max-w-880px studio-surface overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-      <!-- 左侧品牌展示区 -->
+    <div class="w-full max-w-860px studio-surface overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+      <!-- 左侧：产品气质与可交互微型歌单预览（中性底面，无蓝紫渐变） -->
       <section
-        class="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 text-white relative overflow-hidden"
-        style="background: linear-gradient(155deg, #1d4ed8 0%, #3730a3 55%, #1e1b4b 100%);"
+        class="hidden lg:flex lg:col-span-5 flex-col justify-between p-7 studio-subtle border-r studio-border"
       >
-        <div class="relative z-10 space-y-6">
-          <div class="inline-flex items-center gap-2.5">
-            <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20">
-              <SoundOutlined class="text-xl" />
+        <div class="space-y-6">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-[6px] bg-[#1677FF] text-white flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 24 24" class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="2.6" />
+                <path d="M12 6.5a5.5 5.5 0 0 1 5.5 5.5" stroke-linecap="round" />
+              </svg>
             </div>
             <div>
-              <div class="font-600 text-base leading-tight">Songlist Studio</div>
-              <div class="text-xs text-blue-200/80">多主播点歌单管理台</div>
+              <div class="font-600 text-sm studio-text leading-tight">歌单管理台</div>
+              <div class="text-[11px] studio-text-muted leading-tight">Songlist Console</div>
             </div>
           </div>
 
-          <div class="space-y-2 pt-2">
-            <h1 class="text-2xl font-700 leading-snug m-0 text-white">
-              轻松维护歌单，<br />一键静态发布。
+          <div class="space-y-1.5">
+            <h1 class="text-xl font-600 leading-snug m-0 studio-text">
+              维护你的点歌单，<br />一键发布静态页。
             </h1>
-            <p class="text-sm text-blue-100/80 leading-relaxed m-0">
-              管理侧数据库化，观众侧纯静态直出；随时编辑与预览，发布后即时生效。
+            <p class="text-xs studio-text-secondary leading-relaxed m-0">
+              歌单改动实时入库，手动发布后同步至静态站点，观众访问零延迟。
             </p>
           </div>
 
-          <div class="space-y-3 pt-2 text-sm text-blue-50/90">
-            <div class="flex items-start gap-2.5">
-              <RocketOutlined class="mt-0.5 text-blue-200 shrink-0" />
-              <span>观众页静态 JSON 托管，零延迟访问不受后台波动影响</span>
+          <!-- 可点击的迷你歌单卡片预览 -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between text-[11px] studio-text-muted">
+              <span>观众端卡片示意</span>
+              <span>点击切换口令</span>
             </div>
-            <div class="flex items-start gap-2.5">
-              <HistoryOutlined class="mt-0.5 text-blue-200 shrink-0" />
-              <span>每次发布自动保留最近 2 份歌曲快照，误操作一键恢复</span>
+
+            <div class="space-y-2">
+              <button
+                v-for="(song, idx) in SAMPLE_SONGS"
+                :key="song.title"
+                type="button"
+                class="w-full text-left px-3 py-2.5 rounded-[6px] border transition-colors cursor-pointer bg-[var(--s-surface)]"
+                :class="
+                  activeSampleIdx === idx
+                    ? 'border-[#1677FF] bg-[var(--s-brand-soft)]'
+                    : 'studio-border hover:studio-border-strong'
+                "
+                @click="activeSampleIdx = idx"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-600 text-sm studio-text truncate">{{ song.title }}</span>
+                  <a-tag v-if="song.paid" color="gold" class="m-0 text-[11px] leading-4 px-1.5">
+                    {{ song.paid }}
+                  </a-tag>
+                  <span v-else class="text-[11px] studio-text-muted">{{ song.lang }}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-1">
+                  <span class="text-xs studio-text-secondary truncate">{{ song.singer }}</span>
+                  <span class="text-[11px] studio-text-muted">#{{ song.tag }}</span>
+                </div>
+              </button>
             </div>
-            <div class="flex items-start gap-2.5">
-              <CheckCircleOutlined class="mt-0.5 text-blue-200 shrink-0" />
-              <span>支持 Excel 模板导入、个性化主题色与双端 WebP 背景图</span>
+
+            <div class="px-3 py-2 rounded-[6px] border border-dashed studio-border-strong text-xs flex items-center justify-between gap-2 bg-[var(--s-surface)]">
+              <span class="studio-text-muted shrink-0">复制口令</span>
+              <code class="truncate border-0 bg-transparent p-0 text-[#1677FF]">
+                点歌 {{ activeSample.title }} {{ activeSample.singer }}
+              </code>
             </div>
           </div>
         </div>
 
-        <div class="relative z-10 text-xs text-blue-200/70 pt-6 border-t border-white/15">
-          VUP Songlist · Creator Console
+        <div class="text-[11px] studio-text-muted pt-5 border-t studio-border flex items-center justify-between">
+          <span>静态直出 · 快照回滚</span>
+          <span>Antdv-Next</span>
         </div>
       </section>
 
-      <!-- 右侧登录表单区 -->
+      <!-- 右侧：清爽 Ant Design 登录表单 -->
       <section class="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
         <div class="mb-6">
-          <div class="flex items-center gap-2.5 lg:hidden mb-4">
-            <div class="w-9 h-9 rounded-lg brand-gradient-badge text-white flex items-center justify-center">
-              <SoundOutlined class="text-lg" />
+          <div class="flex items-center gap-2 lg:hidden mb-4">
+            <div class="w-7 h-7 rounded-[6px] bg-[#1677FF] text-white flex items-center justify-center">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="2.6" />
+              </svg>
             </div>
-            <span class="font-600 text-base studio-text">Songlist Studio</span>
+            <span class="font-600 text-sm studio-text">歌单管理台</span>
           </div>
 
-          <h2 class="text-2xl font-600 studio-text m-0">欢迎回来</h2>
+          <h2 class="text-2xl font-600 studio-text m-0">登录工作台</h2>
           <p class="text-sm studio-text-secondary mt-1.5 mb-0">
-            支持使用 <strong>主播 ID</strong>、<strong>B 站 UID</strong> 或管理员账号 <code>admin</code> 登录
+            输入 <strong>主播 ID</strong>、<strong>B 站 UID</strong> 或管理员账号 <code>admin</code>
           </p>
         </div>
 
@@ -134,7 +176,7 @@ async function handleSubmit() {
           <a-form-item label="登录账号" name="identifier" required>
             <a-input
               v-model:value="form.identifier"
-              placeholder="输入主播 ID（如 shio）、B 站 UID 或 admin"
+              placeholder="如 shio、B 站 UID 或 admin"
               autocomplete="username"
               size="large"
               allow-clear
@@ -159,16 +201,16 @@ async function handleSubmit() {
             html-type="submit"
             block
             size="large"
-            class="mt-2 h-11 font-500"
+            class="mt-1"
             :loading="loading"
           >
-            登录工作台
+            登录
           </a-button>
         </a-form>
 
         <div class="mt-6 pt-4 border-t studio-border text-xs studio-text-muted flex items-center justify-between gap-2 flex-wrap">
-          <span>无自助注册入口</span>
-          <span>开通歌单或忘记密码请联系管理员</span>
+          <span>仅限已开通主播与管理员使用</span>
+          <span>忘记密码请联系管理员重置</span>
         </div>
       </section>
     </div>

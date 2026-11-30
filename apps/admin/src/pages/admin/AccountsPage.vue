@@ -418,7 +418,7 @@ onMounted(() => {
           show-icon
           title="初始密码仅此一次显示，关闭弹窗后无法再次查看（忘记只能重新重置）。"
         />
-        <div class="studio-subtle rounded-xl p-3.5 space-y-2 text-sm">
+        <div class="studio-subtle rounded-[6px] p-3.5 space-y-2 text-sm">
           <div v-if="passwordModal.loginHint" class="flex justify-between items-center">
             <span class="studio-text-secondary">推荐登录账号</span>
             <code class="font-600">{{ passwordModal.loginHint }}</code>
@@ -429,7 +429,7 @@ onMounted(() => {
           </div>
           <div class="flex justify-between items-center">
             <span class="studio-text-secondary">初始密码</span>
-            <code class="text-base font-600 text-[#2563EB] dark:text-[#60A5FA]">{{ passwordModal.password }}</code>
+            <code class="text-base font-600 text-[#1677FF]">{{ passwordModal.password }}</code>
           </div>
         </div>
         <div class="flex justify-end gap-2">

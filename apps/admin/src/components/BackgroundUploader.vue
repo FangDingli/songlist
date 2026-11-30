@@ -74,7 +74,7 @@ async function handleDelete() {
 
 <template>
   <div class="space-y-4">
-    <div v-if="background" class="studio-subtle rounded-xl p-4 space-y-2.5">
+    <div v-if="background" class="studio-subtle rounded-[6px] p-4 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="text-sm studio-text-secondary flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>原图尺寸：<strong class="studio-text">{{ background.width }} × {{ background.height }}</strong></span>
@@ -106,7 +106,7 @@ async function handleDelete() {
       :disabled="uploading"
       :before-upload="handleBeforeUpload"
     >
-      <p class="text-3xl text-[#2563EB] mb-2"><InboxOutlined /></p>
+      <p class="text-3xl text-[#1677FF] mb-2"><InboxOutlined /></p>
       <p class="text-sm font-500 studio-text m-0">
         {{ uploading ? '正在上传并生成双端 WebP 优化图...' : '点击或拖拽上传背景图（替换时旧图自动归档）' }}
       </p>

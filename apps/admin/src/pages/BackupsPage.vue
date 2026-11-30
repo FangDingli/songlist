@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { message } from 'antdv-next'
-import { HistoryOutlined, ReloadOutlined, RollbackOutlined } from '@antdv-next/icons'
+import { ReloadOutlined, RollbackOutlined } from '@antdv-next/icons'
 import { ApiError, eden, unwrap } from '../api/client'
 import { loadStreamerDetail, syncStreamerRef } from '../stores/auth'
 import { formatDateTime } from '../utils/format'
@@ -81,25 +81,36 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-4 max-w-860px">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 class="text-lg font-600 studio-text m-0">歌曲快照与恢复</h2>
-        <p class="text-sm studio-text-secondary mt-0.5 mb-0">
-          每次发布前自动保存一份歌曲快照，每个主播最多保留最近 2 条。
+  <div class="space-y-4 max-w-880px">
+    <!-- 顶部槽位与说明栏 -->
+    <div class="studio-surface p-4 sm:px-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-base font-600 studio-text m-0">歌曲快照与恢复</h2>
+          <span class="text-xs studio-text-muted tabular-nums">已用 {{ items.length }} / 2 个槽位</span>
+        </div>
+        <p class="text-xs studio-text-secondary m-0">
+          每次发布前自动留存一份歌曲快照（按内容去重，最多保留最近 2 条）；仅包含歌曲数据，不含站点配置与背景图。
         </p>
       </div>
-      <a-button :loading="loading" @click="fetchBackups">
-        <template #icon><ReloadOutlined /></template>
-        刷新
-      </a-button>
-    </div>
 
-    <a-alert
-      type="info"
-      show-icon
-      title="备份只在发布前生成，仅包含歌曲表数据（含排序与来源）；站点配置、别名与背景图不随快照恢复。恢复操作只改数据库，不会自动发布。"
-    />
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-1" title="快照槽位占用情况">
+          <span
+            class="w-6 h-2 rounded-[2px]"
+            :class="items.length >= 1 ? 'bg-[#1677FF]' : 'bg-[var(--s-border-strong)]'"
+          />
+          <span
+            class="w-6 h-2 rounded-[2px]"
+            :class="items.length >= 2 ? 'bg-[#1677FF]' : 'bg-[var(--s-border-strong)]'"
+          />
+        </div>
+        <a-button :loading="loading" @click="fetchBackups">
+          <template #icon><ReloadOutlined /></template>
+          刷新
+        </a-button>
+      </div>
+    </div>
 
     <a-alert
       v-if="justRestored"
@@ -121,25 +132,31 @@ onMounted(() => {
         />
       </div>
 
-      <div v-else class="space-y-3">
+      <div v-else class="studio-surface divide-y studio-border">
         <div
           v-for="(item, idx) in items"
           :key="item.id"
-          class="studio-surface studio-card-hover p-5 flex flex-wrap items-center justify-between gap-4"
+          class="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-4 transition-colors hover:bg-[var(--s-surface-subtle)]"
         >
-          <div class="flex items-center gap-3.5">
-            <div class="w-11 h-11 rounded-xl bg-blue-500/12 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg shrink-0">
-              <HistoryOutlined />
+          <div class="flex items-start gap-3.5">
+            <div class="mt-1.5 flex flex-col items-center">
+              <span
+                class="w-2.5 h-2.5 rounded-full inline-block"
+                :class="idx === 0 ? 'bg-[#1677FF]' : 'bg-[var(--s-border-strong)]'"
+              />
             </div>
+
             <div>
-              <div class="flex items-center gap-2">
-                <span class="font-600 text-base studio-text">{{ formatDateTime(item.createdAt) }}</span>
-                <a-tag :color="idx === 0 ? 'blue' : 'default'">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-600 text-sm studio-text tabular-nums">
+                  {{ formatDateTime(item.createdAt) }}
+                </span>
+                <a-tag :color="idx === 0 ? 'blue' : 'default'" class="m-0">
                   {{ idx === 0 ? '最近一次发布快照' : '较早发布快照' }}
                 </a-tag>
               </div>
-              <div class="text-sm studio-text-secondary mt-0.5">
-                包含 <strong class="studio-text">{{ item.songCount }}</strong> 首有效歌曲
+              <div class="text-xs studio-text-secondary mt-1 tabular-nums">
+                快照编号 <code>#{{ item.id }}</code> · 包含 <strong class="studio-text">{{ item.songCount }}</strong> 首有效歌曲
               </div>
             </div>
           </div>

@@ -1,62 +1,67 @@
+/* 严格对齐 Antdv-Next design.md：中性灰阶、#1677FF 主色、6px/8px 克制圆角、1px 清晰边界 */
 :root {
-  --s-canvas: #f3f5fa;
+  --s-canvas: #f5f5f5;
   --s-surface: #ffffff;
-  --s-surface-subtle: #f8fafc;
-  --s-surface-hover: #f1f5f9;
+  --s-surface-subtle: #fafafa;
+  --s-surface-hover: #f5f5f5;
   --s-sidebar-bg: #ffffff;
-  --s-header-bg: rgba(255, 255, 255, 0.82);
-  --s-border: rgba(15, 23, 42, 0.08);
-  --s-border-strong: rgba(15, 23, 42, 0.14);
-  --s-text: #0f172a;
-  --s-text-secondary: #475569;
-  --s-text-muted: #94a3b8;
-  --s-brand: #2563eb;
-  --s-brand-soft: rgba(37, 99, 235, 0.1);
-  --s-code-bg: rgba(15, 23, 42, 0.06);
-  --s-banner-bg: #fffbeb;
-  --s-banner-border: #fde68a;
-  --s-banner-text: #92400e;
-  --s-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
-  --s-card-shadow-hover: 0 8px 24px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(37, 99, 235, 0.06);
+  --s-header-bg: #ffffff;
+  --s-border: #f0f0f0;
+  --s-border-strong: #d9d9d9;
+  --s-text: #1f1f1f;
+  --s-text-secondary: #595959;
+  --s-text-muted: #8c8c8c;
+  --s-brand: #1677ff;
+  --s-brand-soft: #e6f4ff;
+  --s-brand-border: #91caff;
+  --s-code-bg: #f5f5f5;
+  --s-banner-bg: #fffbe6;
+  --s-banner-border: #ffe58f;
+  --s-banner-text: #ad6800;
+  --s-dot-grid: rgba(0, 0, 0, 0.06);
 }
 
 .dark {
-  --s-canvas: #0b0f19;
-  --s-surface: #111827;
-  --s-surface-subtle: #161f32;
-  --s-surface-hover: #1e293b;
-  --s-sidebar-bg: #0f1624;
-  --s-header-bg: rgba(15, 22, 36, 0.8);
-  --s-border: rgba(148, 163, 184, 0.14);
-  --s-border-strong: rgba(148, 163, 184, 0.24);
-  --s-text: #f1f5f9;
-  --s-text-secondary: #94a3b8;
-  --s-text-muted: #64748b;
-  --s-brand: #3b82f6;
-  --s-brand-soft: rgba(59, 130, 246, 0.16);
-  --s-code-bg: rgba(148, 163, 184, 0.14);
-  --s-banner-bg: rgba(245, 158, 11, 0.14);
-  --s-banner-border: rgba(245, 158, 11, 0.32);
-  --s-banner-text: #fcd34d;
-  --s-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 20px rgba(0, 0, 0, 0.22);
-  --s-card-shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(59, 130, 246, 0.28);
+  --s-canvas: #000000;
+  --s-surface: #141414;
+  --s-surface-subtle: #1d1d1d;
+  --s-surface-hover: #262626;
+  --s-sidebar-bg: #141414;
+  --s-header-bg: #141414;
+  --s-border: #303030;
+  --s-border-strong: #424242;
+  --s-text: rgba(255, 255, 255, 0.88);
+  --s-text-secondary: rgba(255, 255, 255, 0.65);
+  --s-text-muted: rgba(255, 255, 255, 0.45);
+  --s-brand: #1677ff;
+  --s-brand-soft: rgba(22, 119, 255, 0.16);
+  --s-brand-border: rgba(22, 119, 255, 0.42);
+  --s-code-bg: #1f1f1f;
+  --s-banner-bg: #2b2111;
+  --s-banner-border: #594214;
+  --s-banner-text: #ffd666;
+  --s-dot-grid: rgba(255, 255, 255, 0.07);
 }
 
 html,
 body {
   background-color: var(--s-canvas);
   color: var(--s-text);
-  transition: background-color 0.2s ease, color 0.2s ease;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+    'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
 }
 
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.875em;
+  font-size: 0.85em;
   background-color: var(--s-code-bg);
+  border: 1px solid var(--s-border);
   color: var(--s-text);
-  padding: 0.12em 0.42em;
-  border-radius: 5px;
+  padding: 0.08em 0.4em;
+  border-radius: 4px;
 }
 
 .studio-shell {
@@ -71,16 +76,14 @@ code {
 
 .studio-header {
   background-color: var(--s-header-bg) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--s-border);
 }
 
+/* Ant Design 8px 容器：清晰 1px 线框，不做厚重投影与悬浮漂移 */
 .studio-surface {
   background-color: var(--s-surface);
   border: 1px solid var(--s-border);
-  box-shadow: var(--s-card-shadow);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .studio-subtle {
@@ -88,13 +91,12 @@ code {
   border: 1px solid var(--s-border);
 }
 
-.studio-card-hover {
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+/* 交互卡片：仅做克制的边框与底色呼应，拒绝 AI 常见上浮动画 */
+.studio-card-interactive {
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
-.studio-card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--s-card-shadow-hover);
+.studio-card-interactive:hover {
   border-color: var(--s-border-strong);
 }
 
@@ -114,42 +116,51 @@ code {
   border-color: var(--s-border);
 }
 
+.studio-border-strong {
+  border-color: var(--s-border-strong);
+}
+
 .studio-admin-banner {
   background-color: var(--s-banner-bg);
   border-bottom: 1px solid var(--s-banner-border);
   color: var(--s-banner-text);
 }
 
-/* 登录页环境氛围光效（亮暗双模式自适应） */
-.login-aurora {
+/* 登录页轻微建筑感点阵底纹（中性灰，无渐变光晕） */
+.login-grid-bg {
   background-color: var(--s-canvas);
-  background-image:
-    radial-gradient(60% 50% at 15% 15%, rgba(37, 99, 235, 0.14), transparent 70%),
-    radial-gradient(50% 45% at 88% 82%, rgba(99, 102, 241, 0.14), transparent 70%);
+  background-image: radial-gradient(var(--s-dot-grid) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-.dark .login-aurora {
-  background-image:
-    radial-gradient(60% 50% at 15% 15%, rgba(37, 99, 235, 0.22), transparent 70%),
-    radial-gradient(50% 45% at 88% 82%, rgba(124, 58, 237, 0.2), transparent 70%);
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-.brand-gradient-badge {
-  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32);
+/* 筛选标签栏自定义选中态（紧凑 Ant Design 风格） */
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 20px;
+  border-radius: 4px;
+  border: 1px solid var(--s-border-strong);
+  background-color: var(--s-surface);
+  color: var(--s-text-secondary);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
-@keyframes pulse-dot {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.45;
-    transform: scale(0.85);
-  }
+.tag-chip:hover {
+  color: var(--s-brand);
+  border-color: var(--s-brand-border);
 }
 
-.status-dot-pulse {
-  animation: pulse-dot 2s ease-in-out infinite;
+.tag-chip-active {
+  color: var(--s-brand);
+  background-color: var(--s-brand-soft);
+  border-color: var(--s-brand);
+  font-weight: 500;
 }

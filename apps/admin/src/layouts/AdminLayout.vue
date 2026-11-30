@@ -11,7 +11,6 @@ import {
   LogoutOutlined,
   MenuOutlined,
   SettingOutlined,
-  SoundOutlined,
   SwapOutlined,
   TeamOutlined,
   UnorderedListOutlined,
@@ -23,6 +22,7 @@ import AdminBanner from '../components/AdminBanner.vue'
 import ChangePasswordModal from '../components/ChangePasswordModal.vue'
 import DirtyBadge from '../components/DirtyBadge.vue'
 import PublishButton from '../components/PublishButton.vue'
+import StreamerAvatar from '../components/StreamerAvatar.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 
 const route = useRoute()
@@ -46,6 +46,13 @@ const currentStreamerTitle = computed(() => {
   if (!currentStreamerId.value) return ''
   if (auth.current?.id === currentStreamerId.value) return auth.current.title || currentStreamerId.value
   return currentStreamerRef.value?.title || currentStreamerId.value
+})
+
+const currentStreamerTheme = computed(() => {
+  if (auth.current?.id === currentStreamerId.value && auth.current.theme) {
+    return auth.current.theme
+  }
+  return '#1677FF'
 })
 
 const currentDirty = computed(() => {
@@ -111,7 +118,7 @@ const sideMenuItems = computed<NonNullable<MenuProps['items']>>(() => {
   if (currentStreamerId.value) {
     items.push({
       type: 'group',
-      label: isAdmin.value ? `当前主播 · ${currentStreamerId.value}` : '我的歌单',
+      label: isAdmin.value ? `主播工作区 · ${currentStreamerId.value}` : '我的歌单',
       children: [
         {
           key: 'streamer-songs',
@@ -230,39 +237,52 @@ function handlePasswordChanged() {
   <a-layout class="min-h-screen studio-shell">
     <!-- 桌面固定侧栏 -->
     <a-layout-sider
-      :width="244"
+      :width="240"
       :theme="isDark ? 'dark' : 'light'"
       class="hidden lg:block studio-sidebar sticky top-0 h-screen overflow-y-auto"
     >
-      <div class="h-15 px-4 flex items-center gap-2.5 border-b studio-border">
-        <div class="w-8 h-8 rounded-lg brand-gradient-badge text-white flex items-center justify-center shrink-0">
-          <SoundOutlined class="text-base" />
+      <div class="h-14 px-4 flex items-center gap-2.5 border-b studio-border">
+        <div class="w-7 h-7 rounded-[6px] bg-[#1677FF] text-white flex items-center justify-center shrink-0">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="2.6" />
+            <path d="M12 6.5a5.5 5.5 0 0 1 5.5 5.5" stroke-linecap="round" />
+          </svg>
         </div>
         <div class="min-w-0">
-          <div class="font-600 text-sm studio-text leading-tight truncate">Songlist Studio</div>
-          <div class="text-[11px] studio-text-muted leading-tight">点歌单管理台</div>
+          <div class="font-600 text-sm studio-text leading-tight truncate">歌单管理台</div>
+          <div class="text-[11px] studio-text-muted leading-tight">Songlist Console</div>
         </div>
       </div>
 
-      <!-- 当前主播上下文卡片 -->
+      <!-- 当前主播身份卡：真实头像 + 主播专属主题色竖条 -->
       <div v-if="currentStreamerId" class="px-3 pt-3">
-        <div class="studio-subtle rounded-xl p-3 space-y-2">
+        <div
+          class="studio-subtle rounded-[6px] p-2.5 space-y-2 border-l-3"
+          :style="{ borderLeftColor: currentStreamerTheme }"
+        >
           <div class="flex items-center gap-2.5 min-w-0">
-            <div
-              class="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-600 text-white shrink-0"
-              :style="{ backgroundColor: auth.current?.theme || '#2563EB' }"
-            >
-              {{ (currentStreamerTitle || currentStreamerId).slice(0, 1).toUpperCase() }}
-            </div>
+            <StreamerAvatar
+              :uid="auth.current?.id === currentStreamerId ? auth.current.account.uid : auth.account?.uid"
+              :avatar="auth.current?.id === currentStreamerId ? auth.current.avatar : null"
+              :avatar-manual="auth.current?.id === currentStreamerId ? auth.current.avatarManual : false"
+              :title="currentStreamerTitle || currentStreamerId"
+              :theme="currentStreamerTheme"
+              :size="34"
+            />
             <div class="min-w-0 flex-1">
-              <div class="text-sm font-600 studio-text truncate">{{ currentStreamerTitle }}</div>
-              <div class="text-xs studio-text-muted truncate">@{{ currentStreamerId }}</div>
+              <div class="text-sm font-600 studio-text truncate leading-snug">
+                {{ currentStreamerTitle }}
+              </div>
+              <div class="text-[11px] studio-text-muted truncate font-mono">
+                /{{ currentStreamerId }}
+              </div>
             </div>
           </div>
 
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <span class="text-xs studio-text-secondary">
-              {{ auth.current?.id === currentStreamerId ? `${auth.current.songCount} 首有效歌` : '管理中' }}
+          <div class="flex items-center justify-between gap-2 pt-1 border-t studio-border">
+            <span class="text-xs studio-text-secondary tabular-nums">
+              {{ auth.current?.id === currentStreamerId ? `${auth.current.songCount} 首有效歌` : '加载中...' }}
             </span>
 
             <a-dropdown
@@ -271,7 +291,7 @@ function handlePasswordChanged() {
               :menu="switcherMenu"
               @menu-click="handleSwitchStreamer"
             >
-              <a-button size="small" type="text" class="px-1.5 text-xs">
+              <a-button size="small" type="link" class="px-1 h-auto text-xs">
                 <template #icon><SwapOutlined /></template>
                 切换
               </a-button>
@@ -294,8 +314,8 @@ function handlePasswordChanged() {
     <a-drawer
       v-model:open="drawerOpen"
       placement="left"
-      :size="252"
-      title="Songlist Studio"
+      :size="248"
+      title="歌单管理台"
       :styles="{ body: { padding: '8px 0' } }"
     >
       <a-menu
@@ -315,9 +335,9 @@ function handlePasswordChanged() {
       />
 
       <a-layout-header
-        class="sticky top-0 z-20 studio-header px-4 lg:px-6 h-15 leading-normal flex items-center justify-between gap-3"
+        class="sticky top-0 z-20 studio-header px-4 lg:px-6 h-14 leading-normal flex items-center justify-between gap-3"
       >
-        <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex items-center gap-2 min-w-0">
           <a-button
             type="text"
             class="lg:hidden"
@@ -330,11 +350,11 @@ function handlePasswordChanged() {
           <template v-if="isAdmin && currentStreamerId">
             <a-button type="text" size="small" class="px-1.5 studio-text-secondary" @click="router.push('/')">
               <template #icon><ArrowLeftOutlined /></template>
-              <span class="hidden sm:inline">主播总览</span>
+              <span class="hidden sm:inline">全部主播</span>
             </a-button>
             <span class="studio-text-muted">/</span>
             <span class="font-600 studio-text truncate">{{ currentStreamerTitle }}</span>
-            <span class="hidden md:inline studio-text-muted">·</span>
+            <span class="hidden md:inline studio-text-muted">/</span>
             <span class="hidden md:inline text-sm studio-text-secondary">{{ pageTitle }}</span>
             <DirtyBadge :dirty="currentDirty" :published="currentPublished" />
           </template>
@@ -362,7 +382,7 @@ function handlePasswordChanged() {
             @menu-click="handleUserMenuClick"
           >
             <a-button type="text" class="flex items-center gap-1.5 px-2">
-              <span class="w-6 h-6 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-300 inline-flex items-center justify-center text-xs">
+              <span class="w-6 h-6 rounded-full bg-[var(--s-brand-soft)] text-[#1677FF] inline-flex items-center justify-center text-xs">
                 <UserOutlined />
               </span>
               <span class="hidden sm:inline text-sm font-500 studio-text">{{ accountDisplayName }}</span>
@@ -372,7 +392,7 @@ function handlePasswordChanged() {
         </div>
       </a-layout-header>
 
-      <a-layout-content class="p-4 lg:p-6 max-w-1400px w-full mx-auto">
+      <a-layout-content class="p-4 lg:p-6 max-w-1380px w-full mx-auto">
         <router-view v-if="!auth.account?.mustChangePassword" />
         <div v-else class="py-20 text-center studio-text-secondary text-sm">
           请先在弹窗中完成密码修改，完成后即可进入工作台。

@@ -38,6 +38,10 @@ export interface BackgroundDto {
 export interface StreamerSummaryDto {
   id: string
   title: string
+  subtitle: string | null
+  theme: string | null
+  avatar: string | null
+  avatarManual: boolean
   accountUid: string
   accountStatus: 'active' | 'disabled'
   displayOrder: number | null
@@ -102,6 +106,10 @@ export function listStreamers(db: AppDb, account: AccountRow): StreamerSummaryDt
     .select({
       id: streamers.id,
       title: streamers.title,
+      subtitle: streamers.subtitle,
+      theme: streamers.theme,
+      avatar: streamers.avatar,
+      avatarManual: streamers.avatarManual,
       displayOrder: streamers.displayOrder,
       dataRev: streamers.dataRev,
       publishedRev: streamers.publishedRev,
@@ -137,6 +145,10 @@ export function listStreamers(db: AppDb, account: AccountRow): StreamerSummaryDt
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
+    subtitle: r.subtitle,
+    theme: r.theme,
+    avatar: r.avatar,
+    avatarManual: Boolean(r.avatarManual),
     accountUid: r.accountUid,
     accountStatus: r.accountStatus as 'active' | 'disabled',
     displayOrder: r.displayOrder,

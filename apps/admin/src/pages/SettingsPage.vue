@@ -7,6 +7,16 @@ import { PlusOutlined, SaveOutlined } from '@antdv-next/icons'
 import { ApiError, eden, unwrap } from '../api/client'
 import { auth, loadStreamerDetail, syncStreamerRef, type StreamerDetail } from '../stores/auth'
 import BackgroundUploader from '../components/BackgroundUploader.vue'
+import StreamerAvatar from '../components/StreamerAvatar.vue'
+
+const PRESET_THEMES = [
+  { name: '拂晓蓝', hex: '#1677FF' },
+  { name: '法式洋红', hex: '#EB2F96' },
+  { name: '酱紫', hex: '#722ED1' },
+  { name: '明青', hex: '#13C2C2' },
+  { name: '日暮橙', hex: '#FA8C16' },
+  { name: '极光绿', hex: '#52C41A' },
+]
 
 const route = useRoute()
 const streamerId = computed(() => String(route.params.id ?? '').toLowerCase())
@@ -45,6 +55,15 @@ const previewColor = computed(() => {
   const raw = form.theme.trim()
   if (!raw || !HEX_COLOR_RE.test(raw)) return '#1677FF'
   return form.themeForced ? normalizeHexColor(raw) : deriveSeed(raw)
+})
+
+const previewCommand = computed(() => {
+  const tpl = form.orderTemplate.trim() || '点歌 {title} {singer}'
+  return tpl
+    .replaceAll('{title}', '晴天')
+    .replaceAll('{singer}', '周杰伦')
+    .replaceAll('{lang}', '国语')
+    .replaceAll('{tags}', '流行')
 })
 
 function fillForm(d: StreamerDetail) {
@@ -159,7 +178,7 @@ onMounted(() => {
       <div class="xl:col-span-8 space-y-4">
         <a-form layout="vertical">
           <div class="studio-surface p-5 space-y-1 mb-4">
-            <h3 class="text-base font-600 studio-text mt-0 mb-4">基本信息</h3>
+            <h3 class="text-sm font-600 studio-text mt-0 mb-4 pb-2.5 border-b studio-border">基本信息</h3>
             <a-form-item label="歌单标题" required>
               <a-input v-model:value="form.title" placeholder="显示在页面标题与侧栏" :maxlength="100" />
             </a-form-item>
@@ -169,7 +188,7 @@ onMounted(() => {
           </div>
 
           <div class="studio-surface p-5 space-y-1 mb-4">
-            <h3 class="text-base font-600 studio-text mt-0 mb-4">头像与图标</h3>
+            <h3 class="text-sm font-600 studio-text mt-0 mb-4 pb-2.5 border-b studio-border">头像与图标</h3>
             <a-form-item label="静态头像 URL（动态头像加载失败时的兜底地址）">
               <a-input v-model:value="form.avatar" placeholder="https://..." :maxlength="1000" />
             </a-form-item>
@@ -182,18 +201,31 @@ onMounted(() => {
           </div>
 
           <div class="studio-surface p-5 space-y-1 mb-4">
-            <h3 class="text-base font-600 studio-text mt-0 mb-4">主题色与移动端布局</h3>
+            <h3 class="text-sm font-600 studio-text mt-0 mb-4 pb-2.5 border-b studio-border">主题色与移动端布局</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
               <a-form-item label="主题种子色（hex，留空使用默认 #1677FF）">
                 <div class="flex items-center gap-2">
                   <a-input v-model:value="form.theme" placeholder="#1677FF" :maxlength="16" />
                   <span
-                    class="w-8 h-8 rounded-lg border studio-border shrink-0 inline-block"
+                    class="w-8 h-8 rounded-[6px] border studio-border shrink-0 inline-block"
                     :style="{ backgroundColor: previewColor }"
                     :title="`实际派生种子色：${previewColor}`"
                   />
                 </div>
-                <div class="text-xs studio-text-muted mt-1">
+                <div class="flex items-center gap-1.5 mt-2 flex-wrap">
+                  <span class="text-xs studio-text-muted">快捷选色：</span>
+                  <button
+                    v-for="preset in PRESET_THEMES"
+                    :key="preset.hex"
+                    type="button"
+                    class="w-5 h-5 rounded-[4px] border cursor-pointer transition-transform"
+                    :class="previewColor.toUpperCase() === preset.hex ? 'border-[var(--s-text)] scale-110' : 'studio-border'"
+                    :style="{ backgroundColor: preset.hex }"
+                    :title="`${preset.name} ${preset.hex}`"
+                    @click="form.theme = preset.hex"
+                  />
+                </div>
+                <div class="text-xs studio-text-muted mt-1.5">
                   保存后生效种子色：<code>{{ previewColor }}</code>
                 </div>
               </a-form-item>
@@ -212,7 +244,7 @@ onMounted(() => {
           </div>
 
           <div class="studio-surface p-5 space-y-1 mb-4">
-            <h3 class="text-base font-600 studio-text mt-0 mb-4">点歌口令与直播间</h3>
+            <h3 class="text-sm font-600 studio-text mt-0 mb-4 pb-2.5 border-b studio-border">点歌口令与直播间</h3>
             <a-form-item label="点歌口令模板（支持占位符 {title} {singer} {lang} {tags}）">
               <a-input v-model:value="form.orderTemplate" placeholder="点歌 {title} {singer}" :maxlength="200" />
             </a-form-item>
@@ -222,7 +254,7 @@ onMounted(() => {
           </div>
 
           <div class="studio-surface p-5 mb-4">
-            <h3 class="text-base font-600 studio-text mt-0 mb-1">中文访问别名（全局唯一）</h3>
+            <h3 class="text-sm font-600 studio-text mt-0 mb-1">中文访问别名（全局唯一）</h3>
             <p class="text-xs studio-text-secondary mt-0 mb-3">
               设置后观众访问 <code>/别名</code> 会自动匹配到本歌单并保持地址栏不变。
             </p>
@@ -252,7 +284,7 @@ onMounted(() => {
         </a-form>
 
         <div class="studio-surface p-5">
-          <h3 class="text-base font-600 studio-text mt-0 mb-1">背景图上传</h3>
+          <h3 class="text-sm font-600 studio-text mt-0 mb-1">背景图上传</h3>
           <p class="text-xs studio-text-secondary mt-0 mb-4">
             背景图独立上传并自动生成双端 WebP，无需点击「保存配置」。
           </p>
@@ -264,55 +296,103 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- 右侧实时预览与保存卡 -->
+      <!-- 右侧：真实观众页迷你预览 + 保存操作 -->
       <aside class="xl:col-span-4 xl:sticky xl:top-20 space-y-4">
         <div class="studio-surface overflow-hidden">
-          <div
-            class="h-20 relative"
-            :style="{ background: `linear-gradient(135deg, ${previewColor}, ${previewColor}aa)` }"
-          />
-          <div class="px-5 pb-5 -mt-8 relative">
-            <div class="flex items-end gap-3 mb-3">
-              <img
-                v-if="form.avatar"
-                :src="form.avatar"
-                alt="头像预览"
-                referrerpolicy="no-referrer"
-                class="w-16 h-16 rounded-2xl object-cover border-3 border-white dark:border-slate-900 shadow-md bg-white dark:bg-slate-800"
+          <div class="px-4 py-2.5 studio-subtle border-b studio-border flex items-center justify-between text-xs">
+            <span class="font-500 studio-text">观众端实时预览</span>
+            <span class="font-mono studio-text-muted">/{{ streamerId }}</span>
+          </div>
+
+          <!-- 主播主题色顶条 -->
+          <div class="h-1.5 w-full" :style="{ backgroundColor: previewColor }" />
+
+          <div class="p-4 space-y-4">
+            <!-- 主播名片预览 -->
+            <div class="flex items-center gap-3">
+              <StreamerAvatar
+                :uid="detail?.account.uid"
+                :avatar="form.avatar"
+                :avatar-manual="form.avatarManual"
+                :title="form.title || streamerId"
+                :theme="previewColor"
+                :size="48"
               />
-              <div
-                v-else
-                class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-700 text-white border-3 border-white dark:border-slate-900 shadow-md"
-                :style="{ backgroundColor: previewColor }"
-              >
-                {{ (form.title || streamerId).slice(0, 1).toUpperCase() }}
-              </div>
-              <div class="min-w-0 pb-0.5">
+              <div class="min-w-0 flex-1">
                 <div class="font-600 text-base studio-text truncate">
                   {{ form.title || streamerId }}
                 </div>
-                <div class="text-xs studio-text-secondary truncate">
+                <div class="text-xs studio-text-secondary truncate mt-0.5">
                   {{ form.subtitle || '点击卡片复制点歌口令' }}
                 </div>
               </div>
             </div>
 
-            <div class="space-y-2 text-xs studio-text-secondary pt-3 border-t studio-border">
-              <div class="flex justify-between">
-                <span>主播 ID（登录/路径）</span>
-                <code>{{ streamerId }}</code>
+            <!-- 随 mobileCols 与 previewColor 实时联动的迷你歌卡 -->
+            <div class="studio-subtle rounded-[6px] p-3 space-y-2.5">
+              <div class="flex items-center justify-between text-[11px] studio-text-muted">
+                <span>手机端 {{ form.mobileCols }} 列卡片效果</span>
+                <span class="font-mono">{{ previewColor }}</span>
               </div>
+              <div
+                class="grid gap-2"
+                :class="form.mobileCols === 2 ? 'grid-cols-2' : 'grid-cols-1'"
+              >
+                <div
+                  class="rounded-[6px] border p-2.5 bg-[var(--s-surface)]"
+                  :style="{ borderColor: `${previewColor}66` }"
+                >
+                  <div class="font-600 text-xs studio-text truncate">晴天</div>
+                  <div class="text-[11px] studio-text-secondary truncate mt-0.5">周杰伦</div>
+                  <div class="mt-1.5 flex gap-1">
+                    <span
+                      class="text-[10px] px-1.5 py-0.2 rounded-[4px] text-white"
+                      :style="{ backgroundColor: previewColor }"
+                    >
+                      流行
+                    </span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-[4px] studio-subtle studio-text-secondary">
+                      国语
+                    </span>
+                  </div>
+                </div>
+
+                <div class="rounded-[6px] border studio-border p-2.5 bg-[var(--s-surface)]">
+                  <div class="font-600 text-xs studio-text truncate">Lemon</div>
+                  <div class="text-[11px] studio-text-secondary truncate mt-0.5">米津玄师</div>
+                  <div class="mt-1.5 flex gap-1">
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-[4px] bg-[#FFFBE6] text-[#AD6800] border border-[#FFE58F]">
+                      30SC
+                    </span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-[4px] studio-subtle studio-text-secondary">
+                      日语
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 实时口令预览 -->
+              <div class="pt-2 border-t studio-border text-xs">
+                <div class="text-[11px] studio-text-muted mb-1">点击「晴天」后复制的口令：</div>
+                <div class="px-2.5 py-1.5 rounded-[4px] bg-[var(--s-surface)] border studio-border font-mono text-xs studio-text break-all">
+                  {{ previewCommand }}
+                </div>
+              </div>
+            </div>
+
+            <!-- 元数据摘要 -->
+            <div class="space-y-1.5 text-xs studio-text-secondary pt-1">
               <div class="flex justify-between">
                 <span>绑定 UID（管理员维护）</span>
-                <code>{{ detail?.account.uid ?? '—' }}</code>
-              </div>
-              <div class="flex justify-between">
-                <span>移动端默认列数</span>
-                <span class="studio-text font-500">{{ form.mobileCols }} 列</span>
+                <code class="tabular-nums">{{ detail?.account.uid ?? '—' }}</code>
               </div>
               <div class="flex justify-between">
                 <span>背景图状态</span>
                 <span class="studio-text font-500">{{ detail?.background ? '已上传 WebP' : '未设置' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span>中文别名</span>
+                <span class="studio-text font-500 tabular-nums">{{ form.aliases.length }} 个</span>
               </div>
             </div>
 
@@ -320,7 +400,6 @@ onMounted(() => {
               type="primary"
               size="large"
               block
-              class="mt-5"
               :loading="saving"
               @click="handleSave"
             >
@@ -328,8 +407,8 @@ onMounted(() => {
               {{ saveLabel }}
             </a-button>
 
-            <p v-if="isFormDirty" class="text-xs text-amber-600 dark:text-amber-300 text-center mt-2 mb-0">
-              当前表单有未保存改动
+            <p v-if="isFormDirty" class="text-xs text-[#FAAD14] text-center mt-0 mb-0">
+              当前表单有尚未保存的配置修改
             </p>
           </div>
         </div>

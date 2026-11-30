@@ -97,7 +97,7 @@ async function handleLogout() {
   >
     <template #title>
       <div class="flex items-center gap-2">
-        <KeyOutlined class="text-[#2563EB]" />
+        <KeyOutlined class="text-[#1677FF]" />
         <span>{{ isForced ? '首次登录请先修改密码' : '修改登录密码' }}</span>
       </div>
     </template>

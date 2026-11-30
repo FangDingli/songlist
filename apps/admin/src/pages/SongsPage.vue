@@ -7,6 +7,7 @@ import {
   ArrowDownOutlined,
   ArrowUpOutlined,
   OrderedListOutlined,
+  PlayCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -14,17 +15,20 @@ import {
   VerticalAlignTopOutlined,
 } from '@antdv-next/icons'
 import { ApiError, eden, unwrap } from '../api/client'
-import { loadStreamerDetail, syncStreamerRef } from '../stores/auth'
+import { auth, loadStreamerDetail, syncStreamerRef } from '../stores/auth'
 import { formatDateTime } from '../utils/format'
 import EmptyState from '../components/EmptyState.vue'
 import SimpleImportModal from '../components/SimpleImportModal.vue'
 import SongEditorModal, { type SongItem } from '../components/SongEditorModal.vue'
+import StreamerAvatar from '../components/StreamerAvatar.vue'
 
 interface TagStats {
   languages: Array<{ name: string; count: number }>
   genres: Array<{ name: string; count: number }>
   paid: { paid: number; free: number }
 }
+
+const BV_RE = /^BV[0-9A-Za-z]{6,}$/
 
 const route = useRoute()
 const streamerId = computed(() => String(route.params.id ?? '').toLowerCase())
@@ -43,6 +47,7 @@ const selectedLang = ref<string | undefined>(undefined)
 const selectedGenre = ref<string | undefined>(undefined)
 const selectedPaid = ref<'paid' | 'free' | undefined>(undefined)
 const includeDeleted = ref(false)
+const showAllGenres = ref(false)
 
 const tagStats = ref<TagStats>({
   languages: [],
@@ -59,7 +64,12 @@ const reorderLoading = ref(false)
 const reorderSaving = ref(false)
 const reorderList = ref<SongItem[]>([])
 
+const currentDetail = computed(() => (auth.current?.id === streamerId.value ? auth.current : null))
 const totalActiveSongs = computed(() => tagStats.value.paid.paid + tagStats.value.paid.free)
+
+const visibleGenres = computed(() =>
+  showAllGenres.value ? tagStats.value.genres : tagStats.value.genres.slice(0, 12),
+)
 
 const hasFilter = computed(
   () =>
@@ -71,17 +81,21 @@ const hasFilter = computed(
 )
 
 const columns: TableColumnsType<SongItem> = [
-  { title: '#', key: 'index', width: 64 },
+  { title: '#', key: 'index', width: 58 },
   { title: '歌名', dataIndex: 'title', key: 'title', width: 210 },
   { title: '歌手', dataIndex: 'singer', key: 'singer', width: 140 },
   { title: '语种', dataIndex: 'lang', key: 'lang', width: 100 },
-  { title: '类型', dataIndex: 'genre', key: 'genre', width: 180 },
+  { title: '类型', dataIndex: 'genre', key: 'genre', width: 190 },
   { title: '付费 / SC', key: 'paid', width: 110 },
-  { title: '歌切 / 备注', key: 'extra', width: 160 },
-  { title: '来源', dataIndex: 'source', key: 'source', width: 88 },
-  { title: '更新时间', key: 'updatedAt', width: 160 },
-  { title: '操作', key: 'actions', width: 132, fixed: 'right' },
+  { title: '歌切 / 备注', key: 'extra', width: 170 },
+  { title: '来源', dataIndex: 'source', key: 'source', width: 86 },
+  { title: '更新时间', key: 'updatedAt', width: 156 },
+  { title: '操作', key: 'actions', width: 120, fixed: 'right' },
 ]
+
+function isBvid(val: string | null): boolean {
+  return Boolean(val && BV_RE.test(val.trim()))
+}
 
 function activeFilterQuery(): {
   tagKind?: 'language' | 'genre' | 'paid' | 'free'
@@ -142,9 +156,9 @@ function handleSearchInput(val: string) {
   }, 300)
 }
 
-function onLangChange(val: string | undefined) {
-  selectedLang.value = val
-  if (val) {
+function toggleLang(name: string) {
+  selectedLang.value = selectedLang.value === name ? undefined : name
+  if (selectedLang.value) {
     selectedGenre.value = undefined
     selectedPaid.value = undefined
   }
@@ -152,9 +166,9 @@ function onLangChange(val: string | undefined) {
   fetchSongs()
 }
 
-function onGenreChange(val: string | undefined) {
-  selectedGenre.value = val
-  if (val) {
+function toggleGenre(name: string) {
+  selectedGenre.value = selectedGenre.value === name ? undefined : name
+  if (selectedGenre.value) {
     selectedLang.value = undefined
     selectedPaid.value = undefined
   }
@@ -162,9 +176,9 @@ function onGenreChange(val: string | undefined) {
   fetchSongs()
 }
 
-function onPaidChange(val: 'paid' | 'free' | undefined) {
-  selectedPaid.value = val
-  if (val) {
+function togglePaid(val: 'paid' | 'free') {
+  selectedPaid.value = selectedPaid.value === val ? undefined : val
+  if (selectedPaid.value) {
     selectedLang.value = undefined
     selectedGenre.value = undefined
   }
@@ -281,6 +295,7 @@ async function saveReorder() {
 
 watch(streamerId, () => {
   reorderMode.value = false
+  showAllGenres.value = false
   page.value = 1
   refreshAll()
 })
@@ -296,25 +311,133 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="space-y-4">
-    <!-- 顶部统计概览条 -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      <div class="studio-surface px-4 py-3">
-        <div class="text-xs studio-text-muted">有效歌曲</div>
-        <div class="text-lg font-700 studio-text mt-0.5">{{ totalActiveSongs }} 首</div>
+    <!-- 顶部曲库名片与可点击标签筛选区 -->
+    <div class="studio-surface overflow-hidden">
+      <div
+        class="h-1 w-full"
+        :style="{ backgroundColor: currentDetail?.theme || '#1677FF' }"
+      />
+
+      <div class="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <StreamerAvatar
+            :uid="currentDetail?.account.uid"
+            :avatar="currentDetail?.avatar"
+            :avatar-manual="currentDetail?.avatarManual"
+            :title="currentDetail?.title || streamerId"
+            :theme="currentDetail?.theme"
+            :size="40"
+          />
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base font-600 studio-text m-0 truncate">
+                {{ currentDetail?.title || streamerId }}
+              </h2>
+              <span class="text-xs studio-text-muted font-mono">/{{ streamerId }}</span>
+            </div>
+            <div class="text-xs studio-text-secondary flex items-center gap-2.5 mt-0.5 flex-wrap tabular-nums">
+              <span><strong class="studio-text">{{ totalActiveSongs }}</strong> 首有效歌曲</span>
+              <span class="studio-text-muted">·</span>
+              <span>{{ tagStats.languages.length }} 语种</span>
+              <span class="studio-text-muted">·</span>
+              <span>{{ tagStats.genres.length }} 曲风</span>
+              <template v-if="tagStats.paid.paid > 0">
+                <span class="studio-text-muted">·</span>
+                <span>{{ tagStats.paid.paid }} 首付费/SC</span>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <a-space wrap>
+          <a-button :loading="loading" @click="refreshAll">
+            <template #icon><ReloadOutlined /></template>
+            刷新
+          </a-button>
+          <a-button :loading="reorderLoading" @click="enterReorderMode">
+            <template #icon><OrderedListOutlined /></template>
+            调整顺序
+          </a-button>
+          <a-button @click="importOpen = true">
+            <template #icon><UploadOutlined /></template>
+            导入 Excel
+          </a-button>
+          <a-button type="primary" @click="openCreate">
+            <template #icon><PlusOutlined /></template>
+            新增歌曲
+          </a-button>
+        </a-space>
       </div>
-      <div class="studio-surface px-4 py-3">
-        <div class="text-xs studio-text-muted">语种分类</div>
-        <div class="text-lg font-700 studio-text mt-0.5">{{ tagStats.languages.length }} 种</div>
-      </div>
-      <div class="studio-surface px-4 py-3">
-        <div class="text-xs studio-text-muted">曲风标签</div>
-        <div class="text-lg font-700 studio-text mt-0.5">{{ tagStats.genres.length }} 个</div>
-      </div>
-      <div class="studio-surface px-4 py-3">
-        <div class="text-xs studio-text-muted">付费 / 免费</div>
-        <div class="text-lg font-700 studio-text mt-0.5">
-          {{ tagStats.paid.paid }}
-          <span class="text-xs font-400 studio-text-muted">/ {{ tagStats.paid.free }}</span>
+
+      <!-- 交互式语种 & 曲风标签带（直接点击即可筛选曲库） -->
+      <div
+        v-if="!reorderMode && (tagStats.languages.length > 0 || tagStats.genres.length > 0 || tagStats.paid.paid > 0)"
+        class="px-4 sm:px-5 py-3 studio-subtle border-t studio-border space-y-2"
+      >
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs studio-text-muted mr-1 shrink-0">语种 / 付费</span>
+          <button
+            v-for="l in tagStats.languages"
+            :key="`lang-${l.name}`"
+            type="button"
+            class="tag-chip tabular-nums"
+            :class="{ 'tag-chip-active': selectedLang === l.name }"
+            @click="toggleLang(l.name)"
+          >
+            <span>{{ l.name }}</span>
+            <span class="opacity-65">{{ l.count }}</span>
+          </button>
+
+          <span
+            v-if="tagStats.languages.length > 0 && (tagStats.paid.paid > 0 || tagStats.paid.free > 0)"
+            class="w-px h-3.5 bg-[var(--s-border-strong)] mx-1"
+          />
+
+          <button
+            v-if="tagStats.paid.paid > 0"
+            type="button"
+            class="tag-chip tabular-nums"
+            :class="{ 'tag-chip-active': selectedPaid === 'paid' }"
+            @click="togglePaid('paid')"
+          >
+            <span>付费/SC</span>
+            <span class="opacity-65">{{ tagStats.paid.paid }}</span>
+          </button>
+          <button
+            v-if="tagStats.paid.free > 0 && tagStats.paid.paid > 0"
+            type="button"
+            class="tag-chip tabular-nums"
+            :class="{ 'tag-chip-active': selectedPaid === 'free' }"
+            @click="togglePaid('free')"
+          >
+            <span>免费</span>
+            <span class="opacity-65">{{ tagStats.paid.free }}</span>
+          </button>
+        </div>
+
+        <div v-if="tagStats.genres.length > 0" class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs studio-text-muted mr-1 shrink-0">曲风标签</span>
+          <button
+            v-for="g in visibleGenres"
+            :key="`genre-${g.name}`"
+            type="button"
+            class="tag-chip tabular-nums"
+            :class="{ 'tag-chip-active': selectedGenre === g.name }"
+            @click="toggleGenre(g.name)"
+          >
+            <span>{{ g.name }}</span>
+            <span class="opacity-65">{{ g.count }}</span>
+          </button>
+
+          <a-button
+            v-if="tagStats.genres.length > 12"
+            type="link"
+            size="small"
+            class="px-1 h-auto text-xs"
+            @click="showAllGenres = !showAllGenres"
+          >
+            {{ showAllGenres ? '收起' : `展开全部 ${tagStats.genres.length} 个` }}
+          </a-button>
         </div>
       </div>
     </div>
@@ -336,14 +459,16 @@ onBeforeUnmount(() => {
         </a-space>
       </div>
 
-      <div class="max-h-560px overflow-y-auto divide-y studio-border border studio-border rounded-xl">
+      <div class="max-h-560px overflow-y-auto divide-y studio-border border studio-border rounded-[6px]">
         <div
           v-for="(song, idx) in reorderList"
           :key="song.id"
-          class="px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors hover:bg-blue-500/5"
+          class="px-3.5 py-2 flex items-center justify-between gap-2 transition-colors hover:bg-[var(--s-surface-hover)]"
         >
           <div class="flex items-center gap-3 min-w-0 text-sm">
-            <span class="font-mono text-xs studio-text-muted w-9 text-right shrink-0">{{ idx + 1 }}</span>
+            <span class="font-mono text-xs studio-text-muted tabular-nums w-8 text-right shrink-0">
+              {{ idx + 1 }}
+            </span>
             <span class="font-500 studio-text truncate">{{ song.title }}</span>
             <span class="studio-text-secondary truncate">{{ song.singer }}</span>
           </div>
@@ -368,95 +493,43 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 常规列表模式 -->
-    <template v-else>
-      <div class="studio-surface p-3.5 sm:px-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <a-space wrap>
-            <a-input
-              :value="keyword"
-              placeholder="搜索歌名或歌手..."
-              class="w-56"
-              allow-clear
-              @update:value="handleSearchInput"
-            >
-              <template #prefix><SearchOutlined class="studio-text-muted" /></template>
-            </a-input>
+    <div v-else class="studio-surface overflow-hidden">
+      <div class="px-4 py-3 border-b studio-border flex flex-wrap items-center justify-between gap-3">
+        <a-space wrap>
+          <a-input
+            :value="keyword"
+            placeholder="搜索歌名或歌手..."
+            class="w-64"
+            allow-clear
+            @update:value="handleSearchInput"
+          >
+            <template #prefix><SearchOutlined class="studio-text-muted" /></template>
+          </a-input>
 
-            <a-select
-              :value="selectedLang"
-              allow-clear
-              placeholder="语种筛选"
-              class="w-34"
-              @change="onLangChange"
-            >
-              <a-select-option v-for="l in tagStats.languages" :key="l.name" :value="l.name">
-                {{ l.name }} ({{ l.count }})
-              </a-select-option>
-            </a-select>
+          <label class="inline-flex items-center gap-1.5 text-xs studio-text-secondary cursor-pointer select-none">
+            <a-switch
+              v-model:checked="includeDeleted"
+              size="small"
+              @change="() => { page = 1; fetchSongs() }"
+            />
+            显示已删除
+          </label>
 
-            <a-select
-              :value="selectedGenre"
-              allow-clear
-              placeholder="类型筛选"
-              class="w-34"
-              @change="onGenreChange"
-            >
-              <a-select-option v-for="g in tagStats.genres" :key="g.name" :value="g.name">
-                {{ g.name }} ({{ g.count }})
-              </a-select-option>
-            </a-select>
+          <a-button v-if="hasFilter" type="link" size="small" class="px-1" @click="clearFilters">
+            清除全部筛选
+          </a-button>
+        </a-space>
 
-            <a-select
-              :value="selectedPaid"
-              allow-clear
-              placeholder="付费状态"
-              class="w-34"
-              @change="onPaidChange"
-            >
-              <a-select-option value="paid">付费/SC ({{ tagStats.paid.paid }})</a-select-option>
-              <a-select-option value="free">免费 ({{ tagStats.paid.free }})</a-select-option>
-            </a-select>
-
-            <label class="inline-flex items-center gap-1.5 text-xs studio-text-secondary cursor-pointer select-none">
-              <a-switch
-                v-model:checked="includeDeleted"
-                size="small"
-                @change="() => { page = 1; fetchSongs() }"
-              />
-              显示已删除
-            </label>
-
-            <a-button v-if="hasFilter" type="link" size="small" @click="clearFilters">
-              清除筛选
-            </a-button>
-          </a-space>
-
-          <a-space wrap>
-            <a-button :loading="loading" @click="refreshAll">
-              <template #icon><ReloadOutlined /></template>
-              刷新
-            </a-button>
-            <a-button :loading="reorderLoading" @click="enterReorderMode">
-              <template #icon><OrderedListOutlined /></template>
-              调整顺序
-            </a-button>
-            <a-button @click="importOpen = true">
-              <template #icon><UploadOutlined /></template>
-              导入 Excel
-            </a-button>
-            <a-button type="primary" @click="openCreate">
-              <template #icon><PlusOutlined /></template>
-              新增歌曲
-            </a-button>
-          </a-space>
-        </div>
+        <span class="text-xs studio-text-muted tabular-nums">
+          当前匹配 {{ total }} 首
+        </span>
       </div>
 
-      <div class="studio-surface p-3">
+      <div class="p-3">
         <EmptyState
           v-if="!loading && items.length === 0"
           :title="hasFilter ? '没有匹配的歌曲' : '还没有歌曲'"
-          :description="hasFilter ? '请调整关键词或筛选条件。' : '点击「新增歌曲」或「导入 Excel」快速开始维护歌单。'"
+          :description="hasFilter ? '请调整关键词或标签筛选条件。' : '点击右上角「新增歌曲」或「导入 Excel」快速开始维护歌单。'"
         >
           <a-space>
             <a-button v-if="hasFilter" @click="clearFilters">清除筛选</a-button>
@@ -487,7 +560,9 @@ onBeforeUnmount(() => {
         >
           <template #bodyCell="{ column, record, index }">
             <template v-if="column.key === 'index'">
-              <span class="font-mono text-xs studio-text-muted">{{ (page - 1) * pageSize + index + 1 }}</span>
+              <span class="font-mono text-xs studio-text-muted tabular-nums">
+                {{ (page - 1) * pageSize + index + 1 }}
+              </span>
             </template>
 
             <template v-else-if="column.key === 'title'">
@@ -497,32 +572,59 @@ onBeforeUnmount(() => {
               <a-tag v-if="record.deletedAt" color="error" class="ml-1.5">已删除</a-tag>
             </template>
 
+            <template v-else-if="column.key === 'lang'">
+              <a-tag v-if="record.lang" color="blue" class="m-0">{{ record.lang }}</a-tag>
+              <span v-else class="studio-text-muted">—</span>
+            </template>
+
             <template v-else-if="column.key === 'genre'">
-              <div class="flex flex-wrap gap-1">
-                <a-tag v-for="t in songTags(record)" :key="t">{{ t }}</a-tag>
+              <div v-if="songTags(record).length > 0" class="flex flex-wrap gap-1">
+                <a-tag
+                  v-for="t in songTags(record)"
+                  :key="t"
+                  class="m-0 cursor-pointer"
+                  @click="toggleGenre(t)"
+                >
+                  {{ t }}
+                </a-tag>
               </div>
+              <span v-else class="studio-text-muted">—</span>
             </template>
 
             <template v-else-if="column.key === 'paid'">
-              <a-tag v-if="record.paid" color="gold">{{ record.paid }}</a-tag>
-              <a-tag v-else-if="record.sc && record.sc !== '0'" color="gold">{{ record.sc }}SC</a-tag>
+              <a-tag v-if="record.paid" color="gold" class="m-0">{{ record.paid }}</a-tag>
+              <a-tag v-else-if="record.sc && record.sc !== '0'" color="gold" class="m-0">{{ record.sc }}SC</a-tag>
               <span v-else class="studio-text-muted">—</span>
             </template>
 
             <template v-else-if="column.key === 'extra'">
               <div class="text-xs studio-text-secondary space-y-0.5">
-                <div v-if="record.video" class="truncate" :title="record.video">{{ record.video }}</div>
-                <div v-if="record.remark" class="truncate studio-text-muted" :title="record.remark">{{ record.remark }}</div>
+                <a
+                  v-if="record.video && isBvid(record.video)"
+                  :href="`https://www.bilibili.com/video/${record.video.trim()}`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 text-[#1677FF] hover:underline"
+                >
+                  <PlayCircleOutlined />
+                  <span class="font-mono">{{ record.video.trim() }}</span>
+                </a>
+                <div v-else-if="record.video" class="truncate" :title="record.video">
+                  {{ record.video }}
+                </div>
+                <div v-if="record.remark" class="truncate studio-text-muted" :title="record.remark">
+                  {{ record.remark }}
+                </div>
                 <span v-if="!record.video && !record.remark" class="studio-text-muted">—</span>
               </div>
             </template>
 
             <template v-else-if="column.key === 'source'">
-              <a-tag>{{ record.source }}</a-tag>
+              <a-tag class="m-0">{{ record.source }}</a-tag>
             </template>
 
             <template v-else-if="column.key === 'updatedAt'">
-              <span class="text-xs studio-text-muted">{{ formatDateTime(record.updatedAt) }}</span>
+              <span class="text-xs studio-text-muted tabular-nums">{{ formatDateTime(record.updatedAt) }}</span>
             </template>
 
             <template v-else-if="column.key === 'actions'">
@@ -550,7 +652,7 @@ onBeforeUnmount(() => {
           </template>
         </a-table>
       </div>
-    </template>
+    </div>
 
     <SongEditorModal
       v-model:open="editorOpen"

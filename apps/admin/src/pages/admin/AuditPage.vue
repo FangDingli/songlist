@@ -70,31 +70,41 @@ onMounted(() => {
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 class="text-lg font-600 studio-text m-0">审计日志</h2>
-        <p class="text-sm studio-text-secondary mt-0.5 mb-0">
-          仅记录 6 类关键/安全事件（登录失败、改密、账号变更、全量覆盖导入、发布、恢复快照）。
-        </p>
-      </div>
+    <div class="studio-surface p-4 sm:px-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-600 studio-text m-0">审计日志</h2>
+          <p class="text-xs studio-text-secondary mt-0.5 mb-0">
+            仅记录 6 类关键/安全事件（登录失败、改密、账号变更、全量覆盖导入、发布、恢复快照）。
+          </p>
+        </div>
 
-      <a-space>
-        <a-select
-          v-model:value="actionFilter"
-          allow-clear
-          placeholder="按动作筛选"
-          class="w-44"
-          @change="() => { page = 1; fetchAudit() }"
-        >
-          <a-select-option v-for="(meta, key) in ACTION_LABELS" :key="key" :value="key">
-            {{ meta.label }}
-          </a-select-option>
-        </a-select>
         <a-button :loading="loading" @click="fetchAudit">
           <template #icon><ReloadOutlined /></template>
           刷新
         </a-button>
-      </a-space>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t studio-border">
+        <button
+          type="button"
+          class="tag-chip"
+          :class="{ 'tag-chip-active': !actionFilter }"
+          @click="() => { actionFilter = undefined; page = 1; fetchAudit() }"
+        >
+          全部事件
+        </button>
+        <button
+          v-for="(meta, key) in ACTION_LABELS"
+          :key="key"
+          type="button"
+          class="tag-chip"
+          :class="{ 'tag-chip-active': actionFilter === key }"
+          @click="() => { actionFilter = actionFilter === key ? undefined : (key as AuditAction); page = 1; fetchAudit() }"
+        >
+          {{ meta.label }}
+        </button>
+      </div>
     </div>
 
     <a-card :styles="{ body: { padding: '12px' } }">

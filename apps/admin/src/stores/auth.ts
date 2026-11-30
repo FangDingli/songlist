@@ -17,6 +17,10 @@ export interface AuthStreamerRef {
 export interface StreamerSummary {
   id: string
   title: string
+  subtitle: string | null
+  theme: string | null
+  avatar: string | null
+  avatarManual: boolean
   accountUid: string
   accountStatus: 'active' | 'disabled'
   displayOrder: number | null
