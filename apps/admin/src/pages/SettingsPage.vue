@@ -154,138 +154,186 @@ onMounted(() => {
 
 <template>
   <a-spin :spinning="loading">
-    <div class="space-y-4 max-w-860px">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-600 text-[#1F1F1F] m-0">站点配置与背景图</h2>
-          <p class="text-sm text-[#595959] mt-0.5 mb-0">
-            主播 ID：<code>{{ streamerId }}</code> · 绑定 UID：<code>{{ detail?.account.uid ?? '—' }}</code>
-            （UID 由账号管理，如需修改请联系管理员）
-          </p>
-        </div>
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <!-- 左侧配置表单 -->
+      <div class="xl:col-span-8 space-y-4">
+        <a-form layout="vertical">
+          <div class="studio-surface p-5 space-y-1 mb-4">
+            <h3 class="text-base font-600 studio-text mt-0 mb-4">基本信息</h3>
+            <a-form-item label="歌单标题" required>
+              <a-input v-model:value="form.title" placeholder="显示在页面标题与侧栏" :maxlength="100" />
+            </a-form-item>
+            <a-form-item label="副标题（可选）" class="mb-0">
+              <a-input v-model:value="form.subtitle" placeholder="如：点击卡片复制点歌口令" :maxlength="200" />
+            </a-form-item>
+          </div>
 
-        <a-button type="primary" :loading="saving" @click="handleSave">
-          <template #icon><SaveOutlined /></template>
-          {{ saveLabel }}
-        </a-button>
-      </div>
+          <div class="studio-surface p-5 space-y-1 mb-4">
+            <h3 class="text-base font-600 studio-text mt-0 mb-4">头像与图标</h3>
+            <a-form-item label="静态头像 URL（动态头像加载失败时的兜底地址）">
+              <a-input v-model:value="form.avatar" placeholder="https://..." :maxlength="1000" />
+            </a-form-item>
+            <a-form-item label="手动指定头像（开启后仅使用上方静态地址，不通过 UID 动态解析）">
+              <a-switch v-model:checked="form.avatarManual" />
+            </a-form-item>
+            <a-form-item label="站点 Favicon URL（可选，留空默认跟随头像）" class="mb-0">
+              <a-input v-model:value="form.favicon" placeholder="https://..." :maxlength="1000" />
+            </a-form-item>
+          </div>
 
-      <a-form layout="vertical">
-        <a-card title="1. 基本信息" size="small" class="mb-4">
-          <a-form-item label="歌单标题" required>
-            <a-input v-model:value="form.title" placeholder="显示在页面标题与侧栏" :maxlength="100" />
-          </a-form-item>
-          <a-form-item label="副标题（可选）">
-            <a-input v-model:value="form.subtitle" placeholder="如：点击卡片复制点歌口令" :maxlength="200" />
-          </a-form-item>
-        </a-card>
-
-        <a-card title="2. 头像与图标" size="small" class="mb-4">
-          <div class="flex flex-col sm:flex-row gap-4 items-start">
-            <div class="flex-1 w-full">
-              <a-form-item label="静态头像 URL（动态头像加载失败时的兜底地址）">
-                <a-input v-model:value="form.avatar" placeholder="https://..." :maxlength="1000" />
+          <div class="studio-surface p-5 space-y-1 mb-4">
+            <h3 class="text-base font-600 studio-text mt-0 mb-4">主题色与移动端布局</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
+              <a-form-item label="主题种子色（hex，留空使用默认 #1677FF）">
+                <div class="flex items-center gap-2">
+                  <a-input v-model:value="form.theme" placeholder="#1677FF" :maxlength="16" />
+                  <span
+                    class="w-8 h-8 rounded-lg border studio-border shrink-0 inline-block"
+                    :style="{ backgroundColor: previewColor }"
+                    :title="`实际派生种子色：${previewColor}`"
+                  />
+                </div>
+                <div class="text-xs studio-text-muted mt-1">
+                  保存后生效种子色：<code>{{ previewColor }}</code>
+                </div>
               </a-form-item>
-              <a-form-item label="手动指定头像（开启后仅使用上方静态地址，不通过 UID 动态解析）">
-                <a-switch v-model:checked="form.avatarManual" />
-              </a-form-item>
-              <a-form-item label="站点 Favicon URL（可选，留空默认跟随头像）">
-                <a-input v-model:value="form.favicon" placeholder="https://..." :maxlength="1000" />
+
+              <a-form-item label="强制使用原色做主色（不做浅淡色自动调整）">
+                <a-switch v-model:checked="form.themeForced" />
               </a-form-item>
             </div>
-            <div v-if="form.avatar" class="shrink-0 text-center">
+
+            <a-form-item label="手机端默认列数（标签较多的歌单建议保持 1 列）" class="mb-0">
+              <a-radio-group v-model:value="form.mobileCols">
+                <a-radio :value="1">1 列（默认）</a-radio>
+                <a-radio :value="2">2 列</a-radio>
+              </a-radio-group>
+            </a-form-item>
+          </div>
+
+          <div class="studio-surface p-5 space-y-1 mb-4">
+            <h3 class="text-base font-600 studio-text mt-0 mb-4">点歌口令与直播间</h3>
+            <a-form-item label="点歌口令模板（支持占位符 {title} {singer} {lang} {tags}）">
+              <a-input v-model:value="form.orderTemplate" placeholder="点歌 {title} {singer}" :maxlength="200" />
+            </a-form-item>
+            <a-form-item label="B 站直播间 ID（发布时自动派生 liveUrl）" class="mb-0">
+              <a-input v-model:value="form.liveroomId" inputmode="numeric" placeholder="如 32408436" :maxlength="32" />
+            </a-form-item>
+          </div>
+
+          <div class="studio-surface p-5 mb-4">
+            <h3 class="text-base font-600 studio-text mt-0 mb-1">中文访问别名（全局唯一）</h3>
+            <p class="text-xs studio-text-secondary mt-0 mb-3">
+              设置后观众访问 <code>/别名</code> 会自动匹配到本歌单并保持地址栏不变。
+            </p>
+            <div class="flex flex-wrap gap-2 mb-3">
+              <a-tag
+                v-for="alias in form.aliases"
+                :key="alias"
+                closable
+                @close="removeAlias(alias)"
+              >
+                {{ alias }}
+              </a-tag>
+              <span v-if="form.aliases.length === 0" class="text-xs studio-text-muted">暂无别名</span>
+            </div>
+            <div class="flex gap-2 max-w-360px">
+              <a-input
+                v-model:value="aliasInput"
+                placeholder="输入中文或短别名后回车"
+                @press-enter="addAlias"
+              />
+              <a-button @click="addAlias">
+                <template #icon><PlusOutlined /></template>
+                添加
+              </a-button>
+            </div>
+          </div>
+        </a-form>
+
+        <div class="studio-surface p-5">
+          <h3 class="text-base font-600 studio-text mt-0 mb-1">背景图上传</h3>
+          <p class="text-xs studio-text-secondary mt-0 mb-4">
+            背景图独立上传并自动生成双端 WebP，无需点击「保存配置」。
+          </p>
+          <BackgroundUploader
+            :streamer-id="streamerId"
+            :background="detail?.background ?? null"
+            @updated="fetchDetail"
+          />
+        </div>
+      </div>
+
+      <!-- 右侧实时预览与保存卡 -->
+      <aside class="xl:col-span-4 xl:sticky xl:top-20 space-y-4">
+        <div class="studio-surface overflow-hidden">
+          <div
+            class="h-20 relative"
+            :style="{ background: `linear-gradient(135deg, ${previewColor}, ${previewColor}aa)` }"
+          />
+          <div class="px-5 pb-5 -mt-8 relative">
+            <div class="flex items-end gap-3 mb-3">
               <img
+                v-if="form.avatar"
                 :src="form.avatar"
                 alt="头像预览"
                 referrerpolicy="no-referrer"
-                class="w-20 h-20 rounded-full object-cover border border-gray-200"
+                class="w-16 h-16 rounded-2xl object-cover border-3 border-white dark:border-slate-900 shadow-md bg-white dark:bg-slate-800"
               />
-              <div class="text-xs text-gray-500 mt-1">静态头像预览</div>
+              <div
+                v-else
+                class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-700 text-white border-3 border-white dark:border-slate-900 shadow-md"
+                :style="{ backgroundColor: previewColor }"
+              >
+                {{ (form.title || streamerId).slice(0, 1).toUpperCase() }}
+              </div>
+              <div class="min-w-0 pb-0.5">
+                <div class="font-600 text-base studio-text truncate">
+                  {{ form.title || streamerId }}
+                </div>
+                <div class="text-xs studio-text-secondary truncate">
+                  {{ form.subtitle || '点击卡片复制点歌口令' }}
+                </div>
+              </div>
             </div>
-          </div>
-        </a-card>
 
-        <a-card title="3. 主题色与移动端列数" size="small" class="mb-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
-            <a-form-item label="主题种子色（hex，留空使用默认 #1677FF）">
-              <div class="flex items-center gap-2">
-                <a-input v-model:value="form.theme" placeholder="#1677FF" :maxlength="16" />
-                <span
-                  class="w-8 h-8 rounded border border-gray-300 shrink-0 inline-block"
-                  :style="{ backgroundColor: previewColor }"
-                  :title="`实际派生种子色：${previewColor}`"
-                />
+            <div class="space-y-2 text-xs studio-text-secondary pt-3 border-t studio-border">
+              <div class="flex justify-between">
+                <span>主播 ID（登录/路径）</span>
+                <code>{{ streamerId }}</code>
               </div>
-              <div class="text-xs text-gray-500 mt-1">
-                保存后生效种子色：<code>{{ previewColor }}</code>
+              <div class="flex justify-between">
+                <span>绑定 UID（管理员维护）</span>
+                <code>{{ detail?.account.uid ?? '—' }}</code>
               </div>
-            </a-form-item>
+              <div class="flex justify-between">
+                <span>移动端默认列数</span>
+                <span class="studio-text font-500">{{ form.mobileCols }} 列</span>
+              </div>
+              <div class="flex justify-between">
+                <span>背景图状态</span>
+                <span class="studio-text font-500">{{ detail?.background ? '已上传 WebP' : '未设置' }}</span>
+              </div>
+            </div>
 
-            <a-form-item label="强制使用原色做主色（不做浅淡色自动调整）">
-              <a-switch v-model:checked="form.themeForced" />
-            </a-form-item>
-          </div>
-
-          <a-form-item label="手机端默认列数（标签较多的歌单建议保持 1 列）">
-            <a-radio-group v-model:value="form.mobileCols">
-              <a-radio :value="1">1 列（默认）</a-radio>
-              <a-radio :value="2">2 列</a-radio>
-            </a-radio-group>
-          </a-form-item>
-        </a-card>
-
-        <a-card title="4. 点歌口令与直播间" size="small" class="mb-4">
-          <a-form-item label="点歌口令模板（支持占位符 {title} {singer} {lang} {tags}）">
-            <a-input v-model:value="form.orderTemplate" placeholder="点歌 {title} {singer}" :maxlength="200" />
-          </a-form-item>
-          <a-form-item label="B 站直播间 ID（发布时自动派生 liveUrl）">
-            <a-input v-model:value="form.liveroomId" inputmode="numeric" placeholder="如 32408436" :maxlength="32" />
-          </a-form-item>
-        </a-card>
-
-        <a-card title="5. 中文访问别名（全局唯一）" size="small" class="mb-4">
-          <p class="text-xs text-gray-500 mt-0 mb-3">
-            例如设置「鸡蛋饼」后，观众访问 <code>/鸡蛋饼</code> 会自动匹配到本歌单并保持地址栏不变。
-          </p>
-          <div class="flex flex-wrap gap-2 mb-3">
-            <a-tag
-              v-for="alias in form.aliases"
-              :key="alias"
-              closable
-              @close="removeAlias(alias)"
+            <a-button
+              type="primary"
+              size="large"
+              block
+              class="mt-5"
+              :loading="saving"
+              @click="handleSave"
             >
-              {{ alias }}
-            </a-tag>
-            <span v-if="form.aliases.length === 0" class="text-xs text-gray-400">暂无别名</span>
-          </div>
-          <div class="flex gap-2 max-w-360px">
-            <a-input
-              v-model:value="aliasInput"
-              placeholder="输入中文或短别名后回车"
-              @press-enter="addAlias"
-            />
-            <a-button @click="addAlias">
-              <template #icon><PlusOutlined /></template>
-              添加
+              <template #icon><SaveOutlined /></template>
+              {{ saveLabel }}
             </a-button>
+
+            <p v-if="isFormDirty" class="text-xs text-amber-600 dark:text-amber-300 text-center mt-2 mb-0">
+              当前表单有未保存改动
+            </p>
           </div>
-        </a-card>
-      </a-form>
-
-      <a-card title="6. 背景图上传（独立提交，无需点上方保存配置）" size="small">
-        <BackgroundUploader
-          :streamer-id="streamerId"
-          :background="detail?.background ?? null"
-          @updated="fetchDetail"
-        />
-      </a-card>
-
-      <div class="flex justify-end pb-6">
-        <a-button type="primary" size="large" :loading="saving" @click="handleSave">
-          <template #icon><SaveOutlined /></template>
-          {{ saveLabel }}
-        </a-button>
-      </div>
+        </div>
+      </aside>
     </div>
   </a-spin>
 </template>

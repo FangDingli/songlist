@@ -1,11 +1,24 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'antdv-next'
+import { KeyOutlined, LogoutOutlined } from '@antdv-next/icons'
 import { ApiError, eden, unwrap } from '../api/client'
 import { auth, logout } from '../stores/auth'
 
+const emit = defineEmits<{
+  changed: []
+}>()
+
 const router = useRouter()
+
+const isForced = computed(() => Boolean(auth.account?.mustChangePassword))
+const open = computed({
+  get: () => Boolean(auth.account) && (isForced.value || auth.passwordModalOpen),
+  set: (v: boolean) => {
+    if (!isForced.value) auth.passwordModalOpen = v
+  },
+})
 
 const form = reactive({
   currentPassword: '',
@@ -15,7 +28,14 @@ const form = reactive({
 const loading = ref(false)
 const errorMsg = ref('')
 
-const isForced = computed(() => Boolean(auth.account?.mustChangePassword))
+watch(open, (visible) => {
+  if (visible) {
+    form.currentPassword = ''
+    form.newPassword = ''
+    form.confirmPassword = ''
+    errorMsg.value = ''
+  }
+})
 
 async function handleSubmit() {
   errorMsg.value = ''
@@ -49,8 +69,9 @@ async function handleSubmit() {
       }),
     )
     if (auth.account) auth.account.mustChangePassword = false
+    auth.passwordModalOpen = false
     message.success('密码修改成功，其他设备的登录会话已失效')
-    await router.replace('/')
+    emit('changed')
   } catch (err) {
     errorMsg.value = err instanceof ApiError ? err.message : '修改密码失败'
   } finally {
@@ -65,23 +86,28 @@ async function handleLogout() {
 </script>
 
 <template>
-  <main class="min-h-screen bg-[#F5F7FA] flex items-center justify-center p-4">
-    <a-card class="w-full max-w-440px shadow-sm">
-      <div class="mb-5">
-        <h1 class="text-xl font-600 text-[#1F1F1F] m-0">
-          {{ isForced ? '首次登录请先修改密码' : '修改密码' }}
-        </h1>
-        <p class="text-sm text-[#595959] mt-1 mb-0">
-          账号 UID：{{ auth.account?.uid }} · 新密码需 8-128 位且不能与 UID 相同
-        </p>
+  <a-modal
+    v-model:open="open"
+    :closable="!isForced"
+    :mask-closable="!isForced"
+    :keyboard="!isForced"
+    :footer="null"
+    :width="440"
+    destroy-on-hidden
+  >
+    <template #title>
+      <div class="flex items-center gap-2">
+        <KeyOutlined class="text-[#2563EB]" />
+        <span>{{ isForced ? '首次登录请先修改密码' : '修改登录密码' }}</span>
       </div>
+    </template>
 
+    <div class="pt-2 space-y-4">
       <a-alert
         v-if="isForced"
         type="warning"
         show-icon
-        title="为了账号安全，首次登录或重置密码后必须完成改密才能进入后台。"
-        class="mb-4"
+        title="为了账号安全，首次登录或管理员重置密码后必须完成改密才能继续操作。"
       />
 
       <a-alert
@@ -89,7 +115,6 @@ async function handleLogout() {
         type="error"
         show-icon
         :title="errorMsg"
-        class="mb-4"
       />
 
       <a-form layout="vertical" :model="form" @finish="handleSubmit">
@@ -101,7 +126,7 @@ async function handleLogout() {
           />
         </a-form-item>
 
-        <a-form-item label="新密码（8-128 位）" name="newPassword" required>
+        <a-form-item label="新密码（8-128 位，不能与 UID 相同）" name="newPassword" required>
           <a-input-password
             v-model:value="form.newPassword"
             placeholder="请输入至少 8 位密码"
@@ -117,15 +142,18 @@ async function handleLogout() {
           />
         </a-form-item>
 
-        <div class="flex items-center justify-between gap-2 mt-2">
-          <a-button v-if="!isForced" @click="router.push('/')">返回工作台</a-button>
-          <a-button v-else type="link" danger class="px-0" @click="handleLogout">退出登录</a-button>
+        <div class="flex items-center justify-between pt-2">
+          <a-button v-if="isForced" danger type="text" @click="handleLogout">
+            <template #icon><LogoutOutlined /></template>
+            退出登录
+          </a-button>
+          <a-button v-else @click="open = false">取消</a-button>
 
           <a-button type="primary" html-type="submit" :loading="loading">
             确认修改
           </a-button>
         </div>
       </a-form>
-    </a-card>
-  </main>
+    </div>
+  </a-modal>
 </template>

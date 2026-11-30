@@ -155,4 +155,61 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     expect(resetRes.status).toBe(200)
     expect(((await resetRes.json()) as { initialPassword: string }).initialPassword.length).toBe(12)
   })
+
+  test('支持使用主播 ID（大小写不敏感）与管理员用户名 admin 登录', async () => {
+    ctx = await createTestContext()
+    const admin = await seedDefaultAdmin(ctx)
+
+    // 管理员可用 admin / ADMIN 直接登录
+    const adminLoginLower = await ctx.req('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: 'admin', password: admin.password },
+      csrfToken: null,
+    })
+    expect(adminLoginLower.status).toBe(200)
+    expect(((await adminLoginLower.json()) as { account: { uid: string; role: string } }).account).toMatchObject({
+      uid: admin.uid,
+      role: 'admin',
+    })
+
+    const adminLoginUpper = await ctx.req('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: 'ADMIN', password: admin.password },
+      csrfToken: null,
+    })
+    expect(adminLoginUpper.status).toBe(200)
+
+    // 新建主播后可用主播 ID（如 shio / SHIO）与 UID 登录
+    const createRes = await ctx.req('/api/admin/streamers', {
+      method: 'POST',
+      session: admin.session,
+      body: { id: 'shio', uid: '3546655741708943', title: '溪璐的歌单', password: 'ShioPass!2026' },
+    })
+    expect(createRes.status).toBe(201)
+
+    const streamerById = await ctx.req('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: 'Shio', password: 'ShioPass!2026' },
+      csrfToken: null,
+    })
+    expect(streamerById.status).toBe(200)
+    const body = (await streamerById.json()) as { account: { uid: string }; streamers: Array<{ id: string }> }
+    expect(body.account.uid).toBe('3546655741708943')
+    expect(body.streamers.map((s) => s.id)).toEqual(['shio'])
+
+    const streamerByUid = await ctx.req('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: '3546655741708943', password: 'ShioPass!2026' },
+      csrfToken: null,
+    })
+    expect(streamerByUid.status).toBe(200)
+
+    // 不存在的主播 ID 返回统一 401
+    const unknownId = await ctx.req('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: 'nobody-here', password: 'ShioPass!2026' },
+      csrfToken: null,
+    })
+    expect(unknownId.status).toBe(401)
+  })
 })

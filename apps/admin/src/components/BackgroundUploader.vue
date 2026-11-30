@@ -74,11 +74,11 @@ async function handleDelete() {
 
 <template>
   <div class="space-y-4">
-    <div v-if="background" class="border border-gray-200 rounded-lg p-4 bg-gray-50 space-y-3">
+    <div v-if="background" class="studio-subtle rounded-xl p-4 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="text-sm text-[#595959] space-x-3">
-          <span>原图尺寸：<strong>{{ background.width }} × {{ background.height }}</strong></span>
-          <span>体积：<strong>{{ formatBytes(background.bytes) }}</strong></span>
+        <div class="text-sm studio-text-secondary flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span>原图尺寸：<strong class="studio-text">{{ background.width }} × {{ background.height }}</strong></span>
+          <span>体积：<strong class="studio-text">{{ formatBytes(background.bytes) }}</strong></span>
           <span>Hash：<code>{{ background.hash.slice(0, 10) }}</code></span>
         </div>
 
@@ -95,8 +95,8 @@ async function handleDelete() {
         </a-popconfirm>
       </div>
 
-      <p class="text-xs text-gray-500 m-0">
-        桌面端路径：<code>{{ background.desktopUrl }}</code> · 移动端路径：<code>{{ background.mobileUrl }}</code>
+      <p class="text-xs studio-text-muted m-0 break-all">
+        桌面端：<code>{{ background.desktopUrl }}</code> · 移动端：<code>{{ background.mobileUrl }}</code>
       </p>
     </div>
 
@@ -106,11 +106,11 @@ async function handleDelete() {
       :disabled="uploading"
       :before-upload="handleBeforeUpload"
     >
-      <p class="text-3xl text-[#1677FF] mb-2"><InboxOutlined /></p>
-      <p class="text-sm font-500 m-0">
+      <p class="text-3xl text-[#2563EB] mb-2"><InboxOutlined /></p>
+      <p class="text-sm font-500 studio-text m-0">
         {{ uploading ? '正在上传并生成双端 WebP 优化图...' : '点击或拖拽上传背景图（替换时旧图自动归档）' }}
       </p>
-      <p class="text-xs text-gray-500 mt-1 mb-0">
+      <p class="text-xs studio-text-muted mt-1 mb-0">
         仅支持 JPEG / PNG / WebP，≤ 5MB，像素 ≤ 4096×4096；自动生成 1080px / 1920px WebP
       </p>
     </a-upload-dragger>

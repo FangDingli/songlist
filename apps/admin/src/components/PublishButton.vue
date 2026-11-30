@@ -112,8 +112,8 @@ async function handleConfirmPublish() {
         <p class="m-0">
           即将把 <strong>{{ effectiveTitle }}</strong>（<code>{{ streamerId }}</code>）的当前数据生成静态发布产物：
         </p>
-        <ul class="pl-5 m-0 space-y-1 text-gray-600">
-          <li v-if="effectiveSongCount !== undefined">有效歌曲数：<strong>{{ effectiveSongCount }}</strong> 首</li>
+        <ul class="pl-5 m-0 space-y-1 studio-text-secondary">
+          <li v-if="effectiveSongCount !== undefined">有效歌曲数：<strong class="studio-text">{{ effectiveSongCount }}</strong> 首</li>
           <li>发布前会自动保存一份歌曲快照（每主播保留最近 2 条）。</li>
           <li>状态：{{ effectiveDirty ? '存在未发布改动，发布后将同步线上。' : '当前无未发布改动，可重新生成发布文件。' }}</li>
         </ul>

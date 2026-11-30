@@ -1,13 +1,18 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { registerAuthFailureHandler } from './api/client'
-import { auth, canAccessStreamer, loadMe, logoutLocal } from './stores/auth'
+import { auth, canAccessStreamer, getDefaultHomePath, loadMe, logoutLocal } from './stores/auth'
 
 /** 校验跳转目标仅限站内相对路径，防止开放重定向 */
 export function sanitizeNextPath(raw: unknown): string {
-  if (typeof raw !== 'string') return '/'
+  if (typeof raw !== 'string') return getDefaultHomePath()
   const trimmed = raw.trim()
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/login')) {
-    return '/'
+  if (
+    !trimmed.startsWith('/')
+    || trimmed.startsWith('//')
+    || trimmed.startsWith('/login')
+    || trimmed === '/'
+  ) {
+    return getDefaultHomePath()
   }
   return trimmed
 }
@@ -22,12 +27,6 @@ export const router = createRouter({
       meta: { public: true },
     },
     {
-      path: '/change-password',
-      name: 'change-password',
-      component: () => import('./pages/ChangePasswordPage.vue'),
-      meta: { allowMustChangePassword: true },
-    },
-    {
       path: '/',
       component: () => import('./layouts/AdminLayout.vue'),
       children: [
@@ -35,33 +34,41 @@ export const router = createRouter({
           path: '',
           name: 'dashboard',
           component: () => import('./pages/DashboardPage.vue'),
+          meta: { title: '主播总览' },
+        },
+        {
+          path: 'streamers/:id',
+          redirect: (to) => `/streamers/${String(to.params.id ?? '').toLowerCase()}/songs`,
         },
         {
           path: 'streamers/:id/songs',
           name: 'streamer-songs',
           component: () => import('./pages/SongsPage.vue'),
+          meta: { title: '歌曲管理' },
         },
         {
           path: 'streamers/:id/settings',
           name: 'streamer-settings',
           component: () => import('./pages/SettingsPage.vue'),
+          meta: { title: '站点配置' },
         },
         {
           path: 'streamers/:id/backups',
           name: 'streamer-backups',
           component: () => import('./pages/BackupsPage.vue'),
+          meta: { title: '歌曲备份' },
         },
         {
           path: 'admin/accounts',
           name: 'admin-accounts',
           component: () => import('./pages/admin/AccountsPage.vue'),
-          meta: { requiresAdmin: true },
+          meta: { requiresAdmin: true, title: '账号管理' },
         },
         {
           path: 'admin/audit',
           name: 'admin-audit',
           component: () => import('./pages/admin/AuditPage.vue'),
-          meta: { requiresAdmin: true },
+          meta: { requiresAdmin: true, title: '审计日志' },
         },
       ],
     },
@@ -81,7 +88,6 @@ router.beforeEach(async (to) => {
 
   if (to.meta.public) {
     if (to.name === 'login' && auth.account) {
-      if (auth.account.mustChangePassword) return { name: 'change-password' }
       return sanitizeNextPath(to.query.next)
     }
     return true
@@ -91,17 +97,18 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { next: to.fullPath } }
   }
 
-  if (auth.account.mustChangePassword && !to.meta.allowMustChangePassword) {
-    return { name: 'change-password' }
+  // 普通主播访问根路径时直接进入自己的歌曲管理页，避免落入单卡片总览页
+  if (to.name === 'dashboard' && auth.account.role === 'user' && auth.streamers.length > 0) {
+    return `/streamers/${auth.streamers[0]!.id}/songs`
   }
 
   if (to.meta.requiresAdmin && auth.account.role !== 'admin') {
-    return { name: 'dashboard' }
+    return getDefaultHomePath()
   }
 
   const streamerId = typeof to.params.id === 'string' ? to.params.id.toLowerCase() : ''
   if (streamerId && !canAccessStreamer(streamerId)) {
-    return { name: 'dashboard' }
+    return getDefaultHomePath()
   }
 
   return true
@@ -116,10 +123,8 @@ registerAuthFailureHandler((err) => {
     }
     return
   }
+  // 首登强制改密直接触发全局弹窗，不再跳转独立路由
   if (err.status === 403 && err.code === 'PASSWORD_CHANGE_REQUIRED') {
     if (auth.account) auth.account.mustChangePassword = true
-    if (router.currentRoute.value.name !== 'change-password') {
-      router.push({ name: 'change-password' })
-    }
   }
 })

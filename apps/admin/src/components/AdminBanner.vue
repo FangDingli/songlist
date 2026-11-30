@@ -8,12 +8,12 @@ defineProps<{
 
 <template>
   <div
-    class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-amber-900 text-sm flex items-center gap-2"
+    class="studio-admin-banner px-4 lg:px-6 py-1.5 text-xs font-500 flex items-center gap-2"
     role="status"
   >
-    <SafetyCertificateOutlined />
-    <span>
-      管理员编辑中<template v-if="streamerLabel">：你正在查看/修改「{{ streamerLabel }}」的数据</template>
+    <SafetyCertificateOutlined class="text-sm shrink-0" />
+    <span class="truncate">
+      管理员编辑模式<template v-if="streamerLabel"> · 当前操作对象：{{ streamerLabel }}</template>
     </span>
   </div>
 </template>

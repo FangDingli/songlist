@@ -9,6 +9,7 @@ import {
   OrderedListOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SearchOutlined,
   UploadOutlined,
   VerticalAlignTopOutlined,
 } from '@antdv-next/icons'
@@ -53,11 +54,12 @@ const editorOpen = ref(false)
 const editingSong = ref<SongItem | null>(null)
 const importOpen = ref(false)
 
-// 排序模式状态
 const reorderMode = ref(false)
 const reorderLoading = ref(false)
 const reorderSaving = ref(false)
 const reorderList = ref<SongItem[]>([])
+
+const totalActiveSongs = computed(() => tagStats.value.paid.paid + tagStats.value.paid.free)
 
 const hasFilter = computed(
   () =>
@@ -69,8 +71,8 @@ const hasFilter = computed(
 )
 
 const columns: TableColumnsType<SongItem> = [
-  { title: '序号', key: 'index', width: 68 },
-  { title: '歌名', dataIndex: 'title', key: 'title', width: 200 },
+  { title: '#', key: 'index', width: 64 },
+  { title: '歌名', dataIndex: 'title', key: 'title', width: 210 },
   { title: '歌手', dataIndex: 'singer', key: 'singer', width: 140 },
   { title: '语种', dataIndex: 'lang', key: 'lang', width: 100 },
   { title: '类型', dataIndex: 'genre', key: 'genre', width: 180 },
@@ -78,7 +80,7 @@ const columns: TableColumnsType<SongItem> = [
   { title: '歌切 / 备注', key: 'extra', width: 160 },
   { title: '来源', dataIndex: 'source', key: 'source', width: 88 },
   { title: '更新时间', key: 'updatedAt', width: 160 },
-  { title: '操作', key: 'actions', width: 140, fixed: 'right' },
+  { title: '操作', key: 'actions', width: 132, fixed: 'right' },
 ]
 
 function activeFilterQuery(): {
@@ -294,27 +296,56 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="space-y-4">
+    <!-- 顶部统计概览条 -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="studio-surface px-4 py-3">
+        <div class="text-xs studio-text-muted">有效歌曲</div>
+        <div class="text-lg font-700 studio-text mt-0.5">{{ totalActiveSongs }} 首</div>
+      </div>
+      <div class="studio-surface px-4 py-3">
+        <div class="text-xs studio-text-muted">语种分类</div>
+        <div class="text-lg font-700 studio-text mt-0.5">{{ tagStats.languages.length }} 种</div>
+      </div>
+      <div class="studio-surface px-4 py-3">
+        <div class="text-xs studio-text-muted">曲风标签</div>
+        <div class="text-lg font-700 studio-text mt-0.5">{{ tagStats.genres.length }} 个</div>
+      </div>
+      <div class="studio-surface px-4 py-3">
+        <div class="text-xs studio-text-muted">付费 / 免费</div>
+        <div class="text-lg font-700 studio-text mt-0.5">
+          {{ tagStats.paid.paid }}
+          <span class="text-xs font-400 studio-text-muted">/ {{ tagStats.paid.free }}</span>
+        </div>
+      </div>
+    </div>
+
     <!-- 排序模式 -->
-    <a-card v-if="reorderMode" title="调整歌单顺序（覆盖全部未删除歌曲）">
-      <template #extra>
+    <div v-if="reorderMode" class="studio-surface p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-600 studio-text m-0">调整歌单顺序</h3>
+          <p class="text-xs studio-text-secondary mt-0.5 mb-0">
+            覆盖全部 {{ reorderList.length }} 首未删除歌曲，保存后将按当前顺序生成静态歌单。
+          </p>
+        </div>
         <a-space>
           <a-button @click="reorderMode = false">取消</a-button>
           <a-button type="primary" :loading="reorderSaving" @click="saveReorder">
-            保存顺序（共 {{ reorderList.length }} 首）
+            保存顺序
           </a-button>
         </a-space>
-      </template>
+      </div>
 
-      <div class="max-h-560px overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded">
+      <div class="max-h-560px overflow-y-auto divide-y studio-border border studio-border rounded-xl">
         <div
           v-for="(song, idx) in reorderList"
           :key="song.id"
-          class="px-3 py-2 flex items-center justify-between gap-2 bg-white hover:bg-gray-50"
+          class="px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors hover:bg-blue-500/5"
         >
           <div class="flex items-center gap-3 min-w-0 text-sm">
-            <span class="text-gray-400 w-10 text-right shrink-0">{{ idx + 1 }}</span>
-            <span class="font-500 truncate">{{ song.title }}</span>
-            <span class="text-gray-500 truncate">{{ song.singer }}</span>
+            <span class="font-mono text-xs studio-text-muted w-9 text-right shrink-0">{{ idx + 1 }}</span>
+            <span class="font-500 studio-text truncate">{{ song.title }}</span>
+            <span class="studio-text-secondary truncate">{{ song.singer }}</span>
           </div>
           <a-space size="small" class="shrink-0">
             <a-button size="small" :disabled="idx === 0" title="置顶" @click="moveSong(idx, 0)">
@@ -334,11 +365,11 @@ onBeforeUnmount(() => {
           </a-space>
         </div>
       </div>
-    </a-card>
+    </div>
 
     <!-- 常规列表模式 -->
     <template v-else>
-      <a-card :styles="{ body: { padding: '14px 16px' } }">
+      <div class="studio-surface p-3.5 sm:px-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <a-space wrap>
             <a-input
@@ -347,13 +378,15 @@ onBeforeUnmount(() => {
               class="w-56"
               allow-clear
               @update:value="handleSearchInput"
-            />
+            >
+              <template #prefix><SearchOutlined class="studio-text-muted" /></template>
+            </a-input>
 
             <a-select
               :value="selectedLang"
               allow-clear
               placeholder="语种筛选"
-              class="w-36"
+              class="w-34"
               @change="onLangChange"
             >
               <a-select-option v-for="l in tagStats.languages" :key="l.name" :value="l.name">
@@ -365,7 +398,7 @@ onBeforeUnmount(() => {
               :value="selectedGenre"
               allow-clear
               placeholder="类型筛选"
-              class="w-36"
+              class="w-34"
               @change="onGenreChange"
             >
               <a-select-option v-for="g in tagStats.genres" :key="g.name" :value="g.name">
@@ -377,14 +410,14 @@ onBeforeUnmount(() => {
               :value="selectedPaid"
               allow-clear
               placeholder="付费状态"
-              class="w-36"
+              class="w-34"
               @change="onPaidChange"
             >
               <a-select-option value="paid">付费/SC ({{ tagStats.paid.paid }})</a-select-option>
               <a-select-option value="free">免费 ({{ tagStats.paid.free }})</a-select-option>
             </a-select>
 
-            <label class="inline-flex items-center gap-1.5 text-sm text-[#595959] cursor-pointer">
+            <label class="inline-flex items-center gap-1.5 text-xs studio-text-secondary cursor-pointer select-none">
               <a-switch
                 v-model:checked="includeDeleted"
                 size="small"
@@ -417,9 +450,9 @@ onBeforeUnmount(() => {
             </a-button>
           </a-space>
         </div>
-      </a-card>
+      </div>
 
-      <a-card :styles="{ body: { padding: '12px' } }">
+      <div class="studio-surface p-3">
         <EmptyState
           v-if="!loading && items.length === 0"
           :title="hasFilter ? '没有匹配的歌曲' : '还没有歌曲'"
@@ -454,11 +487,11 @@ onBeforeUnmount(() => {
         >
           <template #bodyCell="{ column, record, index }">
             <template v-if="column.key === 'index'">
-              {{ (page - 1) * pageSize + index + 1 }}
+              <span class="font-mono text-xs studio-text-muted">{{ (page - 1) * pageSize + index + 1 }}</span>
             </template>
 
             <template v-else-if="column.key === 'title'">
-              <span :class="{ 'line-through text-gray-400': Boolean(record.deletedAt) }">
+              <span class="font-500" :class="{ 'line-through studio-text-muted': Boolean(record.deletedAt) }">
                 {{ record.title }}
               </span>
               <a-tag v-if="record.deletedAt" color="error" class="ml-1.5">已删除</a-tag>
@@ -473,14 +506,14 @@ onBeforeUnmount(() => {
             <template v-else-if="column.key === 'paid'">
               <a-tag v-if="record.paid" color="gold">{{ record.paid }}</a-tag>
               <a-tag v-else-if="record.sc && record.sc !== '0'" color="gold">{{ record.sc }}SC</a-tag>
-              <span v-else class="text-gray-400">—</span>
+              <span v-else class="studio-text-muted">—</span>
             </template>
 
             <template v-else-if="column.key === 'extra'">
-              <div class="text-xs text-gray-600 space-y-0.5">
+              <div class="text-xs studio-text-secondary space-y-0.5">
                 <div v-if="record.video" class="truncate" :title="record.video">{{ record.video }}</div>
-                <div v-if="record.remark" class="truncate text-gray-500" :title="record.remark">{{ record.remark }}</div>
-                <span v-if="!record.video && !record.remark" class="text-gray-400">—</span>
+                <div v-if="record.remark" class="truncate studio-text-muted" :title="record.remark">{{ record.remark }}</div>
+                <span v-if="!record.video && !record.remark" class="studio-text-muted">—</span>
               </div>
             </template>
 
@@ -489,7 +522,7 @@ onBeforeUnmount(() => {
             </template>
 
             <template v-else-if="column.key === 'updatedAt'">
-              <span class="text-xs text-gray-500">{{ formatDateTime(record.updatedAt) }}</span>
+              <span class="text-xs studio-text-muted">{{ formatDateTime(record.updatedAt) }}</span>
             </template>
 
             <template v-else-if="column.key === 'actions'">
@@ -516,7 +549,7 @@ onBeforeUnmount(() => {
             </template>
           </template>
         </a-table>
-      </a-card>
+      </div>
     </template>
 
     <SongEditorModal

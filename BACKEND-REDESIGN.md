@@ -115,7 +115,7 @@
 
 由此推出：
 
-- 每个主播**必须**有账号，且 UID 直接作为登录标识，不需要另一套用户名。
+- 每个主播**必须**有账号，数据库仍以 B 站 UID 作为唯一账号标识，不需要单独维护用户名字段；登录时兼容输入**主播 ID**（不区分大小写，反查对应账号）、**B 站 UID**，管理员还支持输入 **`admin`** 快捷登录。
 - `create-admin` CLI 只用于引导第一个管理员 / 灾后恢复，**不是日常建主播账号的入口**。
 - 账号只禁用、不硬删（避免发布时丢失 UID、审计断链）。
 
@@ -927,7 +927,7 @@ v1 不做 `suggested:*` 自动补全（没有 `song_catalog`）；字段空着�
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
-| POST | `/api/auth/login` | UID + 密码登录 |
+| POST | `/api/auth/login` | 主播 ID / B 站 UID / `admin` + 密码登录 |
 | POST | `/api/auth/logout` | 登出，吊销当前会话 |
 | GET | `/api/auth/me` | 当前账号 + 可访问的主播 |
 | POST | `/api/auth/password` | 修改自己的密码 |
@@ -972,8 +972,9 @@ v1 不做 `suggested:*` 自动补全（没有 `song_catalog`）；字段空着�
 
 | 路由 | 用途 |
 |---|---|
-| `/login` | 登录 |
-| `/` | 我的主播 / 全部主播（管理员）、未发布提示、最近发布 |
+| `/login` | 登录（支持主播 ID / B 站 UID / 管理员 `admin`） |
+| `/` | 管理员工作台（全部主播总览）；普通用户自动跳转至 `/streamers/:ownId/songs` |
+| `/streamers/:id` | 重定向至 `/streamers/:id/songs` |
 | `/streamers/:id/songs` | 歌曲表格：搜索、标签筛选、增删改、排序、软删恢复 |
 | `/streamers/:id/import` | 导入向导：来源 → 模式 → 预览 → 应用 |
 | `/streamers/:id/settings` | 标题/头像/主题/别名/口令/直播间/背景图 |
@@ -981,7 +982,9 @@ v1 不做 `suggested:*` 自动补全（没有 `song_catalog`）；字段空着�
 | `/admin/accounts` | 建号、重置密码、禁用 |
 | `/admin/audit` | 审计日志 |
 
-- 管理员访问任意 `/streamers/:id/*`；普通账号只能访问自己的。
+- 管理员访问任意 `/streamers/:id/*`；普通账号只能访问自己的，且不展示多主播概览页。
+- 修改密码（首登强制改密与主动改密）统一在全局 `ChangePasswordModal` 弹窗完成，不单设 `/change-password` 路由。
+- 后台 SPA 完整支持亮色 / 暗黑 / 跟随系统三种主题切换。
 - **不做 `/admin/status` 与状态页**：服务器/数据库状态查看暂缓（0.3），不要为它加接口或菜单；公开 `/api/health` 只给外部 uptime 探针用。
 - 顶部固定显示「有未发布改动」/「管理员编辑中」。
 - 发布按钮：单主播发布；管理员额外有「发布全部」。

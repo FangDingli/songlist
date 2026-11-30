@@ -72,8 +72,8 @@ onMounted(() => {
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-lg font-600 text-[#1F1F1F] m-0">审计日志</h2>
-        <p class="text-sm text-[#595959] mt-0.5 mb-0">
+        <h2 class="text-lg font-600 studio-text m-0">审计日志</h2>
+        <p class="text-sm studio-text-secondary mt-0.5 mb-0">
           仅记录 6 类关键/安全事件（登录失败、改密、账号变更、全量覆盖导入、发布、恢复快照）。
         </p>
       </div>
@@ -124,15 +124,15 @@ onMounted(() => {
           </template>
           <template v-else-if="column.key === 'actor'">
             <span v-if="record.actor">UID {{ record.actor.uid }} ({{ record.actor.role }})</span>
-            <span v-else class="text-gray-400">system</span>
+            <span v-else class="studio-text-muted">system</span>
           </template>
           <template v-else-if="column.key === 'target'">
             <code v-if="record.targetId">{{ record.targetType }}:{{ record.targetId }}</code>
-            <span v-else class="text-gray-400">—</span>
+            <span v-else class="studio-text-muted">—</span>
           </template>
           <template v-else-if="column.key === 'detail'">
             <code v-if="record.detail" class="text-xs break-all">{{ JSON.stringify(record.detail) }}</code>
-            <span v-else class="text-gray-400">—</span>
+            <span v-else class="studio-text-muted">—</span>
           </template>
         </template>
       </a-table>

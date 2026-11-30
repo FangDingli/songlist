@@ -68,13 +68,24 @@ export const auth = reactive({
   account: null as PublicAccount | null,
   streamers: [] as AuthStreamerRef[],
   current: null as StreamerDetail | null,
+  /** 主动点击「修改密码」弹窗开关；首登强制改密由 account.mustChangePassword 自动驱动 */
+  passwordModalOpen: false,
 })
 
 export function logoutLocal(): void {
   auth.account = null
   auth.streamers = []
   auth.current = null
+  auth.passwordModalOpen = false
   auth.loaded = true
+}
+
+/** 根据当前角色返回默认落地路径：普通主播直达歌曲页，管理员进主播总览 */
+export function getDefaultHomePath(): string {
+  if (auth.account?.role === 'user' && auth.streamers.length > 0) {
+    return `/streamers/${auth.streamers[0]!.id}/songs`
+  }
+  return '/'
 }
 
 export async function loadMe(): Promise<boolean> {
@@ -94,8 +105,8 @@ export async function loadMe(): Promise<boolean> {
   }
 }
 
-export async function login(uid: string, password: string): Promise<void> {
-  const data = await unwrap(eden.api.auth.login.post({ uid, password }), {
+export async function login(identifier: string, password: string): Promise<void> {
+  const data = await unwrap(eden.api.auth.login.post({ identifier, password }), {
     skipGlobalRedirect: true,
   })
   auth.account = data.account

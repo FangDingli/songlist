@@ -1,3 +1,4 @@
+import { normalizeId, UID_RE } from '@songlist/shared'
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { AppDb } from '../../db/client'
 import { accounts, sessions, streamers, type AccountRow } from '../../db/schema'
@@ -57,6 +58,38 @@ export function listAccessibleStreamerRefs(db: AppDb, account: AccountRow): Auth
   }))
 }
 
+/** 根据登录标识（admin / B 站 UID / 主播 ID）匹配候选账号 */
+function findCandidateAccounts(db: AppDb, rawIdentifier: string): AccountRow[] {
+  const lower = rawIdentifier.toLowerCase()
+
+  // 1. 管理员别名 admin（admin 在保留词中，不会与任何主播 ID 冲突）
+  if (lower === 'admin') {
+    return db
+      .select()
+      .from(accounts)
+      .where(eq(accounts.role, 'admin'))
+      .orderBy(asc(accounts.id))
+      .all()
+  }
+
+  // 2. 纯数字优先按 B 站 UID 匹配；若未命中再按主播 ID 兜底
+  if (UID_RE.test(rawIdentifier)) {
+    const byUid = db.select().from(accounts).where(eq(accounts.uid, rawIdentifier)).get()
+    if (byUid) return [byUid]
+  }
+
+  // 3. 按主播 ID（小写 ASCII slug，大小写不敏感）反查归属账号
+  const normId = normalizeId(rawIdentifier)
+  const byStreamer = db
+    .select({ account: accounts })
+    .from(streamers)
+    .innerJoin(accounts, eq(streamers.accountId, accounts.id))
+    .where(eq(streamers.id, normId))
+    .get()
+
+  return byStreamer ? [byStreamer.account] : []
+}
+
 export async function loginAccount(
   deps: AppDeps,
   input: LoginInput,
@@ -66,32 +99,45 @@ export async function loginAccount(
   streamers: AuthStreamerRef[]
   setCookies: string[]
 }> {
-  deps.rateLimiter.login(meta.ip, input.uid)
+  const rawIdentifier = (input.identifier ?? input.uid ?? '').trim()
+  const rateLimitKey = rawIdentifier.toLowerCase()
+  deps.rateLimiter.login(meta.ip, rateLimitKey)
 
-  const account = deps.db.select().from(accounts).where(eq(accounts.uid, input.uid)).get()
-  const passwordOk = account ? await verifyPassword(input.password, account.passwordHash) : false
+  const candidates = findCandidateAccounts(deps.db, rawIdentifier)
+  let matched: AccountRow | null = null
+  for (const candidate of candidates) {
+    if (await verifyPassword(input.password, candidate.passwordHash)) {
+      matched = candidate
+      break
+    }
+  }
 
-  if (!account || !passwordOk) {
+  if (!matched) {
+    const first = candidates[0] ?? null
     insertAudit(deps.db, {
-      actorId: account?.id ?? null,
+      actorId: first?.id ?? null,
       actorRole: 'system',
       action: 'login_failed',
       targetType: 'account',
-      targetId: account ? String(account.id) : input.uid,
-      detail: { uid: input.uid, reason: account ? 'bad_password' : 'unknown_uid' },
+      targetId: first ? String(first.id) : rawIdentifier,
+      detail: {
+        identifier: rawIdentifier,
+        uid: first?.uid ?? rawIdentifier,
+        reason: candidates.length > 0 ? 'bad_password' : 'unknown_identifier',
+      },
       ip: meta.ip,
     })
     throw new AppError('INVALID_CREDENTIALS', 401, '账号或密码错误')
   }
 
-  if (account.status !== 'active') {
+  if (matched.status !== 'active') {
     insertAudit(deps.db, {
-      actorId: account.id,
+      actorId: matched.id,
       actorRole: 'system',
       action: 'login_failed',
       targetType: 'account',
-      targetId: String(account.id),
-      detail: { uid: input.uid, reason: 'disabled' },
+      targetId: String(matched.id),
+      detail: { identifier: rawIdentifier, uid: matched.uid, reason: 'disabled' },
       ip: meta.ip,
     })
     throw new AppError('ACCOUNT_DISABLED', 403, '账号已禁用，请联系管理员')
@@ -107,7 +153,7 @@ export async function loginAccount(
     tx.insert(sessions)
       .values({
         tokenHash,
-        accountId: account.id,
+        accountId: matched.id,
         csrfToken,
         expiresAt,
         createdAt: now,
@@ -119,7 +165,7 @@ export async function loginAccount(
 
     tx.update(accounts)
       .set({ lastLoginAt: now, updatedAt: now })
-      .where(eq(accounts.id, account.id))
+      .where(eq(accounts.id, matched.id))
       .run()
   })
 
@@ -131,8 +177,8 @@ export async function loginAccount(
   })
 
   return {
-    account: toPublicAccount(account),
-    streamers: listAccessibleStreamerRefs(deps.db, account),
+    account: toPublicAccount(matched),
+    streamers: listAccessibleStreamerRefs(deps.db, matched),
     setCookies,
   }
 }

@@ -50,6 +50,7 @@ const adminForm = reactive({
 const passwordModal = reactive({
   open: false,
   title: '',
+  loginHint: '',
   uid: '',
   password: '',
 })
@@ -92,9 +93,10 @@ async function fetchAccounts() {
   }
 }
 
-function showInitialPassword(title: string, uid: string, password: string) {
+function showInitialPassword(title: string, uid: string, password: string, loginHint = '') {
   passwordModal.title = title
   passwordModal.uid = uid
+  passwordModal.loginHint = loginHint
   passwordModal.password = password
   passwordModal.open = true
 }
@@ -124,7 +126,12 @@ async function handleCreateStreamer() {
     streamerForm.uid = ''
     streamerForm.title = ''
     streamerForm.password = ''
-    showInitialPassword(`主播「${res.streamer.title}」开通成功`, res.account.uid, res.initialPassword)
+    showInitialPassword(
+      `主播「${res.streamer.title}」开通成功`,
+      res.account.uid,
+      res.initialPassword,
+      res.streamer.id,
+    )
     await fetchAccounts()
   } catch (err) {
     message.error(err instanceof ApiError ? err.message : '开通主播失败')
@@ -145,7 +152,7 @@ async function handleCreateAdmin() {
     createAdminOpen.value = false
     adminForm.uid = ''
     adminForm.password = ''
-    showInitialPassword('管理员账号创建成功', res.account.uid, res.initialPassword)
+    showInitialPassword('管理员账号创建成功', res.account.uid, res.initialPassword, 'admin')
     await fetchAccounts()
   } catch (err) {
     message.error(err instanceof ApiError ? err.message : '创建管理员失败')
@@ -160,7 +167,12 @@ async function handleResetPassword(acc: AccountItem) {
       eden.api.admin.accounts({ id: String(acc.id) }).patch({ action: 'reset_password' }),
     )
     if (res && 'initialPassword' in res) {
-      showInitialPassword(`已重置 UID ${acc.uid} 的密码`, acc.uid, res.initialPassword)
+      showInitialPassword(
+        `已重置账号密码`,
+        acc.uid,
+        res.initialPassword,
+        acc.streamer?.id ?? (acc.role === 'admin' ? 'admin' : ''),
+      )
     }
     await fetchAccounts()
   } catch (err) {
@@ -213,9 +225,9 @@ onMounted(() => {
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-lg font-600 text-[#1F1F1F] m-0">账号管理</h2>
-        <p class="text-sm text-[#595959] mt-0.5 mb-0">
-          账号只禁用不硬删；请先核对主播身份与 B 站 UID 归属后再开通账号。
+        <h2 class="text-lg font-600 studio-text m-0">账号管理</h2>
+        <p class="text-sm studio-text-secondary mt-0.5 mb-0">
+          账号只禁用不硬删；主播可用主播 ID 或 B 站 UID 登录，管理员可用 <code>admin</code> 或 UID 登录。
         </p>
       </div>
 
@@ -284,7 +296,7 @@ onMounted(() => {
             >
               {{ record.streamer.title }} ({{ record.streamer.id }})
             </a-button>
-            <span v-else class="text-gray-400">—</span>
+            <span v-else class="studio-text-muted">—</span>
           </template>
 
           <template v-else-if="column.key === 'lastLoginAt'">
@@ -406,20 +418,30 @@ onMounted(() => {
           show-icon
           title="初始密码仅此一次显示，关闭弹窗后无法再次查看（忘记只能重新重置）。"
         />
-        <div class="bg-gray-50 border border-gray-200 rounded p-3 space-y-2 text-sm">
-          <div class="flex justify-between">
-            <span class="text-gray-500">登录 UID</span>
-            <strong class="font-mono">{{ passwordModal.uid }}</strong>
+        <div class="studio-subtle rounded-xl p-3.5 space-y-2 text-sm">
+          <div v-if="passwordModal.loginHint" class="flex justify-between items-center">
+            <span class="studio-text-secondary">推荐登录账号</span>
+            <code class="font-600">{{ passwordModal.loginHint }}</code>
           </div>
           <div class="flex justify-between items-center">
-            <span class="text-gray-500">初始密码</span>
-            <code class="text-base font-600 text-[#1677FF]">{{ passwordModal.password }}</code>
+            <span class="studio-text-secondary">B 站 UID（也可登录）</span>
+            <strong class="font-mono studio-text">{{ passwordModal.uid }}</strong>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="studio-text-secondary">初始密码</span>
+            <code class="text-base font-600 text-[#2563EB] dark:text-[#60A5FA]">{{ passwordModal.password }}</code>
           </div>
         </div>
         <div class="flex justify-end gap-2">
-          <a-button @click="copyText(`UID: ${passwordModal.uid}\n初始密码: ${passwordModal.password}`)">
+          <a-button
+            @click="
+              copyText(
+                `${passwordModal.loginHint ? `登录账号: ${passwordModal.loginHint}\n` : ''}B站UID: ${passwordModal.uid}\n初始密码: ${passwordModal.password}`,
+              )
+            "
+          >
             <template #icon><CopyOutlined /></template>
-            复制账号与密码
+            复制登录信息
           </a-button>
           <a-button type="primary" @click="passwordModal.open = false">我已记录</a-button>
         </div>

@@ -1241,10 +1241,10 @@ function buildManifest(
 
 #### `POST /api/auth/login`
 
-公开。请求：
+公开。请求（支持 `identifier` 输入主播 ID / B 站 UID / 管理员 `admin`，均不区分大小写；向后兼容旧字段 `uid`）：
 
 ```json
-{ "uid": "123456", "password": "********" }
+{ "identifier": "shio", "password": "********" }
 ```
 
 成功 200：
@@ -3031,11 +3031,11 @@ function mergeFields(current, incoming, source, overrides) {
 
 | 路由 | 页面 | 权限 |
 |---|---|---|
-| `/login` | 登录 | 公开 |
-| `/change-password` | 首登强制改密 / 主动改密 | 登录 |
-| `/` | 主播列表 / 工作台 | 登录 |
+| `/login` | 登录（支持主播 ID / B 站 UID / `admin`） | 公开 |
+| `/` | 管理员全部主播总览（普通账号自动重定向到 `/streamers/:ownId/songs`） | 登录 |
+| `/streamers/:id` | 重定向至 `/streamers/:id/songs` | 本人或管理员 |
 | `/streamers/:id/songs` | 歌曲表格 | 本人或管理员 |
-| `/streamers/:id/settings` | 站点配置 + 背景图 | 本人或管理员 |
+| `/streamers/:id/settings` | 站点配置 + 背景图 + 实时预览 | 本人或管理员 |
 | `/streamers/:id/import` | 导入向导 | 本人或管理员 |
 | `/streamers/:id/backups` | 歌曲备份 | 本人或管理员 |
 | `/admin/accounts` | 账号管理 | 管理员 |
@@ -3047,12 +3047,13 @@ function mergeFields(current, incoming, source, overrides) {
 应用启动
   → GET /api/auth/me
     ├─ 401 → /login?next=<当前路径>
-    ├─ mustChangePassword → /change-password
+    ├─ mustChangePassword → 进入默认页并弹出不可关闭的 ChangePasswordModal
     └─ ok → 渲染
 路由切换
   → 需要登录且未加载 → 重新 me
-  → /admin/* 且 role != admin → /
-  → 访问 /streamers/:id/* 且 id 不在可访问列表 → /
+  → 普通账号访问 / → 重定向 /streamers/:ownId/songs
+  → /admin/* 且 role != admin → 默认首页
+  → 访问 /streamers/:id/* 且 id 不在可访问列表 → 默认首页
 ```
 
 - 401 统一清空 auth store 并跳登录。
@@ -3064,20 +3065,23 @@ function mergeFields(current, incoming, source, overrides) {
 ```text
 AdminLayout
   ├─ AdminBanner（仅管理员：「管理员编辑中」）
+  ├─ Sidebar
+  │   ├─ 品牌区 + 当前主播上下文卡（管理员支持下拉快捷切换）
+  │   ├─ 管理员：全部主播 + 当前主播菜单（歌曲 / 配置 / 备份） + 管理（账号 / 审计）
+  │   └─ 普通用户：直接展示自己主播菜单（歌曲 / 配置 / 备份），无多主播概览入口
   ├─ Header
-  │   ├─ 站点名 / 当前主播名
+  │   ├─ 当前页面/主播信息
   │   ├─ DirtyBadge（有未发布改动）
   │   ├─ PublishButton
-  │   └─ 用户菜单（改密 / 退出）
-  ├─ Sidebar
-  │   ├─ 我的主播（管理员：全部主播）
-  │   └─ 管理：账号 / 审计（仅管理员）
+  │   ├─ ThemeToggle（浅色 / 暗黑 / 跟随系统）
+  │   └─ 用户菜单（修改密码弹窗 / 退出）
+  ├─ ChangePasswordModal（支持主动改密与首登不可关闭强制改密）
   └─ <RouterView>
 ```
 
 - 桌面优先，≥1024px 固定侧栏；窄屏收起为抽屉。
-- Header 吸顶；发布按钮在滚动时可见。
-- 当前主播页显示「返回主播列表」。
+- Header 毛玻璃吸顶；发布按钮与暗黑模式切换随时可见。
+- 全站基于 Antdv-Next `theme.darkAlgorithm` + 语义化 CSS 变量适配亮色 / 暗黑 / 跟随系统模式。
 
 ### 8.3 状态与 API client
 
@@ -3128,23 +3132,23 @@ server: {
 
 #### LoginPage
 
-- 字段：UID（数字键盘/输入）、密码。
+- 左右分栏 Studio 视觉 + 右上角亮/暗黑模式切换。
+- 字段：账号标识（支持**主播 ID**、**B 站 UID** 或管理员 **`admin`**，不区分大小写）、密码。
 - 按钮 loading；回车提交。
 - 错误：账号或密码错误、账号禁用、限流。
-- 成功：按 `mustChangePassword` 跳改密或 `next`/首页。
+- 成功：按角色跳转到默认首页（管理员 `/`、普通主播 `/streamers/:ownId/songs`）或合法 `next`；若 `mustChangePassword=true` 则直接弹出不可关闭的 `ChangePasswordModal`。
 - 不提供「注册」「忘记密码」；显示「忘记密码请联系管理员」。
 
-#### ChangePasswordPage
+#### ChangePasswordModal
 
+- 全局弹窗（取代原独立 `/change-password` 路由），支持首登强制改密（不可关闭，可点退出登录）与右上角主动改密（可关闭）。
 - 字段：当前密码、新密码、确认新密码。
 - 规则：8–128；两次一致；不能等于 UID；不能与当前相同。
-- 成功后回首页；首登强制时不可跳过。
-- 可选「退出登录」。
 
 #### DashboardPage
 
-- 普通账号：自己的主播卡片。
-- 管理员：全部主播卡片 + 「新建主播」按钮 + 「调整首页顺序」按钮（弹窗支持上/下移或拖拽全量主播排序，保存调用 `PUT /api/admin/streamers/order`，保存后提示「需重新发布全部主播」）。
+- 仅管理员工作台使用（普通账号访问 `/` 自动重定向至 `/streamers/:ownId/songs`）。
+- 顶部 KPI 概览条（主播总数、总曲目数、待发布数、已同步数）+ 搜索与发布状态分段筛选 + 「新建主播」与「调整首页顺序」入口（弹窗支持上/下移全量主播排序，保存调用 `PUT /api/admin/streamers/order`，保存后提示「需重新发布全部主播」）。
 - 卡片：
   - 标题、id、歌曲数。
   - 未发布 badge（`dirty`）。
