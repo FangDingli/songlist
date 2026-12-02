@@ -20,7 +20,7 @@ export function projectSong(row: SongRow): PublishedSong {
     ...(scTrimmed && scTrimmed !== '0' ? { sc: scTrimmed } : {}),
     ...(nonEmpty(row.paid) ? { paid: row.paid.trim() } : {}),
     ...(nonEmpty(row.remark) ? { remark: row.remark.trim() } : {}),
-    ...(nonEmpty(row.video) ? { video: row.video.trim() } : {}),
+    ...(nonEmpty(row.video) ? { video: row.video.trim() } : {})
   }
 }
 
@@ -50,8 +50,8 @@ export function buildPublishedConfig(params: BuildPublishedConfigParams): Publis
       ? {
           bg: {
             mobile: formatBgUrl(publicBaseUrl, streamer.id, activeBg.hash, 'mobile'),
-            desktop: formatBgUrl(publicBaseUrl, streamer.id, activeBg.hash, 'desktop'),
-          },
+            desktop: formatBgUrl(publicBaseUrl, streamer.id, activeBg.hash, 'desktop')
+          }
         }
       : {}),
     ...(nonEmpty(streamer.orderTemplate) ? { orderTemplate: streamer.orderTemplate.trim() } : {}),
@@ -60,14 +60,14 @@ export function buildPublishedConfig(params: BuildPublishedConfigParams): Publis
     ...(nonEmpty(liveroomId)
       ? {
           liveroomId,
-          liveUrl: `https://live.bilibili.com/${liveroomId}`,
+          liveUrl: `https://live.bilibili.com/${liveroomId}`
         }
       : {}),
     ...(nonEmpty(streamer.favicon) ? { favicon: streamer.favicon.trim() } : {}),
     ...(nonEmpty(streamer.theme) ? { theme: streamer.theme.trim() } : {}),
     ...(streamer.themeForced === 1 ? { themeForced: true } : {}),
     ...(aliases.length > 0 ? { aliases } : {}),
-    ...(nonEmpty(streamer.songsUpdatedAt) ? { songsUpdatedAt: streamer.songsUpdatedAt.trim() } : {}),
+    ...(nonEmpty(streamer.songsUpdatedAt) ? { songsUpdatedAt: streamer.songsUpdatedAt.trim() } : {})
   }
 
   return config

@@ -6,7 +6,7 @@ export class AppError extends Error {
     public readonly code: ErrorCode,
     public readonly status: number,
     message: string,
-    public readonly details?: unknown,
+    public readonly details?: unknown
   ) {
     super(message)
     this.name = 'AppError'
@@ -17,16 +17,12 @@ export function isAppError(err: unknown): err is AppError {
   return err instanceof AppError
 }
 
-export function formatErrorBody(
-  code: ErrorCode,
-  message: string,
-  details?: unknown,
-): ApiErrorBody {
+export function formatErrorBody(code: ErrorCode, message: string, details?: unknown): ApiErrorBody {
   return {
     error: {
       code,
       message,
-      ...(details !== undefined ? { details } : {}),
-    },
+      ...(details !== undefined ? { details } : {})
+    }
   }
 }

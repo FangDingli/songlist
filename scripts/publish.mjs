@@ -55,11 +55,11 @@ for (const { id } of streamers) {
 // 跨源访问与缓存:json 走协商缓存(etag 304),数据更新立即可见
 writeFileSync(
   resolve(TMP_DIR, '_headers'),
-  '/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=0, must-revalidate\n',
+  '/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: public, max-age=0, must-revalidate\n'
 )
 writeFileSync(resolve(TMP_DIR, 'streamers.json'), JSON.stringify(streamers, null, 2) + '\n')
 
-console.log(`待发布主播(${streamers.length}):${streamers.map((s) => s.id).join(', ')}`)
+console.log(`待发布主播(${streamers.length}):${streamers.map(s => s.id).join(', ')}`)
 if (dryRun) {
   console.log(`--dry-run:未发布。预览目录 ${TMP_DIR}/ 已生成,可直接检查后手动删除。`)
   process.exit(0)
@@ -68,13 +68,13 @@ if (dryRun) {
 /* ---------- wrangler 直传(Worker 静态资产,--pages 时发布到 Pages 项目) ---------- */
 if (asPages) {
   execSync(`npx wrangler pages deploy ${TMP_DIR} --project-name=${PROJECT} --branch=main --commit-dirty=true`, {
-    stdio: 'inherit',
+    stdio: 'inherit'
   })
 } else {
   // 仅静态资产的 Worker:config 内声明 assets 目录,无脚本代码
   writeFileSync(
     resolve(TMP_DIR, 'wrangler.toml'),
-    `name = "${PROJECT}"\ncompatibility_date = "2026-01-01"\n\n[assets]\ndirectory = "."\n`,
+    `name = "${PROJECT}"\ncompatibility_date = "2026-01-01"\n\n[assets]\ndirectory = "."\n`
   )
   execSync(`npx wrangler deploy --config ${TMP_DIR}/wrangler.toml`, { stdio: 'inherit' })
 }

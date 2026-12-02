@@ -2,20 +2,8 @@ import { Elysia } from 'elysia'
 import type { AppDeps } from '../../deps'
 import { AppError } from '../../lib/errors'
 import { requireStreamerAccess } from '../../plugins/auth'
-import {
-  reorderSchema,
-  songCreateSchema,
-  songListQuerySchema,
-  songPatchSchema,
-} from './schemas'
-import {
-  createSong,
-  listSongs,
-  reorderSongs,
-  restoreSong,
-  softDeleteSong,
-  updateSong,
-} from './service'
+import { reorderSchema, songCreateSchema, songListQuerySchema, songPatchSchema } from './schemas'
+import { createSong, listSongs, reorderSongs, restoreSong, softDeleteSong, updateSong } from './service'
 
 function parseSongId(raw: string): number {
   const id = Number(raw)
@@ -33,7 +21,7 @@ export function createSongRoutes(deps: AppDeps) {
         const ctx = requireStreamerAccess(deps, request, params.id)
         return listSongs(deps.db, ctx.streamer.id, query)
       },
-      { query: songListQuerySchema },
+      { query: songListQuerySchema }
     )
     .post(
       '/',
@@ -43,7 +31,7 @@ export function createSongRoutes(deps: AppDeps) {
         set.status = 201
         return result
       },
-      { body: songCreateSchema },
+      { body: songCreateSchema }
     )
     .post(
       '/reorder',
@@ -51,7 +39,7 @@ export function createSongRoutes(deps: AppDeps) {
         const ctx = requireStreamerAccess(deps, request, params.id)
         return reorderSongs(deps, ctx.streamer.id, body)
       },
-      { body: reorderSchema },
+      { body: reorderSchema }
     )
     .patch(
       '/:songId',
@@ -59,7 +47,7 @@ export function createSongRoutes(deps: AppDeps) {
         const ctx = requireStreamerAccess(deps, request, params.id)
         return updateSong(deps, ctx.streamer.id, parseSongId(params.songId), body)
       },
-      { body: songPatchSchema },
+      { body: songPatchSchema }
     )
     .delete('/:songId', async ({ params, request, set }) => {
       const ctx = requireStreamerAccess(deps, request, params.id)

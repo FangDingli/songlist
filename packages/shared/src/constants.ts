@@ -9,7 +9,7 @@ export const RESERVED_STREAMER_IDS = new Set([
   'bg',
   'streamers',
   'songlist.xlsx',
-  'favicon.ico',
+  'favicon.ico'
 ])
 
 export const AUDIT_ACTIONS = [
@@ -18,7 +18,7 @@ export const AUDIT_ACTIONS = [
   'account_changed',
   'import_replaced',
   'published',
-  'restored',
+  'restored'
 ] as const
 
 export const SONG_SOURCES = ['manual', 'excel', 'starlwr', '2some'] as const

@@ -63,9 +63,7 @@ async function loadStreamerData() {
   let config = (await fetchJson(`/streamers/${id}/config.json`)) as StreamerMeta | null
   if (!config) {
     const manifest = (await fetchJson('/streamers.json')) as Array<{ id: string; config: StreamerMeta }> | null
-    const hit = manifest?.find((s) =>
-      s.config.aliases?.some((a) => a.trim().toLowerCase() === id.toLowerCase()),
-    )
+    const hit = manifest?.find(s => s.config.aliases?.some(a => a.trim().toLowerCase() === id.toLowerCase()))
     if (hit) {
       id = hit.id
       streamerId.value = id // 展示与二维码使用真实 id,URL 保持别名不变
@@ -101,7 +99,6 @@ watchEffect(() => {
 // 主题色随主播配置与亮暗模式联动
 watchEffect(() => applyStreamerTheme(meta.value.theme, resolved.value === 'dark', meta.value.themeForced))
 
-
 /* ---------- 虚拟滚动常量(行高需与 song-card 的 h-90px + 间距一致) ---------- */
 const CARD_H = 90
 const GAP = 16
@@ -117,10 +114,14 @@ const OVERSCAN = 3
 const MOBILE_BAR_TOP = 52 // 移动端吸顶栏高度
 
 const themeIcon = computed(() =>
-  mode.value === 'auto' ? 'i-carbon-contrast' : mode.value === 'light' ? 'i-carbon-sun' : 'i-carbon-moon',
+  mode.value === 'auto' ? 'i-carbon-contrast' : mode.value === 'light' ? 'i-carbon-sun' : 'i-carbon-moon'
 )
 const themeTitle = computed(() =>
-  mode.value === 'auto' ? '主题:跟随系统(点击切换为亮色)' : mode.value === 'light' ? '主题:亮色(点击切换为暗色)' : '主题:暗色(点击切换为跟随系统)',
+  mode.value === 'auto'
+    ? '主题:跟随系统(点击切换为亮色)'
+    : mode.value === 'light'
+      ? '主题:亮色(点击切换为暗色)'
+      : '主题:暗色(点击切换为跟随系统)'
 )
 
 const keyword = ref('')
@@ -149,8 +150,8 @@ function countBy(get: (s: Song) => string | string[]): Array<[string, number]> {
 }
 
 // 「未知」是数据里的字面值(卡片上照常显示),但不作为可筛选的 tag
-const languages = computed(() => countBy((s) => songLangs(s)).filter(([name]) => name && name !== '未知'))
-const genres = computed(() => countBy((s) => songTags(s)).filter(([name]) => name && name !== '未知'))
+const languages = computed(() => countBy(s => songLangs(s)).filter(([name]) => name && name !== '未知'))
+const genres = computed(() => countBy(s => songTags(s)).filter(([name]) => name && name !== '未知'))
 /** 卡片 genre tag 用的全站计数:卡片上的 tag 按出现次数降序展示 */
 const genreCounts = computed(() => new Map(genres.value))
 
@@ -165,9 +166,9 @@ const tags = computed(() => [
   ...(paidCount.value
     ? [
         { name: '付费', count: paidCount.value, kind: 'paid' as const },
-        { name: '免费', count: songs.value.length - paidCount.value, kind: 'free' as const },
+        { name: '免费', count: songs.value.length - paidCount.value, kind: 'free' as const }
       ]
-    : []),
+    : [])
 ])
 
 /** 歌名/歌手包含匹配 */
@@ -178,7 +179,7 @@ function matchKeyword(song: Song, kw: string): boolean {
 /** 标签筛选 + 随机序后的「当前列表」:卡片编号与数字搜索都以此为准 */
 const ordered = computed(() => {
   const sel = selectedTag.value
-  const byTag = songs.value.filter((song) => {
+  const byTag = songs.value.filter(song => {
     if (!sel) return true
     if (sel.kind === 'language') return songLangs(song).includes(sel.name)
     if (sel.kind === 'genre') return songTags(song).includes(sel.name)
@@ -201,7 +202,7 @@ const filtered = computed(() => {
     const no = Number(kw)
     return ordered.value.filter((song, i) => i + 1 === no || matchKeyword(song, kw))
   }
-  return ordered.value.filter((song) => matchKeyword(song, kw))
+  return ordered.value.filter(song => matchKeyword(song, kw))
 })
 
 const hasActiveFilters = computed(() => keyword.value.trim() !== '' || selectedTag.value !== null)
@@ -217,10 +218,10 @@ function clearFilters() {
 }
 
 function shuffle() {
-  const ids = songs.value.map((s) => s.id)
+  const ids = songs.value.map(s => s.id)
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-      ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
   }
   randomRank.value = new Map(ids.map((id, idx) => [id, idx]))
   shuffled.value = true
@@ -261,9 +262,7 @@ function readMobileColsOverride() {
 // 别名反查会把 streamerId 换成真实 id,此时按新 id 重读偏好
 watch(streamerId, readMobileColsOverride, { immediate: true })
 
-const configuredMobileCols = computed<1 | 2>(() =>
-  meta.value.mobileCols === 2 ? 2 : DEFAULT_MOBILE_COLS,
-)
+const configuredMobileCols = computed<1 | 2>(() => (meta.value.mobileCols === 2 ? 2 : DEFAULT_MOBILE_COLS))
 const mobileCols = computed<1 | 2>(() => mobileColsOverride.value ?? configuredMobileCols.value)
 // 桌面浏览器窄窗口(<640px 容器)也走手机端列数,此时才显示切换按钮
 const isNarrow = computed(() => mainW.value > 0 && mainW.value < MOBILE_MAX_W)
@@ -329,7 +328,7 @@ async function toggleMobileCols() {
  * 过渡期间给 gridRef 加 overflow:hidden 裁掉,避免横向滚动条闪现。 */
 let colsMorphAnims: Animation[] = []
 function morphCardWidths(from: number, to: number) {
-  colsMorphAnims.forEach((a) => a.cancel())
+  colsMorphAnims.forEach(a => a.cancel())
   colsMorphAnims = []
   const grid = gridRef.value
   if (!grid || !from || !to || from === to) return
@@ -337,20 +336,21 @@ function morphCardWidths(from: number, to: number) {
   const cards = [...grid.querySelectorAll<HTMLElement>('.song-card')]
   if (!cards.length) return
   grid.style.overflow = 'hidden'
-  colsMorphAnims = cards.map((el) =>
+  colsMorphAnims = cards.map(el =>
     el.animate([{ width: `${from}px` }, { width: `${to}px` }], {
       duration: 300,
-      easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)', // --ease-out
-    }),
+      easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' // --ease-out
+    })
   )
   // cancel 也会让 finished 进入 settled,正常结束与中途打断都从这里恢复裁切
-  Promise.allSettled(colsMorphAnims.map((a) => a.finished)).then(() => {
+  Promise.allSettled(colsMorphAnims.map(a => a.finished)).then(() => {
     grid.style.overflow = ''
   })
 }
 
-const mobileColsTitle = computed(() =>
-  `手机端布局:当前${mobileCols.value === 2 ? '双列' : '单列'},点击切换为${mobileCols.value === 2 ? '单列' : '双列'}`,
+const mobileColsTitle = computed(
+  () =>
+    `手机端布局:当前${mobileCols.value === 2 ? '双列' : '单列'},点击切换为${mobileCols.value === 2 ? '单列' : '双列'}`
 )
 
 const firstVisible = computed(() => {
@@ -410,7 +410,7 @@ const mobilePanelRef = ref<HTMLElement | null>(null)
 const lastScrollY = ref(0)
 const scrollingUp = ref(false)
 
-watch(scrollY, (y) => {
+watch(scrollY, y => {
   const delta = y - lastScrollY.value
   if (Math.abs(delta) > 2) scrollingUp.value = delta < 0
   lastScrollY.value = y
@@ -430,7 +430,7 @@ function backToTop() {
 
 /** 侧栏与页脚的数据说明:拉取过远端才显示更新日期 */
 const dataMeta = computed(
-  () => (updatedAt.value ? `数据更新于 ${updatedAt.value} · ` : '') + `共 ${songs.value.length} 首`,
+  () => (updatedAt.value ? `数据更新于 ${updatedAt.value} · ` : '') + `共 ${songs.value.length} 首`
 )
 </script>
 
@@ -447,26 +447,39 @@ const dataMeta = computed(
   <div v-else class="min-h-screen">
     <!-- 移动端吸顶栏:标题+副标题两行(无副标题时 min-h 兜底 52px,与 MOBILE_BAR_TOP 对应) -->
     <div class="lg:hidden sticky top-0 z-50 bg-[rgb(var(--bg-card)/0.9)] backdrop-blur-xl border-b border-border">
-        <div class="flex items-center justify-between gap-12px px-16px min-h-52px py-8px">
-          <div class="flex items-center gap-8px min-w-0">
-            <!-- 随唱片机节奏旋转;容器背景垫底、加载失败降级由 AvatarImage 统一处理 -->
-            <AvatarImage :uid="meta.uid" :avatar="meta.avatar" :avatar-manual="meta.avatarManual"
-              icon-class="text-14px" class="bar-avatar w-28px h-28px" />
-            <div class="min-w-0">
-              <h1 class="text-15px lh-20px font-bold text-text-primary truncate">{{ meta.title }}</h1>
-              <p v-if="meta.subtitle"
-                class="text-11px lh-14px mt-2px text-text-secondary truncate">{{ meta.subtitle }}</p>
-            </div>
-          <span v-if="dataStatus === 'ready'" class="shrink-0 text-12px text-text-secondary">共 {{ songs.length }}
-            首</span>
+      <div class="flex items-center justify-between gap-12px px-16px min-h-52px py-8px">
+        <div class="flex items-center gap-8px min-w-0">
+          <!-- 随唱片机节奏旋转;容器背景垫底、加载失败降级由 AvatarImage 统一处理 -->
+          <AvatarImage
+            :uid="meta.uid"
+            :avatar="meta.avatar"
+            :avatar-manual="meta.avatarManual"
+            icon-class="text-14px"
+            class="bar-avatar w-28px h-28px"
+          />
+          <div class="min-w-0">
+            <h1 class="text-15px lh-20px font-bold text-text-primary truncate">{{ meta.title }}</h1>
+            <p v-if="meta.subtitle" class="text-11px lh-14px mt-2px text-text-secondary truncate">
+              {{ meta.subtitle }}
+            </p>
+          </div>
+          <span v-if="dataStatus === 'ready'" class="shrink-0 text-12px text-text-secondary">
+            共 {{ songs.length }} 首
+          </span>
         </div>
         <div class="flex items-center gap-8px shrink-0">
           <!-- <button type="button" class="theme-toggle" title="生成图片歌单" @click="showImageModal = true">
             <div class="i-carbon-image"></div>
           </button> -->
           <!-- 手机端列数切换:主播配置定默认值,观众选择按主播 id 记在 localStorage -->
-          <button v-if="isNarrow" type="button" class="theme-toggle" :title="mobileColsTitle"
-            :aria-label="mobileColsTitle" @click="toggleMobileCols">
+          <button
+            v-if="isNarrow"
+            type="button"
+            class="theme-toggle"
+            :title="mobileColsTitle"
+            :aria-label="mobileColsTitle"
+            @click="toggleMobileCols"
+          >
             <div :class="mobileCols === 2 ? 'i-carbon-grid' : 'i-carbon-list'"></div>
           </button>
           <button type="button" class="theme-toggle" :title="themeTitle" @click="cycleMode">
@@ -481,30 +494,55 @@ const dataMeta = computed(
       <aside v-if="dataStatus === 'ready'" class="hidden lg:block w-300px shrink-0">
         <div class="sticky top-24px flex flex-col gap-24px max-h-[calc(100vh-48px)]">
           <div class="surface-card p-24px relative flex flex-col items-center shrink-0">
-            <button type="button" class="theme-toggle absolute top-16px left-16px z-10" title="生成图片歌单"
-              @click="showImageModal = true">
+            <button
+              type="button"
+              class="theme-toggle absolute top-16px left-16px z-10"
+              title="生成图片歌单"
+              @click="showImageModal = true"
+            >
               <div class="i-carbon-image"></div>
             </button>
-            <button type="button" class="theme-toggle absolute top-16px right-56px z-10" title="生成二维码"
-              @click="showQr = true">
+            <button
+              type="button"
+              class="theme-toggle absolute top-16px right-56px z-10"
+              title="生成二维码"
+              @click="showQr = true"
+            >
               <div class="i-carbon-qr-code"></div>
             </button>
-            <button type="button" class="theme-toggle absolute top-16px right-16px" :title="themeTitle"
-              @click="cycleMode">
+            <button
+              type="button"
+              class="theme-toggle absolute top-16px right-16px"
+              :title="themeTitle"
+              @click="cycleMode"
+            >
               <div :class="themeIcon"></div>
             </button>
-            <RotatingDisc :avatar="meta.avatar" :uid="meta.uid" :avatar-manual="meta.avatarManual"
-              :href="meta.liveUrl" />
+            <RotatingDisc
+              :avatar="meta.avatar"
+              :uid="meta.uid"
+              :avatar-manual="meta.avatarManual"
+              :href="meta.liveUrl"
+            />
             <h2 class="mt-12px text-18px lh-28px font-bold text-text-primary">{{ meta.title }}</h2>
-            <p v-if="meta.subtitle" class="mt-8px text-13px text-text-secondary text-center px-8px">{{ meta.subtitle }}
+            <p v-if="meta.subtitle" class="mt-8px text-13px text-text-secondary text-center px-8px">
+              {{ meta.subtitle }}
             </p>
             <p class="mt-8px text-12px text-text-secondary">{{ dataMeta }}</p>
           </div>
 
           <div class="surface-card p-20px flex flex-col min-h-0 overflow-hidden">
-            <FilterPanel class="min-h-0" :tags="tags" v-model:keyword="keyword"
-              :selected-tag="selectedTag" :total="songs.length"
-              :filtered-count="filtered.length" @toggle-tag="toggleTag" @shuffle="shuffle" @random="randomPick" />
+            <FilterPanel
+              class="min-h-0"
+              :tags="tags"
+              v-model:keyword="keyword"
+              :selected-tag="selectedTag"
+              :total="songs.length"
+              :filtered-count="filtered.length"
+              @toggle-tag="toggleTag"
+              @shuffle="shuffle"
+              @random="randomPick"
+            />
           </div>
         </div>
       </aside>
@@ -512,8 +550,16 @@ const dataMeta = computed(
       <main ref="mainEl" class="flex-1 min-w-0">
         <!-- 移动端筛选区:普通文档流,滚出视口后由紧凑吸顶条接管 -->
         <div v-if="dataStatus === 'ready'" ref="mobilePanelRef" class="lg:hidden mb-16px surface-card p-16px">
-          <FilterPanel v-model:keyword="keyword" :tags="tags" :selected-tag="selectedTag" :total="songs.length"
-            :filtered-count="filtered.length" @toggle-tag="toggleTag" @shuffle="shuffle" @random="randomPick" />
+          <FilterPanel
+            v-model:keyword="keyword"
+            :tags="tags"
+            :selected-tag="selectedTag"
+            :total="songs.length"
+            :filtered-count="filtered.length"
+            @toggle-tag="toggleTag"
+            @shuffle="shuffle"
+            @random="randomPick"
+          />
         </div>
 
         <!-- 主播不存在 -->
@@ -521,30 +567,58 @@ const dataMeta = computed(
           <p class="text-40px lh-none">🔍</p>
           <p class="mt-16px text-16px font-bold text-text-primary">没有找到主播「{{ streamerId }}」</p>
           <p class="mt-8px text-13px text-text-secondary">检查一下网址拼写,或返回首页查看已收录的主播</p>
-          <a href="/"
-            class="mt-16px inline-flex items-center h-36px px-16px rounded-xl bg-brand-soft text-brand-strong text-14px font-bold hover:opacity-80 transition-opacity">返回首页</a>
+          <a
+            href="/"
+            class="mt-16px inline-flex items-center h-36px px-16px rounded-xl bg-brand-soft text-brand-strong text-14px font-bold hover:opacity-80 transition-opacity"
+          >
+            返回首页
+          </a>
         </div>
 
         <template v-else-if="dataStatus === 'ready'">
           <!-- 移动端紧凑筛选条:向下滚动隐藏,向上滑动出现 -->
           <Transition name="bar">
-            <div v-if="showMobileBar"
+            <div
+              v-if="showMobileBar"
               class="lg:hidden fixed left-0 right-0 z-40 bg-[rgb(var(--bg-card)/0.95)] backdrop-blur-xl border-b border-border"
-              :style="{ top: `${MOBILE_BAR_TOP}px` }">
-              <MobileFilterBar v-model:keyword="keyword" :tags="tags" :selected-tag="selectedTag"
-                @toggle-tag="toggleTag" />
+              :style="{ top: `${MOBILE_BAR_TOP}px` }"
+            >
+              <MobileFilterBar
+                v-model:keyword="keyword"
+                :tags="tags"
+                :selected-tag="selectedTag"
+                @toggle-tag="toggleTag"
+              />
             </div>
           </Transition>
 
           <!-- 虚拟滚动网格:外层撑起总高度,内层按滚动位置平移 -->
-          <div ref="gridRef" class="relative" :class="{ 'grid-shuffling': shuffling }"
-            :style="{ height: `${rows.length * ROW_H}px` }">
+          <div
+            ref="gridRef"
+            class="relative"
+            :class="{ 'grid-shuffling': shuffling }"
+            :style="{ height: `${rows.length * ROW_H}px` }"
+          >
             <div class="absolute left-0 right-0 top-0" :style="{ transform: `translateY(${firstVisible * ROW_H}px)` }">
-              <div v-for="(row, ri) in visibleRows" :key="row[0].id" class="grid gap-16px mb-16px"
-                :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }">
-                <SongCard v-for="(song, ci) in row" :key="song.id"
-                  v-bind="{ song, no: numberById.get(song.id) ?? 0, highlighted: song.id === highlightId, cardWidth: cardW, tagCounts: genreCounts, style: { '--i': (ri * 2 + ci) % 8 } }"
-                  @order="orderSong" />
+              <div
+                v-for="(row, ri) in visibleRows"
+                :key="row[0].id"
+                class="grid gap-16px mb-16px"
+                :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }"
+              >
+                <SongCard
+                  v-for="(song, ci) in row"
+                  :key="song.id"
+                  v-bind="{
+                    song,
+                    no: numberById.get(song.id) ?? 0,
+                    highlighted: song.id === highlightId,
+                    cardWidth: cardW,
+                    tagCounts: genreCounts,
+                    style: { '--i': (ri * 2 + ci) % 8 }
+                  }"
+                  @order="orderSong"
+                />
               </div>
             </div>
           </div>
@@ -552,9 +626,12 @@ const dataMeta = computed(
           <div v-if="!filtered.length" class="surface-card py-64px text-center">
             <div class="i-carbon-music text-40px text-brand-light mx-auto"></div>
             <p class="mt-12px text-14px text-text-secondary">没有找到符合条件的歌曲</p>
-            <button v-if="hasActiveFilters" type="button"
+            <button
+              v-if="hasActiveFilters"
+              type="button"
               class="mt-12px text-14px text-brand-strong font-bold bg-transparent border-none cursor-pointer hover:opacity-80"
-              @click="clearFilters">
+              @click="clearFilters"
+            >
               清除筛选条件
             </button>
           </div>
@@ -562,16 +639,28 @@ const dataMeta = computed(
           <footer class="text-center px-16px pt-8px pb-32px text-12px text-text-secondary">
             <p>
               制作:
-              <a href="https://space.bilibili.com/23598218" target="_blank" rel="noopener noreferrer"
-                class="text-brand-strong hover:underline underline-offset-2px">归墟丶</a>
+              <a
+                href="https://space.bilibili.com/23598218"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-brand-strong hover:underline underline-offset-2px"
+              >
+                归墟丶
+              </a>
               · with GLM-5.3-Flash ·
               <a href="/" class="text-brand-strong hover:underline underline-offset-2px">关于本站</a>
             </p>
             <!-- 特别鸣谢单独一行:与制作信息同行时手机端会挤换行 -->
             <p class="mt-4px">
               特别鸣谢:
-              <a href="https://space.bilibili.com/94843915" target="_blank" rel="noopener noreferrer"
-                class="text-brand-strong hover:underline underline-offset-2px">来只奶茶</a>
+              <a
+                href="https://space.bilibili.com/94843915"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-brand-strong hover:underline underline-offset-2px"
+              >
+                来只奶茶
+              </a>
             </p>
             <p class="mt-4px">{{ dataMeta }}</p>
           </footer>
@@ -587,25 +676,41 @@ const dataMeta = computed(
 
     <!-- 回到顶部:滚动超过一屏后出现 -->
     <Transition name="toast">
-      <button v-if="showBackTop && dataStatus === 'ready'" type="button" class="back-to-top" title="回到顶部"
-        @click="backToTop">
+      <button
+        v-if="showBackTop && dataStatus === 'ready'"
+        type="button"
+        class="back-to-top"
+        title="回到顶部"
+        @click="backToTop"
+      >
         <div class="i-carbon-arrow-up"></div>
       </button>
     </Transition>
 
     <!-- 二维码弹窗:主播展示给观众扫码进入 -->
-    <QrModal :open="showQr" :url="qrUrl" :logo="resolveAvatar(meta)" :logo-fallback="meta.avatar" :title="meta.title"
-      @close="showQr = false" />
+    <QrModal
+      :open="showQr"
+      :url="qrUrl"
+      :logo="resolveAvatar(meta)"
+      :logo-fallback="meta.avatar"
+      :title="meta.title"
+      @close="showQr = false"
+    />
 
     <!-- 图片歌单生成:配置项收在 Modal 里,入口在侧栏头像卡/移动端顶栏 -->
     <SonglistImageModal :open="showImageModal" :songs="songs" :meta="meta" @close="showImageModal = false" />
 
     <!-- Toast -->
     <div
-      class="fixed bottom-24px left-1/2 -translate-x-1/2 z-100 flex flex-col items-center gap-8px pointer-events-none">
+      class="fixed bottom-24px left-1/2 -translate-x-1/2 z-100 flex flex-col items-center gap-8px pointer-events-none"
+    >
       <TransitionGroup name="toast">
-        <div v-for="t in toasts" :key="t.id" class="toast"
-          :class="t.type === 'error' ? 'bg-error' : 'bg-[rgba(0,0,0,0.85)]'">
+        <div
+          v-for="t in toasts"
+          :key="t.id"
+          class="toast"
+          :class="t.type === 'error' ? 'bg-error' : 'bg-[rgba(0,0,0,0.85)]'"
+        >
           {{ t.text }}
         </div>
       </TransitionGroup>

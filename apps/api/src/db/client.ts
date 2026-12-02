@@ -42,6 +42,6 @@ export function createDbConnection(dbPath: string): DbConnection {
         }
       }
       sqlite.close(false)
-    },
+    }
   }
 }

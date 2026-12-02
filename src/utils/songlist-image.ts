@@ -50,7 +50,17 @@ export function songlistLayout(width: number, height: number, showTitle = true) 
   const cols = w >= 1200 ? 4 : w >= 800 ? 3 : 2
   const headerH = showTitle ? HEADER_H : HEADER_H_COMPACT
   const rowsPerPage = Math.floor((h - headerH - MARGIN * 2) / ROW_H)
-  return { width: w, height: h, cols, colW: w / cols, rowH: ROW_H, headerH, margin: MARGIN, rowsPerPage, perPage: cols * rowsPerPage }
+  return {
+    width: w,
+    height: h,
+    cols,
+    colW: w / cols,
+    rowH: ROW_H,
+    headerH,
+    margin: MARGIN,
+    rowsPerPage,
+    perPage: cols * rowsPerPage
+  }
 }
 
 /** hex → rgba 字符串(非 hex 输入原样返回) */
@@ -72,17 +82,17 @@ function truncate(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolvePromise, reject) => {
     const img = new Image()
-    img.onload = () => resolvePromise(img)
-    img.onerror = reject
+    img.addEventListener('load', () => resolvePromise(img))
+    img.addEventListener('error', reject)
     img.src = src
   })
 }
 
 async function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolvePromise) => canvas.toBlob((b) => resolvePromise(b!), 'image/png'))
+  return new Promise(resolvePromise => canvas.toBlob(b => resolvePromise(b!), 'image/png'))
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 /** 触发浏览器下载 */
 function download(blob: Blob, filename: string) {
@@ -100,7 +110,7 @@ function download(blob: Blob, filename: string) {
 export async function buildSonglistImages(
   songs: Song[],
   meta: StreamerMeta,
-  options: SonglistImageOptions = {},
+  options: SonglistImageOptions = {}
 ): Promise<Array<{ blob: Blob; filename: string }>> {
   const L = songlistLayout(options.width ?? 1600, options.height ?? 2246, options.showTitle !== false)
   const showTitle = options.showTitle !== false
@@ -114,7 +124,11 @@ export async function buildSonglistImages(
   // 背景图(cover 铺满),加载失败回落纯色
   let bgImg: HTMLImageElement | null = null
   if (options.bgImage) {
-    try { bgImg = await loadImage(options.bgImage) } catch { bgImg = null }
+    try {
+      bgImg = await loadImage(options.bgImage)
+    } catch {
+      bgImg = null
+    }
   }
 
   const out: Array<{ blob: Blob; filename: string }> = []
@@ -198,7 +212,7 @@ export async function buildSonglistImages(
 
     out.push({
       blob: await toBlob(canvas),
-      filename: `${title}-歌单图片-${page + 1}.png`,
+      filename: `${title}-歌单图片-${page + 1}.png`
     })
     if (page < totalPages - 1) await sleep(300)
   }
@@ -212,7 +226,7 @@ export async function buildSonglistImages(
 export async function downloadSonglistImages(
   songs: Song[],
   meta: StreamerMeta,
-  options: SonglistImageOptions = {},
+  options: SonglistImageOptions = {}
 ): Promise<number> {
   const images = await buildSonglistImages(songs, meta, options)
   for (const { blob, filename } of images) download(blob, filename)

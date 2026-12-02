@@ -9,7 +9,7 @@ const MIME_MAP: Record<string, string> = {
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
+  '.png': 'image/png'
 }
 
 /**
@@ -41,11 +41,14 @@ function localData(): Plugin {
           const list = existsSync(localDir)
             ? applyStreamerOrder(
                 readdirSync(localDir, { withFileTypes: true })
-                  .filter((e) => e.isDirectory())
-                  .filter((e) => existsSync(`${localDir}/${e.name}/config.json`))
-                  .map((e) => ({ id: e.name, config: JSON.parse(readFileSync(`${localDir}/${e.name}/config.json`, 'utf8')) })),
+                  .filter(e => e.isDirectory())
+                  .filter(e => existsSync(`${localDir}/${e.name}/config.json`))
+                  .map(e => ({
+                    id: e.name,
+                    config: JSON.parse(readFileSync(`${localDir}/${e.name}/config.json`, 'utf8'))
+                  })),
                 // 首页展示顺序:order.json 数组序(集中管理),未列出的按 id 字典序垫底
-                readStreamerOrder(localDir),
+                readStreamerOrder(localDir)
               )
             : []
           res.setHeader('Content-Type', jsonType)
@@ -84,7 +87,7 @@ function localData(): Plugin {
 
         next()
       })
-    },
+    }
   }
 }
 
@@ -93,11 +96,11 @@ export default defineConfig({
   server: {
     // 观众站固定 5174，避免与管理后台（5173，对应 .env APP_ORIGIN）抢端口或 IPv4/IPv6 串台
     port: 5174,
-    strictPort: true,
+    strictPort: true
   },
   resolve: {
     alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
-  },
+      '@': fileURLToPath(new URL('./src', import.meta.url))
+    }
+  }
 })

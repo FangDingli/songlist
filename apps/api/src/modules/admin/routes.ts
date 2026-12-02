@@ -9,7 +9,7 @@ import {
   createAdminAccountBodySchema,
   createStreamerBodySchema,
   patchAccountBodySchema,
-  streamersOrderBodySchema,
+  streamersOrderBodySchema
 } from './schemas'
 import {
   adminCreateAdminAccount,
@@ -17,7 +17,7 @@ import {
   adminPatchAccount,
   adminUpdateStreamersOrder,
   listAdminAccounts,
-  listAuditLogs,
+  listAuditLogs
 } from './service'
 
 function parseAccountId(raw: string): number {
@@ -36,7 +36,7 @@ export function createAdminRoutes(deps: AppDeps) {
         requireAdmin(deps, request)
         return listAdminAccounts(deps, query)
       },
-      { query: adminAccountsQuerySchema },
+      { query: adminAccountsQuerySchema }
     )
     .post(
       '/streamers',
@@ -47,7 +47,7 @@ export function createAdminRoutes(deps: AppDeps) {
         set.status = 201
         return result
       },
-      { body: createStreamerBodySchema },
+      { body: createStreamerBodySchema }
     )
     .post(
       '/accounts',
@@ -58,7 +58,7 @@ export function createAdminRoutes(deps: AppDeps) {
         set.status = 201
         return result
       },
-      { body: createAdminAccountBodySchema },
+      { body: createAdminAccountBodySchema }
     )
     .patch(
       '/accounts/:id',
@@ -69,7 +69,7 @@ export function createAdminRoutes(deps: AppDeps) {
         set.status = res.status
         return res.body
       },
-      { body: patchAccountBodySchema },
+      { body: patchAccountBodySchema }
     )
     .put(
       '/streamers/order',
@@ -79,7 +79,7 @@ export function createAdminRoutes(deps: AppDeps) {
         set.status = 204
         return null
       },
-      { body: streamersOrderBodySchema },
+      { body: streamersOrderBodySchema }
     )
     .get(
       '/audit',
@@ -87,6 +87,6 @@ export function createAdminRoutes(deps: AppDeps) {
         requireAdmin(deps, request)
         return listAuditLogs(deps, query)
       },
-      { query: auditQuerySchema },
+      { query: auditQuerySchema }
     )
 }

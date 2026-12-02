@@ -11,8 +11,8 @@ import { deriveSeed as deriveThemeSeed } from './theme-seed.mjs'
 /** 与 src/config.ts 的 DEFAULT_THEME 保持一致 */
 const DEFAULT_THEME = '#1677FF'
 
-const str = (v) => String(v ?? '').trim()
-const num = (v) => Number(v)
+const str = v => String(v ?? '').trim()
+const num = v => Number(v)
 
 /**
  * 背景色 → 适合做主色的种子色(梯度算法见 theme-seed.mjs)。
@@ -58,12 +58,16 @@ export function convertSonglistcc(root) {
     config.liveUrl = `https://live.bilibili.com/${str(data.roomId)}`
   }
   // 站点配置中的静态资源是相对文件名时无法还原完整地址,仅接受完整 URL
-  for (const [key, path] of [['icon', 'favicon'], ['backImage', 'bg.desktop'], ['mobileBackImage', 'bg.mobile']]) {
+  for (const [key, path] of [
+    ['icon', 'favicon'],
+    ['backImage', 'bg.desktop'],
+    ['mobileBackImage', 'bg.mobile']
+  ]) {
     const v = str(data[key])
     if (/^https?:\/\//.test(v)) {
       const keys = path.split('.')
       let obj = config
-      keys.slice(0, -1).forEach((k) => (obj = obj[k] ??= {}))
+      keys.slice(0, -1).forEach(k => (obj = obj[k] ??= {}))
       obj[keys.at(-1)] = v
     }
   }
@@ -90,7 +94,7 @@ export function convertSonglistcc(root) {
       genre: str(item.style),
       paid: paidParts.join('、') || undefined,
       video: str(item.video) || undefined,
-      remark: str(item.remark) || undefined,
+      remark: str(item.remark) || undefined
     })
   }
 

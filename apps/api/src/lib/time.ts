@@ -2,7 +2,7 @@ const SHANGHAI_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai',
   year: 'numeric',
   month: '2-digit',
-  day: '2-digit',
+  day: '2-digit'
 })
 
 /** 当前 UTC ISO 8601 时间戳 */

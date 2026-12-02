@@ -4,7 +4,7 @@ import {
   songLangs,
   songTags,
   type PaginatedResult,
-  type SongSource,
+  type SongSource
 } from '@songlist/shared'
 import { and, asc, eq, isNull, like, max, ne, or } from 'drizzle-orm'
 import type { AppDb } from '../../db/client'
@@ -62,16 +62,11 @@ export function toSongDto(row: SongRow): SongDto {
     source: row.source as SongSource,
     fieldProvenance: parseProvenance(row.fieldProvenance),
     deletedAt: row.deletedAt,
-    updatedAt: row.updatedAt,
+    updatedAt: row.updatedAt
   }
 }
 
-function findSameTitleIds(
-  db: AppDb,
-  streamerId: string,
-  normalizedTitle: string,
-  excludeSongId: number,
-): number[] {
+function findSameTitleIds(db: AppDb, streamerId: string, normalizedTitle: string, excludeSongId: number): number[] {
   return db
     .select({ id: songs.id })
     .from(songs)
@@ -80,11 +75,11 @@ function findSameTitleIds(
         eq(songs.streamerId, streamerId),
         eq(songs.normalizedTitle, normalizedTitle),
         isNull(songs.deletedAt),
-        ne(songs.id, excludeSongId),
-      ),
+        ne(songs.id, excludeSongId)
+      )
     )
     .all()
-    .map((r) => r.id)
+    .map(r => r.id)
 }
 
 function buildManualProvenance(input: SongCreateInput): Record<string, string> {
@@ -99,11 +94,7 @@ function buildManualProvenance(input: SongCreateInput): Record<string, string> {
   return prov
 }
 
-export function listSongs(
-  db: AppDb,
-  streamerId: string,
-  query: SongListQuery,
-): PaginatedResult<SongDto> {
+export function listSongs(db: AppDb, streamerId: string, query: SongListQuery): PaginatedResult<SongDto> {
   const conditions = [eq(songs.streamerId, streamerId)]
   if (!query.includeDeleted) {
     conditions.push(isNull(songs.deletedAt))
@@ -122,17 +113,15 @@ export function listSongs(
 
   // 标签筛选在应用层按分隔符拆分过滤，避免 LIKE '%tag%' 误匹配
   if (query.tagKind === 'paid') {
-    rows = rows.filter((r) => isPaidSong(r))
+    rows = rows.filter(r => isPaidSong(r))
   } else if (query.tagKind === 'free') {
-    rows = rows.filter((r) => !isPaidSong(r))
+    rows = rows.filter(r => !isPaidSong(r))
   } else if (query.tagKind === 'language' && query.tag) {
-    rows = rows.filter((r) => songLangs(r).includes(query.tag!))
+    rows = rows.filter(r => songLangs(r).includes(query.tag!))
   } else if (query.tagKind === 'genre' && query.tag) {
-    rows = rows.filter((r) => songTags(r).includes(query.tag!))
+    rows = rows.filter(r => songTags(r).includes(query.tag!))
   } else if (query.tag) {
-    rows = rows.filter(
-      (r) => songTags(r).includes(query.tag!) || songLangs(r).includes(query.tag!),
-    )
+    rows = rows.filter(r => songTags(r).includes(query.tag!) || songLangs(r).includes(query.tag!))
   }
 
   const total = rows.length
@@ -143,14 +132,14 @@ export function listSongs(
     items,
     total,
     page: query.page,
-    pageSize: query.pageSize,
+    pageSize: query.pageSize
   }
 }
 
 export async function createSong(
   deps: AppDeps,
   streamerId: string,
-  input: SongCreateInput,
+  input: SongCreateInput
 ): Promise<{ song: SongDto; warnings: DuplicateTitleWarning[] }> {
   return withStreamerLock(streamerId, () => {
     const title = input.title.trim()
@@ -164,7 +153,7 @@ export async function createSong(
       .get()
     const nextPos = (maxPosRow?.max ?? 0) + 10
 
-    const created = deps.db.transaction((tx) => {
+    const created = deps.db.transaction(tx => {
       const row = tx
         .insert(songs)
         .values({
@@ -182,7 +171,7 @@ export async function createSong(
           source: 'manual',
           fieldProvenance: JSON.stringify(buildManualProvenance(input)),
           createdAt: now,
-          updatedAt: now,
+          updatedAt: now
         })
         .returning()
         .get()
@@ -194,7 +183,7 @@ export async function createSong(
     const duplicates = findSameTitleIds(deps.db, streamerId, normalized, created.id)
     return {
       song: toSongDto(created),
-      warnings: duplicates.length > 0 ? [{ code: 'DUPLICATE_TITLE', songIds: duplicates }] : [],
+      warnings: duplicates.length > 0 ? [{ code: 'DUPLICATE_TITLE', songIds: duplicates }] : []
     }
   })
 }
@@ -203,7 +192,7 @@ export async function updateSong(
   deps: AppDeps,
   streamerId: string,
   songId: number,
-  input: SongPatchInput,
+  input: SongPatchInput
 ): Promise<{ song: SongDto; warnings: DuplicateTitleWarning[] }> {
   return withStreamerLock(streamerId, () => {
     const existing = deps.db
@@ -258,7 +247,7 @@ export async function updateSong(
 
     updates.fieldProvenance = JSON.stringify(provenance)
 
-    const updated = deps.db.transaction((tx) => {
+    const updated = deps.db.transaction(tx => {
       const row = tx
         .update(songs)
         .set(updates)
@@ -273,16 +262,12 @@ export async function updateSong(
     const duplicates = findSameTitleIds(deps.db, streamerId, updated.normalizedTitle, updated.id)
     return {
       song: toSongDto(updated),
-      warnings: duplicates.length > 0 ? [{ code: 'DUPLICATE_TITLE', songIds: duplicates }] : [],
+      warnings: duplicates.length > 0 ? [{ code: 'DUPLICATE_TITLE', songIds: duplicates }] : []
     }
   })
 }
 
-export async function softDeleteSong(
-  deps: AppDeps,
-  streamerId: string,
-  songId: number,
-): Promise<void> {
+export async function softDeleteSong(deps: AppDeps, streamerId: string, songId: number): Promise<void> {
   return withStreamerLock(streamerId, () => {
     const existing = deps.db
       .select({ id: songs.id })
@@ -294,7 +279,7 @@ export async function softDeleteSong(
     }
 
     const now = nowIso()
-    deps.db.transaction((tx) => {
+    deps.db.transaction(tx => {
       tx.update(songs)
         .set({ deletedAt: now, updatedAt: now })
         .where(and(eq(songs.id, songId), eq(songs.streamerId, streamerId)))
@@ -304,11 +289,7 @@ export async function softDeleteSong(
   })
 }
 
-export async function restoreSong(
-  deps: AppDeps,
-  streamerId: string,
-  songId: number,
-): Promise<SongDto> {
+export async function restoreSong(deps: AppDeps, streamerId: string, songId: number): Promise<SongDto> {
   return withStreamerLock(streamerId, () => {
     const existing = deps.db
       .select({ id: songs.id })
@@ -319,7 +300,7 @@ export async function restoreSong(
       throw new AppError('NOT_FOUND', 404, '歌曲不存在')
     }
 
-    const updated = deps.db.transaction((tx) => {
+    const updated = deps.db.transaction(tx => {
       const row = tx
         .update(songs)
         .set({ deletedAt: null, updatedAt: nowIso() })
@@ -337,7 +318,7 @@ export async function restoreSong(
 export async function reorderSongs(
   deps: AppDeps,
   streamerId: string,
-  input: ReorderInput,
+  input: ReorderInput
 ): Promise<{ updated: number; dataRev: number }> {
   return withStreamerLock(streamerId, () => {
     const active = deps.db
@@ -346,19 +327,19 @@ export async function reorderSongs(
       .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
       .all()
 
-    const activeSet = new Set(active.map((a) => a.id))
+    const activeSet = new Set(active.map(a => a.id))
     const uniqueInput = new Set(input.orderedIds)
 
     if (
-      input.orderedIds.length !== active.length
-      || uniqueInput.size !== input.orderedIds.length
-      || input.orderedIds.some((id) => !activeSet.has(id))
+      input.orderedIds.length !== active.length ||
+      uniqueInput.size !== input.orderedIds.length ||
+      input.orderedIds.some(id => !activeSet.has(id))
     ) {
       throw new AppError('VALIDATION_ERROR', 422, '排序列表必须不多不少覆盖全部未删除歌曲')
     }
 
     const now = nowIso()
-    const dataRev = deps.db.transaction((tx) => {
+    const dataRev = deps.db.transaction(tx => {
       input.orderedIds.forEach((id, idx) => {
         tx.update(songs)
           .set({ position: (idx + 1) * 10, updatedAt: now })
@@ -366,11 +347,8 @@ export async function reorderSongs(
           .run()
       })
       bumpDataRev(tx, streamerId, { songsUpdatedAt: today() })
-      return tx
-        .select({ dataRev: streamers.dataRev })
-        .from(streamers)
-        .where(eq(streamers.id, streamerId))
-        .get()!.dataRev
+      return tx.select({ dataRev: streamers.dataRev }).from(streamers).where(eq(streamers.id, streamerId)).get()!
+        .dataRev
     })
 
     return { updated: input.orderedIds.length, dataRev }

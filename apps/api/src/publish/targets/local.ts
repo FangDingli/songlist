@@ -40,8 +40,8 @@ export class LocalDirTarget implements PublishTarget {
   async write(files: PublishFile[]): Promise<PublishResult> {
     // 确保 streamers.json 始终最后替换，读者先看到最新 config/songs 再看到清单
     const ordered = [
-      ...files.filter((f) => f.path.replace(/^\/+/, '') !== 'streamers.json'),
-      ...files.filter((f) => f.path.replace(/^\/+/, '') === 'streamers.json'),
+      ...files.filter(f => f.path.replace(/^\/+/, '') !== 'streamers.json'),
+      ...files.filter(f => f.path.replace(/^\/+/, '') === 'streamers.json')
     ]
 
     for (const f of ordered) {

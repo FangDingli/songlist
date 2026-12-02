@@ -12,7 +12,7 @@ export function readStreamerOrder(stagingDir) {
   if (!existsSync(p)) return []
   try {
     const list = JSON.parse(readFileSync(p, 'utf8'))
-    return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : []
+    return Array.isArray(list) ? list.filter(x => typeof x === 'string') : []
   } catch {
     console.warn(`order.json 解析失败,忽略(按 id 字典序排序)`)
     return []

@@ -28,7 +28,7 @@ const API = 'https://api.starlwr.com/songlist/getView'
 const argv = process.argv.slice(2)
 const doUpdate = argv.includes('--update')
 const syncConfig = argv.includes('--sync-config')
-const [input, idArg] = argv.filter((a) => a !== '--update' && a !== '--sync-config')
+const [input, idArg] = argv.filter(a => a !== '--update' && a !== '--sync-config')
 if (!input) {
   console.error('用法:node scripts/songlistcc-fetch-to-json.mjs <地址或域名> [主播id] [--update] [--sync-config]')
   process.exit(1)
@@ -71,7 +71,7 @@ console.log(`抓取 ${host}(uid=${uid})→ 主播 ${streamerId}${doUpdate ? '(�
 const res = await fetch(API, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ url: host, uid }),
+  body: JSON.stringify({ url: host, uid })
 })
 if (!res.ok) {
   console.error(`请求失败:HTTP ${res.status}`)
@@ -116,7 +116,10 @@ if (hadLocal) {
   }
   const backupUrl = new URL(`../data-local/backups/${streamerId}/${stamp}/`, import.meta.url)
   mkdirSync(backupUrl, { recursive: true })
-  for (const [name, path] of [['songs.json', songsPath], ['config.json', configPath]]) {
+  for (const [name, path] of [
+    ['songs.json', songsPath],
+    ['config.json', configPath]
+  ]) {
     if (existsSync(path)) cpSync(path, new URL(name, backupUrl))
   }
   backupDir = `data-local/backups/${streamerId}/${stamp}/`
@@ -146,9 +149,8 @@ writeFileSync(songsPath, JSON.stringify(songs, null, 2) + '\n', 'utf8')
 
 // 配置与数据分离:默认只刷新数据日期,背景图/别名/口令等手工设置原样保留
 const baseConfig = oldConfig ?? {}
-const nextConfig = hadLocal && !syncConfig
-  ? { ...baseConfig, songsUpdatedAt: config.songsUpdatedAt }
-  : { ...baseConfig, ...config }
+const nextConfig =
+  hadLocal && !syncConfig ? { ...baseConfig, songsUpdatedAt: config.songsUpdatedAt } : { ...baseConfig, ...config }
 writeFileSync(configPath, JSON.stringify(nextConfig, null, 2) + '\n', 'utf8')
 
 // 来源映射给管理台用:下次可直接按主播一键更新,不必再填地址
@@ -163,10 +165,16 @@ sources[streamerId] = { host, uid, fetchedAt: new Date().toISOString() }
 mkdirSync(new URL('../data-local/', import.meta.url), { recursive: true })
 writeFileSync(sourcesPath, JSON.stringify(sources, null, 2) + '\n', 'utf8')
 
-console.log(`✓ 已写入 data-local/streamers/${streamerId}/:songs.json 共 ${songs.length} 首,config.json(主题色 ${nextConfig.theme ?? `(默认 ${DEFAULT_THEME})`},数据日期 ${nextConfig.songsUpdatedAt})`)
+console.log(
+  `✓ 已写入 data-local/streamers/${streamerId}/:songs.json 共 ${songs.length} 首,config.json(主题色 ${nextConfig.theme ?? `(默认 ${DEFAULT_THEME})`},数据日期 ${nextConfig.songsUpdatedAt})`
+)
 if (hadLocal && Array.isArray(oldSongs)) {
-  console.log(`  更新摘要:${oldSongs.length} → ${songs.length} 首;新增 ${sample(diffTitles(songs, oldSongs))};移除 ${sample(diffTitles(oldSongs, songs))}`)
-  console.log(`  站点配置:${syncConfig ? '已同步远端' : '保留本地手工设置,仅刷新数据日期'};更新前文件备份于 ${backupDir}`)
+  console.log(
+    `  更新摘要:${oldSongs.length} → ${songs.length} 首;新增 ${sample(diffTitles(songs, oldSongs))};移除 ${sample(diffTitles(oldSongs, songs))}`
+  )
+  console.log(
+    `  站点配置:${syncConfig ? '已同步远端' : '保留本地手工设置,仅刷新数据日期'};更新前文件备份于 ${backupDir}`
+  )
 } else if (hadLocal) {
   console.log(`  站点配置:${syncConfig ? '已同步远端' : '保留本地手工设置'};更新前文件备份于 ${backupDir}`)
 }

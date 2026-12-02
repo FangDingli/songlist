@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "vue"],
+  "ignorePatterns": [
+    "dist/**",
+    "apps/**/dist/**",
+    "data/**",
+    "data-local/**",
+    "data-publish/**",
+    ".bun-cache/**",
+    ".wrangler/**",
+    "public/**",
+    "apps/api/drizzle/**"
+  ],
+  "rules": {
+    "import/no-unassigned-import": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    "unicorn/require-module-specifiers": "off"
+  },
+  "overrides": [
+    {
+      "files": ["scripts/*.mjs"],
+      "rules": {
+        "import/default": "off",
+        "import/no-named-as-default-member": "off"
+      }
+    }
+  ]
+}

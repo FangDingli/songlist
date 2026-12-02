@@ -30,7 +30,7 @@ const CONFIG_FIELDS = {
   手机端列数: 'mobileCols',
   点歌口令模板: 'orderTemplate',
   主播UID: 'uid',
-  直播间ID: 'liveroomId',
+  直播间ID: 'liveroomId'
 }
 
 const [excelPath, streamerId] = process.argv.slice(2)
@@ -55,7 +55,7 @@ if (!songsSheet) {
   console.error(`缺少「${SONGS_SHEET}」工作表`)
   process.exit(1)
 }
-const str = (v) => String(v ?? '').trim()
+const str = v => String(v ?? '').trim()
 const songs = []
 for (const row of XLSX.utils.sheet_to_json(songsSheet, { defval: '' })) {
   const title = str(row['歌名'])
@@ -65,12 +65,17 @@ for (const row of XLSX.utils.sheet_to_json(songsSheet, { defval: '' })) {
 
   songs.push({
     title,
-    singer: str(row['歌手']).split(/[;；&]/).map((s) => s.trim()).filter(Boolean).join('、') || '未知',
+    singer:
+      str(row['歌手'])
+        .split(/[;；&]/)
+        .map(s => s.trim())
+        .filter(Boolean)
+        .join('、') || '未知',
     lang: str(row['语种']) || '未知',
     genre: str(row['类型']),
     paid: remark || undefined,
     video: str(row['歌切']) || undefined,
-    remark: str(row['备注']) || undefined,
+    remark: str(row['备注']) || undefined
   })
 }
 if (!songs.length) {
@@ -88,7 +93,7 @@ if (configSheet) {
     if (!key || !value) continue
     const keys = key.split('.')
     let obj = config
-    keys.slice(0, -1).forEach((k) => (obj = obj[k] ??= {}))
+    keys.slice(0, -1).forEach(k => (obj = obj[k] ??= {}))
     obj[keys.at(-1)] = value
   }
 }
@@ -145,8 +150,10 @@ const existingConfig = existsSync(configPath) ? JSON.parse(readFileSync(configPa
 writeFileSync(
   configPath,
   JSON.stringify({ ...existingConfig, ...config, songsUpdatedAt: today }, null, 2) + '\n',
-  'utf8',
+  'utf8'
 )
 
-console.log(`✓ 已写入 data-local/streamers/${streamerId}/:songs.json 共 ${songs.length} 首,config.json(数据日期 ${today})`)
+console.log(
+  `✓ 已写入 data-local/streamers/${streamerId}/:songs.json 共 ${songs.length} 首,config.json(数据日期 ${today})`
+)
 console.log('  记得运行 node scripts/publish.mjs 发布到数据源。')

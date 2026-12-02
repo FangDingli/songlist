@@ -25,14 +25,14 @@ export async function importExcelSimple(
     confirm: string
     actor: AccountRow
     ip: string
-  },
+  }
 ): Promise<{ stats: { added: number; deleted: number }; warnings: string[]; dataRev: number }> {
   const { streamerId, file, mode, confirm, actor, ip } = params
   deps.rateLimiter.importCreate(streamerId)
 
   if (mode === 'replace' && confirm.trim().toLowerCase() !== streamerId) {
     throw new AppError('VALIDATION_ERROR', 422, `全量覆盖必须输入主播 id「${streamerId}」确认`, {
-      field: 'confirm',
+      field: 'confirm'
     })
   }
 
@@ -44,7 +44,7 @@ export async function importExcelSimple(
   const buffer = await file.arrayBuffer()
   const parsed = await parseExcelBuffer(buffer, {
     maxBytes,
-    maxRows: deps.env.MAX_EXCEL_ROWS,
+    maxRows: deps.env.MAX_EXCEL_ROWS
   })
 
   if (parsed.rows.length === 0) {
@@ -55,7 +55,7 @@ export async function importExcelSimple(
     const now = nowIso()
     const stats = { added: 0, deleted: 0 }
 
-    const dataRev = deps.db.transaction((tx) => {
+    const dataRev = deps.db.transaction(tx => {
       let nextPos = 10
 
       if (mode === 'replace') {
@@ -100,7 +100,7 @@ export async function importExcelSimple(
             source: 'excel',
             fieldProvenance: JSON.stringify(prov),
             createdAt: now,
-            updatedAt: now,
+            updatedAt: now
           })
           .run()
 
@@ -118,21 +118,18 @@ export async function importExcelSimple(
           targetType: 'streamer',
           targetId: streamerId,
           detail: { sourceType: 'excel-simple', ...stats },
-          ip,
+          ip
         })
       }
 
-      return tx
-        .select({ dataRev: streamers.dataRev })
-        .from(streamers)
-        .where(eq(streamers.id, streamerId))
-        .get()!.dataRev
+      return tx.select({ dataRev: streamers.dataRev }).from(streamers).where(eq(streamers.id, streamerId)).get()!
+        .dataRev
     })
 
     return {
       stats,
       warnings: parsed.warnings,
-      dataRev,
+      dataRev
     }
   })
 }
@@ -165,7 +162,7 @@ export function createSimpleImportRoutes(deps: AppDeps) {
       mode: rawMode,
       confirm,
       actor: ctx.account,
-      ip,
+      ip
     })
   })
 }

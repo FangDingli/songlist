@@ -1,14 +1,7 @@
 import { normalizeId } from '@songlist/shared'
 import { and, eq, gt, isNull } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
-import {
-  accounts,
-  sessions,
-  streamers,
-  type AccountRow,
-  type SessionRow,
-  type StreamerRow,
-} from '../db/schema'
+import { accounts, sessions, streamers, type AccountRow, type SessionRow, type StreamerRow } from '../db/schema'
 import type { Env } from '../env'
 import { CSRF_COOKIE_NAME, getSessionCookieName, parseCookies } from '../lib/cookies'
 import { AppError } from '../lib/errors'
@@ -24,11 +17,7 @@ export interface AuthContext {
 }
 
 /** 从请求 Cookie 解析有效会话与账号；无有效会话返回 null */
-export function resolveSession(
-  db: AppDb,
-  request: Request,
-  cookieSecure: boolean,
-): AuthContext | null {
+export function resolveSession(db: AppDb, request: Request, cookieSecure: boolean): AuthContext | null {
   const cookies = parseCookies(request.headers.get('cookie'))
   const token = cookies[getSessionCookieName(cookieSecure)]?.trim()
   if (!token) return null
@@ -39,17 +28,11 @@ export function resolveSession(
   const row = db
     .select({
       session: sessions,
-      account: accounts,
+      account: accounts
     })
     .from(sessions)
     .innerJoin(accounts, eq(sessions.accountId, accounts.id))
-    .where(
-      and(
-        eq(sessions.tokenHash, tokenHash),
-        isNull(sessions.revokedAt),
-        gt(sessions.expiresAt, now),
-      ),
-    )
+    .where(and(eq(sessions.tokenHash, tokenHash), isNull(sessions.revokedAt), gt(sessions.expiresAt, now)))
     .get()
 
   if (!row) return null
@@ -57,7 +40,7 @@ export function resolveSession(
   return {
     account: row.account,
     session: row.session,
-    csrfCookieMissing: !cookies[CSRF_COOKIE_NAME],
+    csrfCookieMissing: !cookies[CSRF_COOKIE_NAME]
   }
 }
 
@@ -72,7 +55,7 @@ export interface GuardOptions {
 export function requireAuth(
   deps: { db: AppDb; env: Env; rateLimiter: RateLimiter },
   request: Request,
-  opts: GuardOptions = {},
+  opts: GuardOptions = {}
 ): AuthContext {
   const ctx = resolveSession(deps.db, request, deps.env.COOKIE_SECURE)
   if (!ctx) {
@@ -88,13 +71,10 @@ export function requireAuth(
   assertWriteCsrf({
     request,
     env: deps.env,
-    sessionCsrfToken: ctx.session.csrfToken,
+    sessionCsrfToken: ctx.session.csrfToken
   })
 
-  if (
-    opts.rateLimitWrite !== false
-    && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method.toUpperCase())
-  ) {
+  if (opts.rateLimitWrite !== false && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method.toUpperCase())) {
     deps.rateLimiter.write(ctx.account.id)
   }
 
@@ -105,7 +85,7 @@ export function requireAuth(
 export function requireAdmin(
   deps: { db: AppDb; env: Env; rateLimiter: RateLimiter },
   request: Request,
-  opts: GuardOptions = {},
+  opts: GuardOptions = {}
 ): AuthContext {
   const ctx = requireAuth(deps, request, opts)
   if (ctx.account.role !== 'admin') {
@@ -123,7 +103,7 @@ export function requireStreamerAccess(
   deps: { db: AppDb; env: Env; rateLimiter: RateLimiter },
   request: Request,
   rawStreamerId: string,
-  opts: GuardOptions = {},
+  opts: GuardOptions = {}
 ): AuthContext & { streamer: StreamerRow } {
   const ctx = requireAuth(deps, request, opts)
   const streamerId = normalizeId(rawStreamerId)

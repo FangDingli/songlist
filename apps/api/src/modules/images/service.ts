@@ -46,7 +46,7 @@ export async function uploadBackground(
   deps: AppDeps,
   streamerId: string,
   accountId: number,
-  file: Blob,
+  file: Blob
 ): Promise<{ background: BackgroundDto; dataRev: number; unchanged?: boolean }> {
   deps.rateLimiter.uploadBackground(accountId)
 
@@ -104,7 +104,7 @@ export async function uploadBackground(
           return {
             background: toBackgroundDto(existingActive, deps.publishTarget.publicBaseUrl()),
             dataRev: curRev,
-            unchanged: true,
+            unchanged: true
           }
         }
 
@@ -117,11 +117,7 @@ export async function uploadBackground(
           .get()
         const usedBytes = Number(usedRow?.total ?? 0)
         if (usedBytes + bytesBuf.byteLength > quotaBytes) {
-          throw new AppError(
-            'QUOTA_EXCEEDED',
-            422,
-            `原图总量已超过 ${deps.env.MAX_STREAMER_UPLOAD_MB}MB 配额限制`,
-          )
+          throw new AppError('QUOTA_EXCEEDED', 422, `原图总量已超过 ${deps.env.MAX_STREAMER_UPLOAD_MB}MB 配额限制`)
         }
 
         const uuid = crypto.randomUUID()
@@ -162,7 +158,7 @@ export async function uploadBackground(
         }
 
         const now = nowIso()
-        const { inserted, dataRev } = deps.db.transaction((tx) => {
+        const { inserted, dataRev } = deps.db.transaction(tx => {
           tx.update(backgroundImages)
             .set({ status: 'archived', replacedAt: now })
             .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
@@ -182,7 +178,7 @@ export async function uploadBackground(
               bytes: bytesBuf.byteLength,
               optimizedBytes: mobileSize + desktopSize,
               status: 'active',
-              createdAt: now,
+              createdAt: now
             })
             .returning()
             .get()
@@ -204,12 +200,12 @@ export async function uploadBackground(
 
         return {
           background: toBackgroundDto(inserted, deps.publishTarget.publicBaseUrl()),
-          dataRev,
+          dataRev
         }
       } finally {
         await rm(tmpPath, { force: true }).catch(() => {})
       }
-    }),
+    })
   )
 }
 
@@ -225,7 +221,7 @@ export async function deleteBackground(deps: AppDeps, streamerId: string): Promi
     if (!existingActive) return
 
     const now = nowIso()
-    deps.db.transaction((tx) => {
+    deps.db.transaction(tx => {
       tx.update(backgroundImages)
         .set({ status: 'archived', replacedAt: now })
         .where(eq(backgroundImages.id, existingActive.id))

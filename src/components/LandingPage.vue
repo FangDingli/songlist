@@ -20,13 +20,17 @@ onMounted(async () => {
 })
 
 // 有标题的主播才算有效入驻(空目录/残缺配置不展示)
-const validStreamers = computed(() => listedStreamers.value.filter((s) => s.config.title))
+const validStreamers = computed(() => listedStreamers.value.filter(s => s.config.title))
 
 const themeIcon = computed(() =>
-  mode.value === 'auto' ? 'i-carbon-contrast' : mode.value === 'light' ? 'i-carbon-sun' : 'i-carbon-moon',
+  mode.value === 'auto' ? 'i-carbon-contrast' : mode.value === 'light' ? 'i-carbon-sun' : 'i-carbon-moon'
 )
 const themeTitle = computed(() =>
-  mode.value === 'auto' ? '主题:跟随系统(点击切换为亮色)' : mode.value === 'light' ? '主题:亮色(点击切换为暗色)' : '主题:暗色(点击切换为跟随系统)',
+  mode.value === 'auto'
+    ? '主题:跟随系统(点击切换为亮色)'
+    : mode.value === 'light'
+      ? '主题:亮色(点击切换为暗色)'
+      : '主题:暗色(点击切换为跟随系统)'
 )
 
 const painPoints = [
@@ -35,7 +39,7 @@ const painPoints = [
   '页面塞满无关内容,喧宾夺主',
   '观众多用手机,却完全不为移动端优化',
   '滚动加载更多,性能问题治标不治本',
-  '不支持暗黑模式',
+  '不支持暗黑模式'
 ]
 
 const features = [
@@ -47,7 +51,7 @@ const features = [
   { icon: 'i-carbon-shuffle', title: '打乱顺序', desc: '一键重排歌单,每次进入都是新鲜感' },
   { icon: 'i-carbon-mobile', title: '移动端优先', desc: '响应式卡片网格与大触控目标,手机单手即用' },
   { icon: 'i-carbon-flash', title: '虚拟滚动', desc: '千首歌曲渲染压力恒定,滚动依旧流畅' },
-  { icon: 'i-carbon-moon', title: '自动暗黑模式', desc: '跟随系统自动切换,也可以手动控制' },
+  { icon: 'i-carbon-moon', title: '自动暗黑模式', desc: '跟随系统自动切换,也可以手动控制' }
 ]
 </script>
 
@@ -80,7 +84,9 @@ const features = [
             target="_blank"
             rel="noopener noreferrer"
             class="btn-soft no-underline"
-          >B 站私信联系</a>
+          >
+            B 站私信联系
+          </a>
         </div>
       </section>
 
@@ -88,7 +94,8 @@ const features = [
       <section v-if="validStreamers.length" class="pb-56px">
         <h2 class="text-20px lh-28px font-600 text-center text-text-primary">入驻主播</h2>
         <p class="mt-8px text-center text-14px text-text-secondary">
-          点击卡片在新标签页打开歌单<span v-if="validStreamers.length > 6"> · 向下滚动查看更多</span>
+          点击卡片在新标签页打开歌单
+          <span v-if="validStreamers.length > 6">· 向下滚动查看更多</span>
         </p>
         <div
           class="streamer-scroll mt-24px px-4px pt-4px grid sm:grid-cols-2 lg:grid-cols-3 gap-12px max-h-[340px] overflow-y-auto overscroll-contain"
@@ -120,11 +127,7 @@ const features = [
         <h2 class="text-20px lh-28px font-600 text-center text-text-primary">大多数歌单页,做得并不合格</h2>
         <p class="mt-8px text-center text-14px text-text-secondary">从一个专业前端开发的视角,这些问题随处可见</p>
         <div class="mt-24px grid sm:grid-cols-2 lg:grid-cols-3 gap-12px">
-          <div
-            v-for="point in painPoints"
-            :key="point"
-            class="surface-card p-16px flex items-start gap-10px"
-          >
+          <div v-for="point in painPoints" :key="point" class="surface-card p-16px flex items-start gap-10px">
             <div class="i-carbon-close text-error text-16px shrink-0 mt-3px"></div>
             <p class="text-14px lh-22px text-text-secondary">{{ point }}</p>
           </div>
@@ -136,11 +139,7 @@ const features = [
         <h2 class="text-20px lh-28px font-600 text-center text-text-primary">我们的答案</h2>
         <p class="mt-8px text-center text-14px text-text-secondary">解决上述问题的同时,还带来了更多</p>
         <div class="mt-24px grid sm:grid-cols-2 lg:grid-cols-3 gap-12px">
-          <div
-            v-for="feature in features"
-            :key="feature.title"
-            class="surface-card p-20px"
-          >
+          <div v-for="feature in features" :key="feature.title" class="surface-card p-20px">
             <div class="w-36px h-36px rounded-lg bg-brand-soft text-brand-strong text-18px flex-center">
               <div :class="feature.icon"></div>
             </div>
@@ -156,7 +155,9 @@ const features = [
         <p class="mt-8px text-center text-14px text-text-secondary">全程无需你懂技术,填好表格发给我就行</p>
         <div class="mt-24px grid sm:grid-cols-2 lg:grid-cols-4 gap-12px">
           <div class="surface-card p-20px relative">
-            <span class="absolute top-8px right-16px text-28px font-900 text-[rgb(var(--brand)/0.15)] select-none">01</span>
+            <span class="absolute top-8px right-16px text-28px font-900 text-[rgb(var(--brand)/0.15)] select-none">
+              01
+            </span>
             <div class="w-36px h-36px rounded-lg bg-brand-soft text-brand-strong text-18px flex-center">
               <div class="i-carbon-download"></div>
             </div>
@@ -166,21 +167,31 @@ const features = [
                 href="/songlist.xlsx"
                 download
                 class="text-brand-strong font-bold hover:underline underline-offset-2px"
-              >下载 songlist.xlsx</a>,含「歌曲列表」与「站点配置」两个工作表
+              >
+                下载 songlist.xlsx
+              </a>
+              ,含「歌曲列表」与「站点配置」两个工作表
             </p>
           </div>
           <div class="surface-card p-20px relative">
-            <span class="absolute top-8px right-16px text-28px font-900 text-[rgb(var(--brand)/0.15)] select-none">02</span>
+            <span class="absolute top-8px right-16px text-28px font-900 text-[rgb(var(--brand)/0.15)] select-none">
+              02
+            </span>
             <div class="w-36px h-36px rounded-lg bg-brand-soft text-brand-strong text-18px flex-center">
               <div class="i-carbon-edit"></div>
             </div>
             <h3 class="mt-12px text-15px font-bold text-text-primary">填写「歌曲列表」</h3>
             <p class="mt-4px text-13px lh-20px text-text-secondary">
-              按储量填写,模板已含示例,<b class="text-text-primary">请勿修改表头文字与列顺序</b>;「类型」列多个值用中英文分号、逗号、顿号或斜杠分隔均可识别,「歌手」列多人支持顿号、中英文分号与 &amp; 符号
+              按储量填写,模板已含示例,
+              <b class="text-text-primary">请勿修改表头文字与列顺序</b>
+              ;「类型」列多个值用中英文分号、逗号、顿号或斜杠分隔均可识别,「歌手」列多人支持顿号、中英文分号与 &amp;
+              符号
             </p>
           </div>
           <div class="surface-card p-20px relative">
-            <span class="absolute top-8px right-16px text-28px font-900 text-[rgb(var(--brand)/0.15)] select-none">03</span>
+            <span class="absolute top-8px right-16px text-28px font-900 text-[rgb(var(--brand)/0.15)] select-none">
+              03
+            </span>
             <div class="w-36px h-36px rounded-lg bg-brand-soft text-brand-strong text-18px flex-center">
               <div class="i-carbon-user-avatar"></div>
             </div>
@@ -190,7 +201,9 @@ const features = [
             </p>
           </div>
           <div class="surface-card p-20px relative">
-            <span class="absolute top-8px right-16px text-28px font-900 text-[rgb(var(--brand)/0.15)] select-none">04</span>
+            <span class="absolute top-8px right-16px text-28px font-900 text-[rgb(var(--brand)/0.15)] select-none">
+              04
+            </span>
             <div class="w-36px h-36px rounded-lg bg-brand-soft text-brand-strong text-18px flex-center">
               <div class="i-carbon-email"></div>
             </div>
@@ -200,7 +213,10 @@ const features = [
               <a
                 href="mailto:1191230628@qq.com"
                 class="text-brand-strong font-bold hover:underline underline-offset-2px"
-              >1191230628@qq.com</a>,并通过 B 站私信通知我,制作完成后会回复
+              >
+                1191230628@qq.com
+              </a>
+              ,并通过 B 站私信通知我,制作完成后会回复
             </p>
           </div>
         </div>
@@ -209,13 +225,16 @@ const features = [
       <!-- 联系 -->
       <section class="pb-80px text-center">
         <h2 class="text-20px lh-28px font-600 text-text-primary">了解更多</h2>
-        <p class="mt-8px text-14px text-text-secondary">请 B 站私信
+        <p class="mt-8px text-14px text-text-secondary">
+          请 B 站私信
           <a
             href="https://space.bilibili.com/23598218"
             target="_blank"
             rel="noopener noreferrer"
             class="text-brand-strong font-bold hover:underline underline-offset-2px"
-          >归墟丶</a>
+          >
+            归墟丶
+          </a>
         </p>
       </section>
     </main>
@@ -227,7 +246,9 @@ const features = [
         target="_blank"
         rel="noopener noreferrer"
         class="text-brand-strong hover:underline underline-offset-2px"
-      >归墟</a>
+      >
+        归墟
+      </a>
       with GLM-5.3 flash
     </footer>
   </div>

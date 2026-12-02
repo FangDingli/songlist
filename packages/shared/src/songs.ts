@@ -10,9 +10,9 @@ function splitUnique(value: string | null | undefined, re: RegExp): string[] {
     ...new Set(
       value
         .split(re)
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
+        .map(s => s.trim())
+        .filter(Boolean)
+    )
   ]
 }
 

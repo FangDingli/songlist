@@ -46,7 +46,7 @@ const TAG_PALETTE = [
   { bg: '#FFF0F6', fg: '#C41D7F' }, // magenta
   { bg: '#FFF7E6', fg: '#D46B08' }, // orange
   { bg: '#FFFBE6', fg: '#D48806' }, // gold
-  { bg: '#F0F5FF', fg: '#1D39C4' }, // geekblue
+  { bg: '#F0F5FF', fg: '#1D39C4' } // geekblue
 ]
 
 function colorOf(key: string) {
@@ -75,7 +75,7 @@ const allTags = computed(() => {
   return tags
     .map((tag, i) => ({ tag, i, count: counts.get(tag) ?? 0 }))
     .sort((a, b) => b.count - a.count || a.i - b.i)
-    .map((x) => x.tag)
+    .map(x => x.tag)
 })
 
 const MAX_TAGS = 8 // 防御异常数据(一首歌几十个 tag),正常歌单达不到
@@ -88,7 +88,7 @@ const MORE_W = 34 // 「+N」徽标预留宽度
 /** 估算单个 tag 宽度:中文按 12.5px/字、其余按 7.5px/字,再留 2px 余量 */
 function tagWidth(tag: string) {
   let w = 0
-  for (const ch of tag) w += /[^\x00-\xff]/.test(ch) ? 12.5 : 7.5
+  for (const ch of tag) w += (ch.codePointAt(0) ?? 0) > 0xff ? 12.5 : 7.5
   return Math.ceil(w + TAG_PAD + 2)
 }
 
@@ -141,9 +141,7 @@ const tagLayout = computed(() => {
     </span>
 
     <!-- hover 复制提示遮罩(圆角自裁:卡片本身没有 overflow-hidden,给 remark 面板让路) -->
-    <span
-      class="card-overlay absolute inset-0 rounded-2xl flex-center bg-[rgb(var(--brand)/0.15)] backdrop-blur-2px"
-    >
+    <span class="card-overlay absolute inset-0 rounded-2xl flex-center bg-[rgb(var(--brand)/0.15)] backdrop-blur-2px">
       <span class="text-brand-strong font-bold text-sm">点击复制点歌口令</span>
     </span>
 
@@ -152,34 +150,34 @@ const tagLayout = computed(() => {
         <h3 class="min-w-0 text-16px lh-24px font-bold text-text-primary truncate" :title="song.title">
           {{ song.title }}
         </h3>
-      <div class="shrink-0 flex items-center gap-6px">
-        <span v-if="song.lang" class="text-13px font-bold text-brand-strong tracking-wide">{{ song.lang }}</span>
-        <span v-if="paidLabel" class="text-12px font-bold text-error" :title="`付费点歌:${paidLabel}`">
-          {{ paidLabel }}
-        </span>
-        <!-- 歌曲切片:新开 B 站视频;stop 防止触发复制口令 -->
-        <a
-          v-if="videoUrl"
-          :href="videoUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="text-text-secondary hover:text-brand-strong transition-colors"
-          title="观看歌曲切片"
-          @click.stop
-        >
-          <span class="i-carbon-play text-14px block"></span>
-        </a>
-        <!-- 备注角标:仅触屏设备显示(桌面端 hover 直接展开面板) -->
-        <button
-          v-if="remark"
-          type="button"
-          class="remark-badge text-text-secondary"
-          :title="`备注:${remark}`"
-          @click.stop="remarkOpen = !remarkOpen"
-        >
-          <span class="i-carbon-information text-14px block"></span>
-        </button>
-      </div>
+        <div class="shrink-0 flex items-center gap-6px">
+          <span v-if="song.lang" class="text-13px font-bold text-brand-strong tracking-wide">{{ song.lang }}</span>
+          <span v-if="paidLabel" class="text-12px font-bold text-error" :title="`付费点歌:${paidLabel}`">
+            {{ paidLabel }}
+          </span>
+          <!-- 歌曲切片:新开 B 站视频;stop 防止触发复制口令 -->
+          <a
+            v-if="videoUrl"
+            :href="videoUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-text-secondary hover:text-brand-strong transition-colors"
+            title="观看歌曲切片"
+            @click.stop
+          >
+            <span class="i-carbon-play text-14px block"></span>
+          </a>
+          <!-- 备注角标:仅触屏设备显示(桌面端 hover 直接展开面板) -->
+          <button
+            v-if="remark"
+            type="button"
+            class="remark-badge text-text-secondary"
+            :title="`备注:${remark}`"
+            @click.stop="remarkOpen = !remarkOpen"
+          >
+            <span class="i-carbon-information text-14px block"></span>
+          </button>
+        </div>
       </div>
       <!-- 只渲染放得下的整 tag,剩余折成 +N;tag 区固定单行高度换行裁切,绝不出现半截 tag -->
       <div class="mt-8px flex items-center gap-8px min-w-0 overflow-hidden">

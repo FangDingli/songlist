@@ -10,7 +10,11 @@ function hexToRgb(hex: string): Rgb {
   const h = hex.replace('#', '').trim()
   let rgbHex = h
   if (h.length === 3 || h.length === 4) {
-    rgbHex = h.slice(0, 3).split('').map((c) => c + c).join('')
+    rgbHex = h
+      .slice(0, 3)
+      .split('')
+      .map(c => c + c)
+      .join('')
   } else if (h.length === 8) {
     rgbHex = h.slice(0, 6)
   }
@@ -51,13 +55,8 @@ const DARK_CARD: Rgb = [22, 27, 40] // #161B28 与 tokens.css .dark --bg-card �
  * 向目标色 target 混合直到与所有参考背景 bgs 的最低对比度达标。
  * 先检查原色(t=0)避免对已达标颜色过度调整，再用二分查找最小混合比例并按取整后的实际 RGB 校验。
  */
-function mixUntilContrast(
-  brand: Rgb,
-  target: Rgb,
-  bgs: Rgb[],
-  min = 4.5,
-): Rgb {
-  const passes = (rgb: Rgb) => bgs.every((bg) => contrast(rgb, bg) >= min)
+function mixUntilContrast(brand: Rgb, target: Rgb, bgs: Rgb[], min = 4.5): Rgb {
+  const passes = (rgb: Rgb) => bgs.every(bg => contrast(rgb, bg) >= min)
   const initial = roundRgb(brand)
   if (passes(initial)) return initial
 
@@ -111,9 +110,7 @@ export function applyStreamerTheme(theme: string | undefined, dark: boolean, for
   // 可读文字色需同时在卡片底(--bg-card)与软底(--brand-soft = brand 12% 叠在卡片上)达标
   const cardBg = dark ? DARK_CARD : WHITE
   const softBg = roundRgb(mix(cardBg, brand, 0.12))
-  const strong = dark
-    ? lightenUntil(adjusted, [cardBg, softBg])
-    : darkenUntil(adjusted, [cardBg, softBg])
+  const strong = dark ? lightenUntil(adjusted, [cardBg, softBg]) : darkenUntil(adjusted, [cardBg, softBg])
   root.style.setProperty('--brand-strong', triplet(strong))
 
   // 品牌色填充上的文字:一律白字;白字对比不足 4.5 时把该填充底压深到达标

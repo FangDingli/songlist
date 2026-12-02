@@ -14,7 +14,7 @@ export function useToast() {
     const id = ++seq
     toasts.push({ id, text, type })
     setTimeout(() => {
-      const i = toasts.findIndex((t) => t.id === id)
+      const i = toasts.findIndex(t => t.id === id)
       if (i !== -1) toasts.splice(i, 1)
     }, 2200)
   }

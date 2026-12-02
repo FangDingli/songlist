@@ -5,14 +5,7 @@ import { join, resolve } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { createDbConnection } from '../src/db/client'
 import { runMigrations } from '../src/db/migrate'
-import {
-  accounts,
-  auditLogs,
-  backgroundImages,
-  sessions,
-  songs,
-  streamers,
-} from '../src/db/schema'
+import { accounts, auditLogs, backgroundImages, sessions, songs, streamers } from '../src/db/schema'
 import { parseEnv, resolveRootPath, ROOT_DIR } from '../src/env'
 
 const EXPECTED_TABLES = [
@@ -26,7 +19,7 @@ const EXPECTED_TABLES = [
   'song_backups',
   'songs',
   'streamer_aliases',
-  'streamers',
+  'streamers'
 ]
 
 const EXPECTED_INDEXES = [
@@ -45,7 +38,7 @@ const EXPECTED_INDEXES = [
   'idx_import_batches_expires',
   'idx_import_staging_batch',
   'uq_background_active',
-  'idx_background_streamer',
+  'idx_background_streamer'
 ]
 
 const tempDirs: string[] = []
@@ -68,9 +61,9 @@ describe('P1-1 env 路径解析', () => {
         UPLOAD_DIR: absPath,
         PUBLISH_DIR: './data-publish',
         PUBLIC_BASE_URL: 'https://data.vupsong.com/',
-        COOKIE_SECURE: 'true',
+        COOKIE_SECURE: 'true'
       },
-      fakeRoot,
+      fakeRoot
     )
 
     expect(parsed.ROOT_DIR).toBe(fakeRoot)
@@ -119,14 +112,14 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
       expect(busyTimeout.timeout).toBe(5000)
 
       const tables = queryAll<{ name: string }>(
-        `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle%' ORDER BY name`,
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle%' ORDER BY name`
       )
-      expect(tables.map((t) => t.name)).toEqual(EXPECTED_TABLES)
+      expect(tables.map(t => t.name)).toEqual(EXPECTED_TABLES)
 
       const indexes = queryAll<{ name: string }>(
-        `SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'`,
+        `SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'`
       )
-      const indexNames = new Set(indexes.map((i) => i.name))
+      const indexNames = new Set(indexes.map(i => i.name))
       for (const expected of EXPECTED_INDEXES) {
         expect(indexNames.has(expected)).toBe(true)
       }
@@ -150,7 +143,7 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
           role: 'user',
           passwordHash: 'hash',
           createdAt: now,
-          updatedAt: now,
+          updatedAt: now
         })
         .returning()
         .get()
@@ -162,7 +155,7 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
           accountId: acc.id,
           title: '溪璐的歌单',
           createdAt: now,
-          updatedAt: now,
+          updatedAt: now
         })
         .run()
 
@@ -174,7 +167,7 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
           title: '晴天',
           normalizedTitle: '晴天',
           createdAt: now,
-          updatedAt: now,
+          updatedAt: now
         })
         .run()
 
@@ -187,18 +180,14 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
             accountId: acc.id,
             title: '大写',
             createdAt: now,
-            updatedAt: now,
+            updatedAt: now
           })
           .run()
       }).toThrow()
 
       // published_rev > data_rev 被 CHECK 拦截
       expect(() => {
-        conn.db
-          .update(streamers)
-          .set({ publishedRev: 2, dataRev: 1 })
-          .where(eq(streamers.id, 'shio'))
-          .run()
+        conn.db.update(streamers).set({ publishedRev: 2, dataRev: 1 }).where(eq(streamers.id, 'shio')).run()
       }).toThrow()
 
       // 空歌名被 CHECK 拦截
@@ -211,7 +200,7 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
             title: '   ',
             normalizedTitle: '',
             createdAt: now,
-            updatedAt: now,
+            updatedAt: now
           })
           .run()
       }).toThrow()
@@ -224,7 +213,7 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
             actorId: acc.id,
             actorRole: 'admin',
             action: 'song_edited',
-            createdAt: now,
+            createdAt: now
           })
           .run()
       }).toThrow()
@@ -242,7 +231,7 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
           role: 'admin',
           passwordHash: 'hash',
           createdAt: now,
-          updatedAt: now,
+          updatedAt: now
         })
         .returning()
         .get()
@@ -254,7 +243,7 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
           accountId: admin.id,
           csrfToken: 'csrf1',
           expiresAt: now,
-          createdAt: now,
+          createdAt: now
         })
         .run()
 
@@ -264,7 +253,7 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
           actorId: admin.id,
           actorRole: 'admin',
           action: 'published',
-          createdAt: now,
+          createdAt: now
         })
         .run()
 
@@ -306,16 +295,28 @@ describe('P1-1 DB 迁移、PRAGMA 与约束', () => {
         width: 1920,
         height: 1080,
         bytes: 1024,
-        createdAt: now,
+        createdAt: now
       }
 
-      conn.db.insert(backgroundImages).values({ ...baseBg, status: 'active' }).run()
-      conn.db.insert(backgroundImages).values({ ...baseBg, hash: 'h2', status: 'archived' }).run()
-      conn.db.insert(backgroundImages).values({ ...baseBg, hash: 'h3', status: 'archived' }).run()
+      conn.db
+        .insert(backgroundImages)
+        .values({ ...baseBg, status: 'active' })
+        .run()
+      conn.db
+        .insert(backgroundImages)
+        .values({ ...baseBg, hash: 'h2', status: 'archived' })
+        .run()
+      conn.db
+        .insert(backgroundImages)
+        .values({ ...baseBg, hash: 'h3', status: 'archived' })
+        .run()
 
       // 插入第二条 active 必须触发唯一索引报错
       expect(() => {
-        conn.db.insert(backgroundImages).values({ ...baseBg, hash: 'h4', status: 'active' }).run()
+        conn.db
+          .insert(backgroundImages)
+          .values({ ...baseBg, hash: 'h4', status: 'active' })
+          .run()
       }).toThrow()
     } finally {
       conn.close()

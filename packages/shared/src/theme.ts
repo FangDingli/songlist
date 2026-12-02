@@ -7,7 +7,7 @@ function hexToRgb(hex: string): [number, number, number] {
     rgbHex = h
       .slice(0, 3)
       .split('')
-      .map((c) => c + c)
+      .map(c => c + c)
       .join('')
   } else if (h.length === 8) {
     rgbHex = h.slice(0, 6)
@@ -43,10 +43,8 @@ function hslToHex([h, s, l]: [number, number, number]): string {
   }
   const q = l < 0.5 ? l * (1 + s) : l + s - l * s
   const p = 2 * l - q
-  const rgb = [hue(h + 1 / 3), hue(h), hue(h - 1 / 3)].map((v) =>
-    Math.round((p + (q - p) * v) * 255),
-  )
-  return `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`
+  const rgb = [hue(h + 1 / 3), hue(h), hue(h - 1 / 3)].map(v => Math.round((p + (q - p) * v) * 255))
+  return `#${rgb.map(c => c.toString(16).padStart(2, '0')).join('')}`
 }
 
 /**

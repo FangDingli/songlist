@@ -1,19 +1,9 @@
 import { normalizeId, type AuditAction, type PaginatedResult } from '@songlist/shared'
 import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from 'drizzle-orm'
-import {
-  accounts,
-  auditLogs,
-  sessions,
-  streamers,
-  type AccountRow,
-} from '../../db/schema'
+import { accounts, auditLogs, sessions, streamers, type AccountRow } from '../../db/schema'
 import type { AppDeps } from '../../deps'
 import { AppError } from '../../lib/errors'
-import {
-  assertStrongPassword,
-  generateInitialPassword,
-  hashPassword,
-} from '../../lib/password'
+import { assertStrongPassword, generateInitialPassword, hashPassword } from '../../lib/password'
 import { bumpAllStreamersDataRev, bumpDataRev } from '../../lib/rev'
 import { nowIso } from '../../lib/time'
 import { insertAudit } from '../audit/service'
@@ -23,7 +13,7 @@ import type {
   CreateAdminAccountBody,
   CreateStreamerBody,
   PatchAccountBody,
-  StreamersOrderBody,
+  StreamersOrderBody
 } from './schemas'
 
 export interface AdminAccountListItem {
@@ -48,15 +38,12 @@ export interface AuditLogItemDto {
   createdAt: string
 }
 
-export function listAdminAccounts(
-  deps: AppDeps,
-  query: AdminAccountsQuery,
-): PaginatedResult<AdminAccountListItem> {
+export function listAdminAccounts(deps: AppDeps, query: AdminAccountsQuery): PaginatedResult<AdminAccountListItem> {
   const rows = deps.db
     .select({
       account: accounts,
       streamerId: streamers.id,
-      streamerTitle: streamers.title,
+      streamerTitle: streamers.title
     })
     .from(accounts)
     .leftJoin(streamers, eq(streamers.accountId, accounts.id))
@@ -66,16 +53,16 @@ export function listAdminAccounts(
   const keyword = query.q?.toLowerCase()
   const filtered = keyword
     ? rows.filter(
-        (r) =>
-          r.account.uid.toLowerCase().includes(keyword)
-          || (r.streamerId?.toLowerCase().includes(keyword) ?? false)
-          || (r.streamerTitle?.toLowerCase().includes(keyword) ?? false),
+        r =>
+          r.account.uid.toLowerCase().includes(keyword) ||
+          (r.streamerId?.toLowerCase().includes(keyword) ?? false) ||
+          (r.streamerTitle?.toLowerCase().includes(keyword) ?? false)
       )
     : rows
 
   const total = filtered.length
   const offset = (query.page - 1) * query.pageSize
-  const items: AdminAccountListItem[] = filtered.slice(offset, offset + query.pageSize).map((r) => ({
+  const items: AdminAccountListItem[] = filtered.slice(offset, offset + query.pageSize).map(r => ({
     id: r.account.id,
     uid: r.account.uid,
     role: r.account.role as 'user' | 'admin',
@@ -83,7 +70,7 @@ export function listAdminAccounts(
     mustChangePassword: r.account.mustChangePassword === 1,
     lastLoginAt: r.account.lastLoginAt,
     createdAt: r.account.createdAt,
-    streamer: r.streamerId ? { id: r.streamerId, title: r.streamerTitle ?? '' } : null,
+    streamer: r.streamerId ? { id: r.streamerId, title: r.streamerTitle ?? '' } : null
   }))
 
   return { items, total, page: query.page, pageSize: query.pageSize }
@@ -94,7 +81,7 @@ export async function adminCreateStreamer(
   deps: AppDeps,
   input: CreateStreamerBody,
   actor: AccountRow,
-  ip: string,
+  ip: string
 ): Promise<{
   streamer: { id: string; title: string }
   account: { id: number; uid: string }
@@ -116,7 +103,7 @@ export async function adminCreateStreamer(
   const passwordHash = await hashPassword(initialPassword)
   const now = nowIso()
 
-  const created = deps.db.transaction((tx) => {
+  const created = deps.db.transaction(tx => {
     const acc = tx
       .insert(accounts)
       .values({
@@ -126,7 +113,7 @@ export async function adminCreateStreamer(
         mustChangePassword: 1,
         status: 'active',
         createdAt: now,
-        updatedAt: now,
+        updatedAt: now
       })
       .returning()
       .get()
@@ -138,7 +125,7 @@ export async function adminCreateStreamer(
         accountId: acc.id,
         title: input.title,
         createdAt: now,
-        updatedAt: now,
+        updatedAt: now
       })
       .returning()
       .get()
@@ -150,7 +137,7 @@ export async function adminCreateStreamer(
       targetType: 'account',
       targetId: String(acc.id),
       detail: { change: 'create_streamer', targetAccountId: acc.id, streamerId: st.id, uid: acc.uid },
-      ip,
+      ip
     })
 
     return { acc, st }
@@ -159,7 +146,7 @@ export async function adminCreateStreamer(
   return {
     streamer: { id: created.st.id, title: created.st.title },
     account: { id: created.acc.id, uid: created.acc.uid },
-    initialPassword,
+    initialPassword
   }
 }
 
@@ -167,7 +154,7 @@ export async function adminCreateAdminAccount(
   deps: AppDeps,
   input: CreateAdminAccountBody,
   actor: AccountRow,
-  ip: string,
+  ip: string
 ): Promise<{
   account: { id: number; uid: string; role: 'admin' }
   initialPassword: string
@@ -184,7 +171,7 @@ export async function adminCreateAdminAccount(
   const passwordHash = await hashPassword(initialPassword)
   const now = nowIso()
 
-  const created = deps.db.transaction((tx) => {
+  const created = deps.db.transaction(tx => {
     const acc = tx
       .insert(accounts)
       .values({
@@ -194,7 +181,7 @@ export async function adminCreateAdminAccount(
         mustChangePassword: 1,
         status: 'active',
         createdAt: now,
-        updatedAt: now,
+        updatedAt: now
       })
       .returning()
       .get()
@@ -206,7 +193,7 @@ export async function adminCreateAdminAccount(
       targetType: 'account',
       targetId: String(acc.id),
       detail: { change: 'create_admin', targetAccountId: acc.id, uid: acc.uid },
-      ip,
+      ip
     })
 
     return acc
@@ -214,7 +201,7 @@ export async function adminCreateAdminAccount(
 
   return {
     account: { id: created.id, uid: created.uid, role: 'admin' },
-    initialPassword,
+    initialPassword
   }
 }
 
@@ -223,7 +210,7 @@ export async function adminPatchAccount(
   targetAccountId: number,
   input: PatchAccountBody,
   actor: AccountRow,
-  ip: string,
+  ip: string
 ): Promise<
   | { status: 200; body: { initialPassword: string } }
   | { status: 200; body: { account: { id: number; uid: string; role: string; status: string } } }
@@ -240,7 +227,7 @@ export async function adminPatchAccount(
     const initialPassword = generateInitialPassword(12)
     const passwordHash = await hashPassword(initialPassword)
 
-    deps.db.transaction((tx) => {
+    deps.db.transaction(tx => {
       tx.update(accounts)
         .set({ passwordHash, mustChangePassword: 1, updatedAt: now })
         .where(eq(accounts.id, target.id))
@@ -259,7 +246,7 @@ export async function adminPatchAccount(
         targetType: 'account',
         targetId: String(target.id),
         detail: { targetAccountId: target.id, by: 'admin' },
-        ip,
+        ip
       })
     })
 
@@ -281,11 +268,8 @@ export async function adminPatchAccount(
       }
     }
 
-    deps.db.transaction((tx) => {
-      tx.update(accounts)
-        .set({ status: 'disabled', updatedAt: now })
-        .where(eq(accounts.id, target.id))
-        .run()
+    deps.db.transaction(tx => {
+      tx.update(accounts).set({ status: 'disabled', updatedAt: now }).where(eq(accounts.id, target.id)).run()
 
       tx.update(sessions)
         .set({ revokedAt: now })
@@ -299,7 +283,7 @@ export async function adminPatchAccount(
         targetType: 'account',
         targetId: String(target.id),
         detail: { targetAccountId: target.id, change: 'disable' },
-        ip,
+        ip
       })
     })
 
@@ -307,11 +291,8 @@ export async function adminPatchAccount(
   }
 
   if (input.action === 'enable') {
-    deps.db.transaction((tx) => {
-      tx.update(accounts)
-        .set({ status: 'active', updatedAt: now })
-        .where(eq(accounts.id, target.id))
-        .run()
+    deps.db.transaction(tx => {
+      tx.update(accounts).set({ status: 'active', updatedAt: now }).where(eq(accounts.id, target.id)).run()
 
       insertAudit(tx, {
         actorId: actor.id,
@@ -320,7 +301,7 @@ export async function adminPatchAccount(
         targetType: 'account',
         targetId: String(target.id),
         detail: { targetAccountId: target.id, change: 'enable' },
-        ip,
+        ip
       })
     })
 
@@ -337,7 +318,7 @@ export async function adminPatchAccount(
     throw new AppError('DUPLICATE_UID', 409, `UID ${input.uid} 已被其他账号占用`, { field: 'uid' })
   }
 
-  const updated = deps.db.transaction((tx) => {
+  const updated = deps.db.transaction(tx => {
     const row = tx
       .update(accounts)
       .set({ uid: input.uid, updatedAt: now })
@@ -358,7 +339,7 @@ export async function adminPatchAccount(
       targetType: 'account',
       targetId: String(target.id),
       detail: { targetAccountId: target.id, change: 'change_uid', prevUid: target.uid, nextUid: input.uid },
-      ip,
+      ip
     })
 
     return row
@@ -371,27 +352,27 @@ export async function adminPatchAccount(
         id: updated.id,
         uid: updated.uid,
         role: updated.role,
-        status: updated.status,
-      },
-    },
+        status: updated.status
+      }
+    }
   }
 }
 
 export function adminUpdateStreamersOrder(deps: AppDeps, input: StreamersOrderBody): void {
   const normalizedIds = input.ids.map(normalizeId)
   const existing = deps.db.select({ id: streamers.id }).from(streamers).all()
-  const existingSet = new Set(existing.map((s) => s.id))
+  const existingSet = new Set(existing.map(s => s.id))
   const uniqueSet = new Set(normalizedIds)
 
   if (
-    normalizedIds.length !== existing.length
-    || uniqueSet.size !== normalizedIds.length
-    || normalizedIds.some((id) => !existingSet.has(id))
+    normalizedIds.length !== existing.length ||
+    uniqueSet.size !== normalizedIds.length ||
+    normalizedIds.some(id => !existingSet.has(id))
   ) {
     throw new AppError('VALIDATION_ERROR', 422, '排序列表必须不多不少包含全部主播 id')
   }
 
-  deps.db.transaction((tx) => {
+  deps.db.transaction(tx => {
     normalizedIds.forEach((id, idx) => {
       tx.update(streamers)
         .set({ displayOrder: (idx + 1) * 10 })
@@ -421,7 +402,7 @@ export function listAuditLogs(deps: AppDeps, query: AuditQuery): PaginatedResult
   const rows = deps.db
     .select({
       log: auditLogs,
-      actorUid: accounts.uid,
+      actorUid: accounts.uid
     })
     .from(auditLogs)
     .leftJoin(accounts, eq(auditLogs.actorId, accounts.id))
@@ -431,7 +412,7 @@ export function listAuditLogs(deps: AppDeps, query: AuditQuery): PaginatedResult
     .offset(offset)
     .all()
 
-  const items: AuditLogItemDto[] = rows.map((r) => {
+  const items: AuditLogItemDto[] = rows.map(r => {
     let parsedDetail: Record<string, unknown> | null = null
     if (r.log.detail) {
       try {
@@ -442,15 +423,13 @@ export function listAuditLogs(deps: AppDeps, query: AuditQuery): PaginatedResult
     }
     return {
       id: r.log.id,
-      actor: r.log.actorId
-        ? { id: r.log.actorId, uid: r.actorUid ?? '', role: r.log.actorRole }
-        : null,
+      actor: r.log.actorId ? { id: r.log.actorId, uid: r.actorUid ?? '', role: r.log.actorRole } : null,
       action: r.log.action as AuditAction,
       targetType: r.log.targetType,
       targetId: r.log.targetId,
       detail: parsedDetail,
       ip: r.log.ip,
-      createdAt: r.log.createdAt,
+      createdAt: r.log.createdAt
     }
   })
 

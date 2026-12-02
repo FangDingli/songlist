@@ -41,26 +41,46 @@ async function toggleExpand() {
     el.style.maxHeight = `${rowH.value}px`
     await nextTick()
     const target = el.scrollHeight
-    requestAnimationFrame(() => { el.style.maxHeight = `${target}px` })
-    animTimer.push(setTimeout(() => { el.style.maxHeight = '' }, 350))
+    requestAnimationFrame(() => {
+      el.style.maxHeight = `${target}px`
+    })
+    animTimer.push(
+      setTimeout(() => {
+        el.style.maxHeight = ''
+      }, 350)
+    )
   } else {
     // 收起:从换行总高过渡回单行高,结束后切回 nowrap 单行滚动
     el.style.maxHeight = `${el.scrollHeight}px`
     await nextTick()
-    requestAnimationFrame(() => { el.style.maxHeight = `${rowH.value}px` })
-    animTimer.push(setTimeout(async () => {
-      expanded.value = false
-      el.style.maxHeight = ''
-      // 等 Vue 把布局切回 nowrap 后再测溢出,否则测到的是换行布局(无横向溢出)
-      await nextTick()
-      checkOverflow()
-    }, 320))
+    requestAnimationFrame(() => {
+      el.style.maxHeight = `${rowH.value}px`
+    })
+    animTimer.push(
+      setTimeout(async () => {
+        expanded.value = false
+        el.style.maxHeight = ''
+        // 等 Vue 把布局切回 nowrap 后再测溢出,否则测到的是换行布局(无横向溢出)
+        await nextTick()
+        checkOverflow()
+      }, 320)
+    )
   }
 }
 
 // tag 数量、视口宽度、展开/收起都会影响溢出判定
-watch(() => props.tags, async () => { await nextTick(); checkOverflow() }, { deep: true })
-onMounted(() => { checkOverflow(); window.addEventListener('resize', checkOverflow) })
+watch(
+  () => props.tags,
+  async () => {
+    await nextTick()
+    checkOverflow()
+  },
+  { deep: true }
+)
+onMounted(() => {
+  checkOverflow()
+  window.addEventListener('resize', checkOverflow)
+})
 onUnmounted(() => {
   window.removeEventListener('resize', checkOverflow)
   animTimer.forEach(clearTimeout)

@@ -54,11 +54,9 @@ writeFileSync(new URL('songs.json', outDir), JSON.stringify(songs, null, 2) + '\
 
 const configPath = new URL('config.json', outDir)
 const existingConfig = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {}
-writeFileSync(
-  configPath,
-  JSON.stringify({ ...existingConfig, ...config }, null, 2) + '\n',
-  'utf8',
-)
+writeFileSync(configPath, JSON.stringify({ ...existingConfig, ...config }, null, 2) + '\n', 'utf8')
 
-console.log(`✓ 已写入 data-local/streamers/${streamerId}/:songs.json 共 ${songs.length} 首,config.json(主题色 ${config.theme ?? `(默认 ${DEFAULT_THEME})`},数据日期 ${config.songsUpdatedAt})`)
+console.log(
+  `✓ 已写入 data-local/streamers/${streamerId}/:songs.json 共 ${songs.length} 首,config.json(主题色 ${config.theme ?? `(默认 ${DEFAULT_THEME})`},数据日期 ${config.songsUpdatedAt})`
+)
 console.log('  记得运行 node scripts/publish.mjs 发布到数据源。')

@@ -1,20 +1,20 @@
 {
   "name": "@songlist/api",
-  "private": true,
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "exports": {
     ".": "./src/app.ts"
   },
   "scripts": {
-    "dev": "bun --watch src/index.ts",
-    "start": "bun src/index.ts",
+    "backup": "bun src/cli/backup.ts",
+    "create-admin": "bun src/cli/create-admin.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun src/db/migrate.ts",
     "db:seed": "bun src/db/seed.ts",
-    "create-admin": "bun src/cli/create-admin.ts",
+    "dev": "bun --watch src/index.ts",
     "publish:local": "bun src/cli/publish-local.ts",
-    "backup": "bun src/cli/backup.ts",
+    "start": "bun src/index.ts",
     "test": "bun test",
     "test:parity": "bun test test/parity.test.ts",
     "typecheck": "tsc --noEmit"

@@ -7,7 +7,7 @@ import { LocalDirTarget } from './publish/targets'
 const conn = createDbConnection(env.DATABASE_PATH)
 const publishTarget = new LocalDirTarget({
   publishDir: env.PUBLISH_DIR,
-  publicBaseUrl: env.PUBLIC_BASE_URL,
+  publicBaseUrl: env.PUBLIC_BASE_URL
 })
 const rateLimiter = new RateLimiter()
 
@@ -16,7 +16,7 @@ const app = createApp({
   sqlite: conn.sqlite,
   env,
   publishTarget,
-  rateLimiter,
+  rateLimiter
 })
 
 app.listen({ hostname: env.HOST, port: env.PORT })

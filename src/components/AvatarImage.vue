@@ -33,7 +33,7 @@ const candidates = computed(() => {
 const failed = ref(0)
 watch(
   [() => props.uid, () => props.avatar, () => props.avatarManual, () => props.src, () => props.fallback],
-  () => (failed.value = 0),
+  () => (failed.value = 0)
 )
 const current = computed(() => candidates.value[failed.value] ?? '')
 const bg = computed(() => avatarFallbackBg(fallbackSrc.value))

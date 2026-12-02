@@ -30,7 +30,7 @@ async function render() {
       width: 896,
       margin: 2,
       errorCorrectionLevel: 'H',
-      color: { dark: '#1F1F1F', light: '#FFFFFF' },
+      color: { dark: '#1F1F1F', light: '#FFFFFF' }
     })
     ready.value = true
   } catch {
@@ -43,7 +43,7 @@ watch(
   ([open]) => {
     if (open) render()
   },
-  { immediate: true },
+  { immediate: true }
 )
 
 /** 圆角矩形路径 */
@@ -61,8 +61,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(img)
-    img.onerror = reject
+    img.addEventListener('load', () => resolve(img))
+    img.addEventListener('error', reject)
     img.src = src
   })
 }
@@ -74,7 +74,7 @@ async function download() {
       width: 1024,
       margin: 2,
       errorCorrectionLevel: 'H',
-      color: { dark: '#1F1F1F', light: '#FFFFFF' },
+      color: { dark: '#1F1F1F', light: '#FFFFFF' }
     })
     if (props.logo) {
       // 头像来自外部 CDN 时可能不支持跨域绘制,失败则退化为纯二维码
@@ -96,7 +96,7 @@ async function download() {
         /* 退化为纯二维码 */
       }
     }
-    const blob = await new Promise<Blob | null>((resolve) => off.toBlob(resolve, 'image/png'))
+    const blob = await new Promise<Blob | null>(resolve => off.toBlob(resolve, 'image/png'))
     if (!blob) return
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -119,42 +119,33 @@ function showGenerateError() {
 
 <template>
   <Transition name="modal">
-    <div
-      v-if="open"
-      class="fixed inset-0 z-90 bg-black/45 flex-center p-16px"
-      @click.self="emit('close')"
-    >
+    <div v-if="open" class="fixed inset-0 z-90 bg-black/45 flex-center p-16px" @click.self="emit('close')">
       <div class="modal-panel surface-card p-24px flex flex-col items-center gap-12px w-full max-w-520px">
-      <h3 class="text-16px font-bold text-text-primary">{{ title }}</h3>
-      <div class="relative w-full flex justify-center">
-        <!-- qrcode 的 toCanvas 会写内联 style width/height(渲染尺寸),必须用 !important
+        <h3 class="text-16px font-bold text-text-primary">{{ title }}</h3>
+        <div class="relative w-full flex justify-center">
+          <!-- qrcode 的 toCanvas 会写内联 style width/height(渲染尺寸),必须用 !important
              覆盖,否则宽度永远等于渲染尺寸再被 max-width 压扁(横向压缩纵向拉长的根因);
              h-auto 让 aspect-square 按 1:1 联动,窄屏随容器收缩保持正方形 -->
-        <canvas ref="canvasRef" class="block flex-none w-448px! h-auto! max-w-full aspect-square rounded-xl"></canvas>
-        <div v-if="ready && logo" class="absolute inset-0 flex-center pointer-events-none">
-          <div class="bg-bg-card rounded-xl p-6px border border-border">
-            <!-- 兜底背景由 AvatarImage 设在容器上,加载失败时逐级降级 -->
-            <AvatarImage
-              :src="logo"
-              :fallback="logoFallback"
-              rounded="rounded-lg"
-              class="w-56px h-56px"
-            />
+          <canvas ref="canvasRef" class="block flex-none w-448px! h-auto! max-w-full aspect-square rounded-xl"></canvas>
+          <div v-if="ready && logo" class="absolute inset-0 flex-center pointer-events-none">
+            <div class="bg-bg-card rounded-xl p-6px border border-border">
+              <!-- 兜底背景由 AvatarImage 设在容器上,加载失败时逐级降级 -->
+              <AvatarImage :src="logo" :fallback="logoFallback" rounded="rounded-lg" class="w-56px h-56px" />
+            </div>
+          </div>
+          <div v-if="!ready" class="absolute inset-0 flex-center bg-bg-card rounded-xl">
+            <div class="i-carbon-music text-32px text-brand animate-pulse"></div>
           </div>
         </div>
-        <div v-if="!ready" class="absolute inset-0 flex-center bg-bg-card rounded-xl">
-          <div class="i-carbon-music text-32px text-brand animate-pulse"></div>
+        <p class="text-12px text-text-secondary">扫码打开歌单</p>
+        <p class="text-11px text-text-secondary opacity-80 -mt-4px">
+          下载的 PNG 不含中间头像,想要带头像的可以直接截图保存
+        </p>
+        <div class="flex gap-8px">
+          <button type="button" class="btn-soft" :disabled="!ready" @click="download">下载 PNG</button>
+          <button type="button" class="btn-soft" @click="emit('close')">关闭</button>
         </div>
-      </div>
-      <p class="text-12px text-text-secondary">扫码打开歌单</p>
-      <p class="text-11px text-text-secondary opacity-80 -mt-4px">
-        下载的 PNG 不含中间头像,想要带头像的可以直接截图保存
-      </p>
-      <div class="flex gap-8px">
-        <button type="button" class="btn-soft" :disabled="!ready" @click="download">下载 PNG</button>
-        <button type="button" class="btn-soft" @click="emit('close')">关闭</button>
-      </div>
-      <p v-if="generateError" class="text-12px text-error">生成失败,请重试</p>
+        <p v-if="generateError" class="text-12px text-error">生成失败,请重试</p>
       </div>
     </div>
   </Transition>

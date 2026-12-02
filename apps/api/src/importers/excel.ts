@@ -42,7 +42,10 @@ function cellText(cell: ExcelJS.Cell): string {
   if (v instanceof Date) return v.toISOString().slice(0, 10)
   if (typeof v === 'object') {
     if ('richText' in v && Array.isArray(v.richText)) {
-      return v.richText.map((r) => r.text).join('').trim()
+      return v.richText
+        .map(r => r.text)
+        .join('')
+        .trim()
     }
     if ('text' in v && v.text !== undefined) {
       return String(v.text).trim()
@@ -58,7 +61,7 @@ function normalizeSinger(raw: string): string {
   if (!raw) return '未知'
   const parts = raw
     .split(/[;；&]/)
-    .map((s) => s.trim())
+    .map(s => s.trim())
     .filter(Boolean)
   return parts.length > 0 ? parts.join('、') : '未知'
 }
@@ -69,7 +72,7 @@ function normalizeSinger(raw: string): string {
  */
 export async function parseExcelBuffer(
   buffer: ArrayBuffer,
-  opts: { maxBytes: number; maxRows: number },
+  opts: { maxBytes: number; maxRows: number }
 ): Promise<ParsedExcelResult> {
   if (buffer.byteLength === 0) {
     throw new AppError('VALIDATION_ERROR', 422, '上传的 Excel 文件为空')
@@ -115,14 +118,9 @@ export async function parseExcelBuffer(
     }
   }
 
-  const missingHeaders = REQUIRED_HEADERS.filter((h) => !headerIndex.has(h))
+  const missingHeaders = REQUIRED_HEADERS.filter(h => !headerIndex.has(h))
   if (missingHeaders.length > 0) {
-    throw new AppError(
-      'VALIDATION_ERROR',
-      422,
-      `缺少必需表头列：${missingHeaders.join('、')}`,
-      { missingHeaders },
-    )
+    throw new AppError('VALIDATION_ERROR', 422, `缺少必需表头列：${missingHeaders.join('、')}`, { missingHeaders })
   }
 
   const rows: RawImportSong[] = []
@@ -151,7 +149,7 @@ export async function parseExcelBuffer(
       sc: null,
       paid: rawPaid || null,
       video: rawVideo || null,
-      remark: rawRemark || null,
+      remark: rawRemark || null
     })
 
     if (rows.length > opts.maxRows) {

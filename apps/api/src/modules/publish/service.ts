@@ -2,14 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ManifestEntry, PublishedConfig, PublishedSong } from '@songlist/shared'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
-import {
-  accounts,
-  backgroundImages,
-  songs,
-  streamerAliases,
-  streamers,
-  type AccountRow,
-} from '../../db/schema'
+import { accounts, backgroundImages, songs, streamerAliases, streamers, type AccountRow } from '../../db/schema'
 import type { AppDeps } from '../../deps'
 import { AppError, isAppError } from '../../lib/errors'
 import { tryGlobalPublishLock, tryStreamerLock } from '../../lib/lock'
@@ -62,9 +55,9 @@ function validateBeforeWrite(params: {
   JSON.parse(songsStr)
   const parsedManifest = JSON.parse(manifestStr) as unknown
   if (
-    !Array.isArray(parsedManifest)
-    || parsedManifest.length !== manifest.length
-    || parsedManifest.some((item) => !item || typeof item !== 'object' || !('id' in item) || !('config' in item))
+    !Array.isArray(parsedManifest) ||
+    parsedManifest.length !== manifest.length ||
+    parsedManifest.some(item => !item || typeof item !== 'object' || !('id' in item) || !('config' in item))
   ) {
     throw new AppError('INTERNAL', 500, '发布清单自检失败')
   }
@@ -75,7 +68,7 @@ export async function publishStreamer(
   streamerId: string,
   actor: Pick<AccountRow, 'id' | 'role'> | null,
   ip: string | null,
-  opts: { skipRateLimit?: boolean } = {},
+  opts: { skipRateLimit?: boolean } = {}
 ): Promise<PublishStreamerResult> {
   if (!opts.skipRateLimit) {
     deps.rateLimiter.publish(streamerId)
@@ -86,7 +79,7 @@ export async function publishStreamer(
     const row = deps.db
       .select({
         streamer: streamers,
-        accountUid: accounts.uid,
+        accountUid: accounts.uid
       })
       .from(streamers)
       .innerJoin(accounts, eq(streamers.accountId, accounts.id))
@@ -102,9 +95,7 @@ export async function publishStreamer(
     const prevPublishedRev = streamer.publishedRev
 
     const allSongs = deps.db.select().from(songs).where(eq(songs.streamerId, streamerId)).all()
-    const activeSongs = allSongs
-      .filter((s) => !s.deletedAt)
-      .sort((a, b) => a.position - b.position || a.id - b.id)
+    const activeSongs = allSongs.filter(s => !s.deletedAt).sort((a, b) => a.position - b.position || a.id - b.id)
 
     if (activeSongs.length === 0) {
       throw new AppError('PUBLISH_BLOCKED_EMPTY', 422, '歌单为空，不能发布')
@@ -113,11 +104,12 @@ export async function publishStreamer(
       throw new AppError('VALIDATION_ERROR', 422, '歌单标题不能为空，请先完善站点配置')
     }
 
-    const activeBg = deps.db
-      .select()
-      .from(backgroundImages)
-      .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
-      .get() ?? null
+    const activeBg =
+      deps.db
+        .select()
+        .from(backgroundImages)
+        .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
+        .get() ?? null
 
     let bgFiles: PublishFile[] = []
     if (activeBg) {
@@ -128,21 +120,21 @@ export async function publishStreamer(
       }
       const [mobileBytes, desktopBytes] = await Promise.all([
         Bun.file(mobileFullPath).arrayBuffer(),
-        Bun.file(desktopFullPath).arrayBuffer(),
+        Bun.file(desktopFullPath).arrayBuffer()
       ])
       bgFiles = [
         {
           path: `bg/${streamerId}/${activeBg.hash}-mobile.webp`,
           content: new Uint8Array(mobileBytes),
           contentType: 'image/webp',
-          cacheControl: IMMUTABLE,
+          cacheControl: IMMUTABLE
         },
         {
           path: `bg/${streamerId}/${activeBg.hash}-desktop.webp`,
           content: new Uint8Array(desktopBytes),
           contentType: 'image/webp',
-          cacheControl: IMMUTABLE,
-        },
+          cacheControl: IMMUTABLE
+        }
       ]
     }
 
@@ -155,7 +147,7 @@ export async function publishStreamer(
       .where(eq(streamerAliases.streamerId, streamerId))
       .orderBy(sql`rowid ASC`)
       .all()
-      .map((a) => a.aliasDisplay)
+      .map(a => a.aliasDisplay)
 
     const publicBaseUrl = deps.publishTarget.publicBaseUrl()
     const config = buildPublishedConfig({
@@ -163,7 +155,7 @@ export async function publishStreamer(
       accountUid,
       aliases,
       activeBg,
-      publicBaseUrl,
+      publicBaseUrl
     })
     const songsJson = activeSongs.map(projectSong)
     const manifest = buildManifestForPublish(deps.db, streamerId, config)
@@ -178,7 +170,7 @@ export async function publishStreamer(
       manifest,
       configStr,
       songsStr,
-      manifestStr,
+      manifestStr
     })
 
     const files: PublishFile[] = [
@@ -187,20 +179,20 @@ export async function publishStreamer(
         path: `streamers/${streamerId}/config.json`,
         content: configStr,
         contentType: 'application/json; charset=utf-8',
-        cacheControl: NO_CACHE,
+        cacheControl: NO_CACHE
       },
       {
         path: `streamers/${streamerId}/songs.json`,
         content: songsStr,
         contentType: 'application/json; charset=utf-8',
-        cacheControl: NO_CACHE,
+        cacheControl: NO_CACHE
       },
       {
         path: 'streamers.json',
         content: manifestStr,
         contentType: 'application/json; charset=utf-8',
-        cacheControl: NO_CACHE,
-      },
+        cacheControl: NO_CACHE
+      }
     ]
 
     const writeResult = await deps.publishTarget.write(files)
@@ -208,13 +200,13 @@ export async function publishStreamer(
     const publishedAt = nowIso()
     const durationMs = Date.now() - startedAt
 
-    deps.db.transaction((tx) => {
+    deps.db.transaction(tx => {
       tx.update(streamers)
         .set({
           publishedRev: startRev,
           publishedConfigJson: JSON.stringify(config),
           lastPublishedAt: publishedAt,
-          updatedAt: publishedAt,
+          updatedAt: publishedAt
         })
         .where(eq(streamers.id, streamerId))
         .run()
@@ -228,9 +220,9 @@ export async function publishStreamer(
         detail: {
           publishedRev: startRev,
           songCount: activeSongs.length,
-          durationMs,
+          durationMs
         },
-        ip,
+        ip
       })
     })
 
@@ -240,7 +232,7 @@ export async function publishStreamer(
       songCount: activeSongs.length,
       publishedAt,
       publicBaseUrl: writeResult.publicBaseUrl || '/',
-      unchanged: prevPublishedRev > 0 && startRev === prevPublishedRev,
+      unchanged: prevPublishedRev > 0 && startRev === prevPublishedRev
     }
   })
 }
@@ -249,7 +241,7 @@ export async function publishAllStreamers(
   deps: AppDeps,
   actor: Pick<AccountRow, 'id' | 'role'> | null,
   ip: string | null,
-  streamerIds?: string[],
+  streamerIds?: string[]
 ): Promise<{ results: PublishAllItemResult[]; failed: string[] }> {
   return tryGlobalPublishLock(async () => {
     const query = deps.db
@@ -258,9 +250,7 @@ export async function publishAllStreamers(
       .orderBy(sql`${streamers.displayOrder} IS NULL`, asc(streamers.displayOrder), asc(streamers.id))
 
     const list =
-      streamerIds && streamerIds.length > 0
-        ? query.where(inArray(streamers.id, streamerIds)).all()
-        : query.all()
+      streamerIds && streamerIds.length > 0 ? query.where(inArray(streamers.id, streamerIds)).all() : query.all()
 
     const results: PublishAllItemResult[] = []
     const failed: string[] = []

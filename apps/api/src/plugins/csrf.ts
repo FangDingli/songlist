@@ -52,11 +52,11 @@ export function assertWriteCsrf(params: {
   const cookieToken = cookies[CSRF_COOKIE_NAME]?.trim() ?? ''
 
   if (
-    !headerToken
-    || !cookieToken
-    || !sessionCsrfToken
-    || !safeEqual(headerToken, cookieToken)
-    || !safeEqual(headerToken, sessionCsrfToken)
+    !headerToken ||
+    !cookieToken ||
+    !sessionCsrfToken ||
+    !safeEqual(headerToken, cookieToken) ||
+    !safeEqual(headerToken, sessionCsrfToken)
   ) {
     throw new AppError('FORBIDDEN', 403, 'CSRF 校验失败，请刷新页面后重试')
   }

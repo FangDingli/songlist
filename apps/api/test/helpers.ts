@@ -36,7 +36,7 @@ export interface TestContext {
       origin?: string | null
       csrfToken?: string | null
       headers?: Record<string, string>
-    },
+    }
   ) => Promise<Response>
 }
 
@@ -69,13 +69,11 @@ export function parseSessionFromResponse(res: Response, cookieSecure = false): T
   return {
     sessionToken,
     csrfToken,
-    cookieHeader: `${sessionName}=${encodeURIComponent(sessionToken)}; ${CSRF_COOKIE_NAME}=${encodeURIComponent(csrfToken)}`,
+    cookieHeader: `${sessionName}=${encodeURIComponent(sessionToken)}; ${CSRF_COOKIE_NAME}=${encodeURIComponent(csrfToken)}`
   }
 }
 
-export async function createTestContext(
-  envOverrides: Record<string, string | undefined> = {},
-): Promise<TestContext> {
+export async function createTestContext(envOverrides: Record<string, string | undefined> = {}): Promise<TestContext> {
   const workDir = await mkdtemp(join(tmpdir(), 'songlist-api-test-'))
   const env = parseEnv(
     {
@@ -88,9 +86,9 @@ export async function createTestContext(
       APP_ORIGIN: TEST_ORIGIN,
       COOKIE_SECURE: 'false',
       TRUST_PROXY: 'false',
-      ...envOverrides,
+      ...envOverrides
     },
-    workDir,
+    workDir
   )
 
   const conn = createDbConnection(env.DATABASE_PATH)
@@ -98,7 +96,7 @@ export async function createTestContext(
 
   const publishTarget = new LocalDirTarget({
     publishDir: env.PUBLISH_DIR,
-    publicBaseUrl: env.PUBLIC_BASE_URL,
+    publicBaseUrl: env.PUBLIC_BASE_URL
   })
   const rateLimiter = new RateLimiter()
   const deps: AppDeps = {
@@ -106,7 +104,7 @@ export async function createTestContext(
     sqlite: conn.sqlite,
     env,
     publishTarget,
-    rateLimiter,
+    rateLimiter
   }
   const app = createApp(deps)
 
@@ -139,8 +137,8 @@ export async function createTestContext(
       new Request(`http://localhost${path}`, {
         method,
         headers,
-        body: bodyInit,
-      }),
+        body: bodyInit
+      })
     )
   }
 
@@ -148,7 +146,7 @@ export async function createTestContext(
     const res = await req('/api/auth/login', {
       method: 'POST',
       body: { uid, password },
-      csrfToken: null,
+      csrfToken: null
     })
     const session = res.status === 200 ? parseSessionFromResponse(res, env.COOKIE_SECURE) : null
     return { res, session }
@@ -165,7 +163,7 @@ export async function createTestContext(
       conn.close()
       Bun.gc(true)
       await rm(workDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
-    },
+    }
   }
 }
 

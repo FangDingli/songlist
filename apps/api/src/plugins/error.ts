@@ -9,10 +9,10 @@ function extractValidationDetails(error: unknown): unknown {
     const field = first?.path?.replace(/^\//, '').replace(/\//g, '.')
     return {
       ...(field ? { field } : {}),
-      fields: e.all.map((item) => ({
+      fields: e.all.map(item => ({
         field: item.path?.replace(/^\//, '').replace(/\//g, '.') || '',
-        message: item.message ?? '参数不合法',
-      })),
+        message: item.message ?? '参数不合法'
+      }))
     }
   }
   return undefined
@@ -32,31 +32,28 @@ type ErrorHttpStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 415 | 422 | 429
  * 严禁把堆栈或内部路径返回给前端；通过 Elysia status() 归类至非 2xx 响应，
  * 确保 Eden treaty 的 data 字段只含成功响应类型。
  */
-export const errorPlugin = new Elysia({ name: 'error-plugin' }).onError(
-  { as: 'global' },
-  ({ code, error, status }) => {
-    if (isAppError(error)) {
-      return status(error.status as ErrorHttpStatus, formatErrorBody(error.code, error.message, error.details))
-    }
+export const errorPlugin = new Elysia({ name: 'error-plugin' }).onError({ as: 'global' }, ({ code, error, status }) => {
+  if (isAppError(error)) {
+    return status(error.status as ErrorHttpStatus, formatErrorBody(error.code, error.message, error.details))
+  }
 
-    if (code === 'VALIDATION') {
-      return status(400, formatErrorBody('VALIDATION_ERROR', '参数不合法', extractValidationDetails(error)))
-    }
+  if (code === 'VALIDATION') {
+    return status(400, formatErrorBody('VALIDATION_ERROR', '参数不合法', extractValidationDetails(error)))
+  }
 
-    if (code === 'PARSE') {
-      return status(400, formatErrorBody('VALIDATION_ERROR', '请求体格式错误'))
-    }
+  if (code === 'PARSE') {
+    return status(400, formatErrorBody('VALIDATION_ERROR', '请求体格式错误'))
+  }
 
-    if (code === 'NOT_FOUND') {
-      return status(404, formatErrorBody('NOT_FOUND', '资源不存在'))
-    }
+  if (code === 'NOT_FOUND') {
+    return status(404, formatErrorBody('NOT_FOUND', '资源不存在'))
+  }
 
-    if (isSqliteBusy(error)) {
-      return status(503, formatErrorBody('DB_BUSY', '数据库繁忙，请稍后重试'))
-    }
+  if (isSqliteBusy(error)) {
+    return status(503, formatErrorBody('DB_BUSY', '数据库繁忙，请稍后重试'))
+  }
 
-    // 未知错误仅写服务端日志，响应不带堆栈
-    console.error('[api:unhandled]', error)
-    return status(500, formatErrorBody('INTERNAL', '服务器内部错误'))
-  },
-)
+  // 未知错误仅写服务端日志，响应不带堆栈
+  console.error('[api:unhandled]', error)
+  return status(500, formatErrorBody('INTERNAL', '服务器内部错误'))
+})

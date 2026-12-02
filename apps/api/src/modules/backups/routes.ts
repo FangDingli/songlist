@@ -7,7 +7,7 @@ import { extractClientIp } from '../../plugins/rate-limit'
 import { listBackups, restoreBackup } from './service'
 
 const restoreSchema = z.object({
-  confirm: z.string().min(1, '请输入确认口令'),
+  confirm: z.string().min(1, '请输入确认口令')
 })
 
 function parseBackupId(raw: string): number {
@@ -34,9 +34,9 @@ export function createBackupRoutes(deps: AppDeps) {
           backupId: parseBackupId(params.backupId),
           confirm: body.confirm,
           actor: ctx.account,
-          ip,
+          ip
         })
       },
-      { body: restoreSchema },
+      { body: restoreSchema }
     )
 }

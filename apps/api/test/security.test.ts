@@ -28,7 +28,7 @@ describe('P1-17 安全与越权 (IDOR / CSRF / Origin / 限流 / 健康检查)',
       ['GET', '/api/streamers/shio/songs'],
       ['POST', '/api/streamers/shio/publish'],
       ['GET', '/api/admin/accounts'],
-      ['GET', '/api/admin/audit'],
+      ['GET', '/api/admin/audit']
     ]
 
     for (const [method, path] of protectedPaths) {
@@ -45,19 +45,19 @@ describe('P1-17 安全与越权 (IDOR / CSRF / Origin / 限流 / 健康检查)',
     await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'alice', uid: '500001', title: 'Alice歌单', password: 'AliceInitPass!2026' },
+      body: { id: 'alice', uid: '500001', title: 'Alice歌单', password: 'AliceInitPass!2026' }
     })
     await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'bob', uid: '500002', title: 'Bob歌单', password: 'BobInitPass!2026' },
+      body: { id: 'bob', uid: '500002', title: 'Bob歌单', password: 'BobInitPass!2026' }
     })
 
     const aliceLogin = await ctx.login('500001', 'AliceInitPass!2026')
     await ctx.req('/api/auth/password', {
       method: 'POST',
       session: aliceLogin.session,
-      body: { currentPassword: 'AliceInitPass!2026', newPassword: 'AliceNewStrong!2026' },
+      body: { currentPassword: 'AliceInitPass!2026', newPassword: 'AliceNewStrong!2026' }
     })
 
     // Alice 访问自己的主播正常
@@ -82,7 +82,7 @@ describe('P1-17 安全与越权 (IDOR / CSRF / Origin / 限流 / 健康检查)',
       ['GET', '/api/admin/accounts'],
       ['GET', '/api/admin/audit'],
       ['POST', '/api/admin/streamers', { id: 'x', uid: '500099', title: 'X' }],
-      ['PUT', '/api/admin/streamers/order', { ids: ['alice', 'bob'] }],
+      ['PUT', '/api/admin/streamers/order', { ids: ['alice', 'bob'] }]
     ]
 
     for (const [method, path, body] of idorCases) {
@@ -100,7 +100,7 @@ describe('P1-17 安全与越权 (IDOR / CSRF / Origin / 限流 / 健康检查)',
       method: 'POST',
       session: admin.session,
       csrfToken: null,
-      body: { id: 'test1', uid: '500011', title: 'Test1' },
+      body: { id: 'test1', uid: '500011', title: 'Test1' }
     })
     expect(noCsrf.status).toBe(403)
 
@@ -109,7 +109,7 @@ describe('P1-17 安全与越权 (IDOR / CSRF / Origin / 限流 / 健康检查)',
       method: 'POST',
       session: admin.session,
       csrfToken: 'forged-token',
-      body: { id: 'test1', uid: '500011', title: 'Test1' },
+      body: { id: 'test1', uid: '500011', title: 'Test1' }
     })
     expect(badCsrf.status).toBe(403)
 
@@ -118,7 +118,7 @@ describe('P1-17 安全与越权 (IDOR / CSRF / Origin / 限流 / 健康检查)',
       method: 'POST',
       session: admin.session,
       origin: 'https://evil.example.com',
-      body: { id: 'test1', uid: '500011', title: 'Test1' },
+      body: { id: 'test1', uid: '500011', title: 'Test1' }
     })
     expect(badOrigin.status).toBe(403)
 
@@ -126,7 +126,7 @@ describe('P1-17 安全与越权 (IDOR / CSRF / Origin / 限流 / 健康检查)',
     const loginBadOrigin = await ctx.req('/api/auth/login', {
       method: 'POST',
       origin: 'https://evil.example.com',
-      body: { uid: admin.uid, password: admin.password },
+      body: { uid: admin.uid, password: admin.password }
     })
     expect(loginBadOrigin.status).toBe(403)
   })

@@ -28,7 +28,7 @@ export function insertAudit(dbOrTx: AppDb | AppTx, entry: AuditEntry): void {
       targetId: entry.targetId ?? null,
       detail: entry.detail ? JSON.stringify(entry.detail) : null,
       ip: entry.ip ?? null,
-      createdAt: nowIso(),
+      createdAt: nowIso()
     })
     .run()
 }

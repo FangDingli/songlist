@@ -26,8 +26,7 @@ const expanded = ref(false)
 const overflow = ref(false)
 const contentH = ref(COLLAPSED_H) // 全量内容高度(scrollHeight,收起状态下也能测到)
 const listEl = ref<HTMLElement | null>(null)
-const desktopMq =
-  typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)') : null
+const desktopMq = typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)') : null
 
 function checkOverflow() {
   if (listEl.value) contentH.value = listEl.value.scrollHeight
@@ -39,8 +38,20 @@ function checkOverflow() {
 }
 
 // tag 数量、视口宽度都会影响折叠判定;选中 tag 时自动展开(方便看到选中上下文),取消后不强制收起
-watch(() => props.tags, async () => { await nextTick(); checkOverflow() }, { deep: true })
-watch(() => props.selectedTag, (v) => { if (v) expanded.value = true })
+watch(
+  () => props.tags,
+  async () => {
+    await nextTick()
+    checkOverflow()
+  },
+  { deep: true }
+)
+watch(
+  () => props.selectedTag,
+  v => {
+    if (v) expanded.value = true
+  }
+)
 onMounted(() => {
   checkOverflow()
   desktopMq?.addEventListener('change', checkOverflow)

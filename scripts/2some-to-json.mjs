@@ -42,7 +42,7 @@ for (let page = 1; page <= MAX_PAGES; page++) {
   const res = await fetch(`${API_BASE}/${slug}/songs`, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=UTF-8', 'Next-Action': ACTION },
-    body: JSON.stringify([page, PAGE_SIZE, slug]),
+    body: JSON.stringify([page, PAGE_SIZE, slug])
   })
   if (!res.ok) {
     console.error(`第 ${page} 页请求失败:HTTP ${res.status}(action id 可能已失效,见脚本头注释)`)
@@ -63,7 +63,7 @@ for (let page = 1; page <= MAX_PAGES; page++) {
   console.log(`第 ${page} 页:${items.length} 首,累计 ${all.size}`)
   if (items.length < PAGE_SIZE) break
   // 礼貌间隔,避免触发站点限流
-  await new Promise((r) => setTimeout(r, 800))
+  await new Promise(r => setTimeout(r, 800))
 }
 
 if (all.size === 0) {
@@ -74,7 +74,7 @@ if (all.size === 0) {
 /** B 站大航海等级中文名(2some 的 guardLevel 字符串),未知值原样保留 */
 const GUARD_NAMES = { captain: '舰长', commander: '提督', governor: '总督' }
 
-const songs = [...all.values()].map((s) => {
+const songs = [...all.values()].map(s => {
   const paidParts = []
   if (Number.isFinite(s.sc) && s.sc > 0) paidParts.push(`${s.sc % 1 === 0 ? Math.round(s.sc) : s.sc}SC`)
   if (s.guardLevel && s.guardLevel !== 'none') {
@@ -85,7 +85,7 @@ const songs = [...all.values()].map((s) => {
     singer: (s.singers?.length ? s.singers : [s.singer]).join('、'),
     lang: s.language ?? '',
     genre: s.genre ?? '',
-    ...(paidParts.length ? { paid: paidParts.join('、') } : {}),
+    ...(paidParts.length ? { paid: paidParts.join('、') } : {})
   }
 })
 

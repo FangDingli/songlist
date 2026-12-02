@@ -12,7 +12,7 @@ export class RateLimiter {
   check(key: string, limit: number, windowMs: number, message = '操作太频繁，请稍后再试'): void {
     const now = Date.now()
     const cutoff = now - windowMs
-    const list = (this.hits.get(key) ?? []).filter((ts) => ts > cutoff)
+    const list = (this.hits.get(key) ?? []).filter(ts => ts > cutoff)
     if (list.length >= limit) {
       this.hits.set(key, list)
       throw new AppError('RATE_LIMITED', 429, message)

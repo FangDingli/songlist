@@ -11,7 +11,11 @@ function hexToRgb(hex) {
   const h = hex.replace('#', '').trim()
   let rgbHex = h
   if (h.length === 3 || h.length === 4) {
-    rgbHex = h.slice(0, 3).split('').map((c) => c + c).join('')
+    rgbHex = h
+      .slice(0, 3)
+      .split('')
+      .map(c => c + c)
+      .join('')
   } else if (h.length === 8) {
     rgbHex = h.slice(0, 6)
   }
@@ -37,14 +41,14 @@ function rgbToHsl([r, g, b]) {
 }
 
 function hslToHex([h, s, l]) {
-  const hue = (v) => {
+  const hue = v => {
     v = ((v % 1) + 1) % 1
     return v < 1 / 6 ? v * 6 : v < 1 / 2 ? 1 : v < 2 / 3 ? (2 / 3 - v) * 6 : 0
   }
   const q = l < 0.5 ? l * (1 + s) : l + s - l * s
   const p = 2 * l - q
-  const rgb = [hue(h + 1 / 3), hue(h), hue(h - 1 / 3)].map((v) => Math.round((p + (q - p) * v) * 255))
-  return '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join('')
+  const rgb = [hue(h + 1 / 3), hue(h), hue(h - 1 / 3)].map(v => Math.round((p + (q - p) * v) * 255))
+  return '#' + rgb.map(c => c.toString(16).padStart(2, '0')).join('')
 }
 
 /** 主题色 → 适合做主色种子的色值;返回 null 表示无需处理(缺省/非法输入由调用方决定) */

@@ -38,12 +38,12 @@ function runJob(name, args = []) {
   job.lines.push(`$ ${printable}`)
   broadcast(id, `$ ${printable}`)
 
-  return new Promise((resolvePromise) => {
+  return new Promise(resolvePromise => {
     const child = spawn('node', [resolve('scripts', name), ...args], {
       cwd: ROOT,
-      shell: process.platform === 'win32',
+      shell: process.platform === 'win32'
     })
-    const feed = (chunk) => {
+    const feed = chunk => {
       for (const line of String(chunk).replace(/\r/g, '').split('\n').filter(Boolean)) {
         job.lines.push(line)
         broadcast(id, line)
@@ -51,7 +51,7 @@ function runJob(name, args = []) {
     }
     child.stdout.on('data', feed)
     child.stderr.on('data', feed)
-    child.on('close', (code) => {
+    child.on('close', code => {
       job.done = true
       job.code = code
       const tail = code === 0 ? `✓ 完成(退出码 ${code})` : `✗ 失败(退出码 ${code})`
@@ -76,9 +76,9 @@ function listStreamers() {
   if (!existsSync(dir)) return []
   const sources = readSources()
   return readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => {
-      const has = (f) => existsSync(resolve(dir, e.name, f))
+    .filter(e => e.isDirectory())
+    .map(e => {
+      const has = f => existsSync(resolve(dir, e.name, f))
       return { id: e.name, config: has('config.json'), songs: has('songs.json'), source: sources[e.name] ?? null }
     })
 }
@@ -267,7 +267,7 @@ createServer((req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
+      Connection: 'keep-alive'
     })
     res.write(': connected\n\n')
     sseClients.add(res)
@@ -277,14 +277,20 @@ createServer((req, res) => {
 
   if (req.method === 'POST' && url.pathname === '/api/run') {
     let body = ''
-    req.on('data', (c) => (body += c))
+    req.on('data', c => (body += c))
     req.on('end', () => {
       const { script, args = [] } = JSON.parse(body || '{}')
       const scriptPath = resolve('scripts', script)
       if (!script.startsWith('scripts/') && !existsSync(scriptPath)) {
         return json(res, { ok: false, error: `脚本不存在:${script}` }, 400)
       }
-      if (script !== 'publish.mjs' && script !== '2some-to-json.mjs' && script !== 'songlistcc-fetch-to-json.mjs' && script !== 'excel-to-json.mjs' && script !== 'json-to-excel.mjs') {
+      if (
+        script !== 'publish.mjs' &&
+        script !== '2some-to-json.mjs' &&
+        script !== 'songlistcc-fetch-to-json.mjs' &&
+        script !== 'excel-to-json.mjs' &&
+        script !== 'json-to-excel.mjs'
+      ) {
         return json(res, { ok: false, error: `不允许执行的脚本:${script}` }, 400)
       }
       runJob(script, args.map(String))
@@ -302,7 +308,7 @@ createServer((req, res) => {
     job.lines.push('$ npm run deploy(类型检查 → 构建 → wrangler 部署)')
     broadcast(id, job.lines[0])
     const child = spawn('npm', ['run', 'deploy'], { cwd: ROOT, shell: process.platform === 'win32' })
-    const feed = (chunk) => {
+    const feed = chunk => {
       for (const line of String(chunk).replace(/\r/g, '').split('\n').filter(Boolean)) {
         job.lines.push(line)
         broadcast(id, line)
@@ -310,7 +316,7 @@ createServer((req, res) => {
     }
     child.stdout.on('data', feed)
     child.stderr.on('data', feed)
-    child.on('close', (code) => {
+    child.on('close', code => {
       job.done = true
       job.code = code
       const tail = code === 0 ? '✓ 部署完成' : `✗ 部署失败(退出码 ${code})`
@@ -322,7 +328,7 @@ createServer((req, res) => {
 
   if (req.method === 'POST' && url.pathname === '/api/open-dir') {
     let body = ''
-    req.on('data', (c) => (body += c))
+    req.on('data', c => (body += c))
     req.on('end', () => {
       const { id } = JSON.parse(body || '{}')
       const dir = resolve(ROOT, 'data-local/streamers', String(id ?? '').replace(/[^\w\u4e00-\u9fa5-]/g, ''))
@@ -339,7 +345,5 @@ createServer((req, res) => {
   const url = `http://${HOST}:${PORT}`
   console.log(`管理台已启动:${url}(仅本机可访问,Ctrl+C 停止)`)
   // 自动打开浏览器
-  import('node:child_process').then(({ spawn }) => {
-    spawn('cmd', ['/c', 'start', '', url], { shell: false, detached: true }).unref()
-  })
+  spawn('cmd', ['/c', 'start', '', url], { shell: false, detached: true }).unref()
 })

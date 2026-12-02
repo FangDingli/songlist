@@ -53,15 +53,15 @@ export function buildSessionSetCookies(params: {
       secure: params.cookieSecure,
       sameSite: 'Lax',
       path: '/',
-      maxAge: params.maxAgeSeconds,
+      maxAge: params.maxAgeSeconds
     }),
     serializeCookie(CSRF_COOKIE_NAME, params.csrfToken, {
       httpOnly: false,
       secure: params.cookieSecure,
       sameSite: 'Lax',
       path: '/',
-      maxAge: params.maxAgeSeconds,
-    }),
+      maxAge: params.maxAgeSeconds
+    })
   ]
 }
 
@@ -72,14 +72,14 @@ export function buildClearSessionCookies(cookieSecure: boolean): string[] {
       secure: cookieSecure,
       sameSite: 'Lax',
       path: '/',
-      maxAge: 0,
+      maxAge: 0
     }),
     serializeCookie(CSRF_COOKIE_NAME, '', {
       httpOnly: false,
       secure: cookieSecure,
       sameSite: 'Lax',
       path: '/',
-      maxAge: 0,
-    }),
+      maxAge: 0
+    })
   ]
 }

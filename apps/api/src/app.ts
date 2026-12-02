@@ -37,7 +37,7 @@ export function createApp(deps: AppDeps) {
         ok: true as const,
         version: APP_VERSION,
         db: 'ok' as const,
-        uptime: Math.floor(process.uptime()),
+        uptime: Math.floor(process.uptime())
       }
     })
     .use(createAuthRoutes(deps))

@@ -7,7 +7,7 @@ import {
   normalizeId,
   normalizeTitle,
   songLangs,
-  songTags,
+  songTags
 } from '@songlist/shared'
 import { AppError } from '../src/lib/errors'
 import { sha256, stableStringify } from '../src/lib/hash'
@@ -65,7 +65,7 @@ describe('共享纯函数与工具单元测试', () => {
     expect(() => assertStrongPassword('1234567890', { uid: '1234567890' })).toThrow(AppError)
     expect(() => assertStrongPassword('password123', { uid: '999999' })).toThrow(AppError)
     expect(() =>
-      assertStrongPassword('ValidStrongPass!1', { uid: '999999', currentPassword: 'ValidStrongPass!1' }),
+      assertStrongPassword('ValidStrongPass!1', { uid: '999999', currentPassword: 'ValidStrongPass!1' })
     ).toThrow(AppError)
     expect(() => assertStrongPassword('Abc9!xyz', { uid: '999999' })).not.toThrow()
     expect(() => assertStrongPassword('ValidStrongPass!2', { uid: '999999' })).not.toThrow()
@@ -89,7 +89,7 @@ describe('共享纯函数与工具单元测试', () => {
       fieldProvenance: '{"title":"manual"}',
       deletedAt: null,
       createdAt: '2026-11-29T00:00:00.000Z',
-      updatedAt: '2026-11-29T00:00:00.000Z',
+      updatedAt: '2026-11-29T00:00:00.000Z'
     }
     const projected = projectSong(row)
     expect(projected).toEqual({
@@ -97,7 +97,7 @@ describe('共享纯函数与工具单元测试', () => {
       singer: '周杰伦',
       lang: '国语',
       genre: '流行',
-      remark: '降调',
+      remark: '降调'
     })
     expect('id' in projected).toBe(false)
     expect('sc' in projected).toBe(false)
@@ -125,14 +125,14 @@ describe('共享纯函数与工具单元测试', () => {
       publishedConfigJson: null,
       lastPublishedAt: null,
       createdAt: '2026-11-29T00:00:00.000Z',
-      updatedAt: '2026-11-29T00:00:00.000Z',
+      updatedAt: '2026-11-29T00:00:00.000Z'
     }
     const cfg = buildPublishedConfig({
       streamer,
       accountUid: '123456',
       aliases: [],
       activeBg: null,
-      publicBaseUrl: '',
+      publicBaseUrl: ''
     })
     expect(cfg).toEqual({
       title: '溪璐歌单',
@@ -142,7 +142,7 @@ describe('共享纯函数与工具单元测试', () => {
       liveroomId: '32408436',
       liveUrl: 'https://live.bilibili.com/32408436',
       theme: '#1677FF',
-      songsUpdatedAt: '2026-11-29',
+      songsUpdatedAt: '2026-11-29'
     })
     expect('mobileCols' in cfg).toBe(false)
     expect('avatarManual' in cfg).toBe(false)
@@ -158,12 +158,12 @@ describe('共享纯函数与工具单元测试', () => {
       }),
       withLock('unit:q', async () => {
         order.push(2)
-      }),
+      })
     ])
     expect(order).toEqual([1, 2])
 
     let release!: () => void
-    const hold = new Promise<void>((r) => {
+    const hold = new Promise<void>(r => {
       release = r
     })
     const first = tryWithLock('unit:mutex', 'PUBLISH_LOCKED', 'busy', async () => {

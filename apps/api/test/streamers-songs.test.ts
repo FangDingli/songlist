@@ -18,12 +18,12 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'shio', uid: '200001', title: '溪璐歌单', password: 'ShioPassword!2026' },
+      body: { id: 'shio', uid: '200001', title: '溪璐歌单', password: 'ShioPassword!2026' }
     })
     await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'bing', uid: '200002', title: '鸡蛋饼歌单', password: 'BingPassword!2026' },
+      body: { id: 'bing', uid: '200002', title: '鸡蛋饼歌单', password: 'BingPassword!2026' }
     })
 
     // 强制主题色保留原色
@@ -35,8 +35,8 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
         theme: '#f8e8d4',
         themeForced: true,
         mobileCols: 2,
-        aliases: ['溪璐', 'Shiro'],
-      },
+        aliases: ['溪璐', 'Shiro']
+      }
     })
     expect(patch1.status).toBe(200)
     const d1 = (await patch1.json()) as {
@@ -57,7 +57,7 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     const patch2 = await ctx.req('/api/streamers/shio', {
       method: 'PATCH',
       session: admin.session,
-      body: { themeForced: false },
+      body: { themeForced: false }
     })
     expect(patch2.status).toBe(200)
     const d2 = (await patch2.json()) as { theme: string; themeForced: boolean; dataRev: number }
@@ -69,7 +69,7 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     const dupAlias = await ctx.req('/api/streamers/bing', {
       method: 'PATCH',
       session: admin.session,
-      body: { aliases: ['shiro'] },
+      body: { aliases: ['shiro'] }
     })
     expect(dupAlias.status).toBe(409)
     expect(((await dupAlias.json()) as { error: { code: string } }).error.code).toBe('DUPLICATE_ALIAS')
@@ -78,13 +78,13 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     const orderRes = await ctx.req('/api/admin/streamers/order', {
       method: 'PUT',
       session: admin.session,
-      body: { ids: ['bing', 'shio'] },
+      body: { ids: ['bing', 'shio'] }
     })
     expect(orderRes.status).toBe(204)
 
     const listRes = await ctx.req('/api/streamers', { session: admin.session })
     const list = (await listRes.json()) as Array<{ id: string; dataRev: number }>
-    expect(list.map((s) => s.id)).toEqual(['bing', 'shio'])
+    expect(list.map(s => s.id)).toEqual(['bing', 'shio'])
     expect(list[1]!.dataRev).toBe(3)
   })
 
@@ -95,14 +95,14 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'shio', uid: '200001', title: '溪璐歌单', password: 'ShioPassword!2026' },
+      body: { id: 'shio', uid: '200001', title: '溪璐歌单', password: 'ShioPassword!2026' }
     })
 
     // 新增 3 首歌（含一首同名测试警告、一首多语种付费）
     const r1 = await ctx.req('/api/streamers/shio/songs', {
       method: 'POST',
       session: admin.session,
-      body: { title: '晴天', singer: '周杰伦', lang: '国语', genre: '流行/怀旧' },
+      body: { title: '晴天', singer: '周杰伦', lang: '国语', genre: '流行/怀旧' }
     })
     expect(r1.status).toBe(201)
     const s1 = (await r1.json()) as { song: { id: number; position: number }; warnings: unknown[] }
@@ -112,7 +112,7 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     const r2 = await ctx.req('/api/streamers/shio/songs', {
       method: 'POST',
       session: admin.session,
-      body: { title: 'Lemon', singer: '米津玄师', lang: '日语+国语', genre: '摇滚', paid: '30SC' },
+      body: { title: 'Lemon', singer: '米津玄师', lang: '日语+国语', genre: '摇滚', paid: '30SC' }
     })
     const s2 = (await r2.json()) as { song: { id: number; position: number } }
     expect(s2.song.position).toBe(20)
@@ -121,7 +121,7 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     const r3 = await ctx.req('/api/streamers/shio/songs', {
       method: 'POST',
       session: admin.session,
-      body: { title: '  晴天 ', singer: '翻唱版', lang: '国语', genre: '民谣' },
+      body: { title: '  晴天 ', singer: '翻唱版', lang: '国语', genre: '民谣' }
     })
     expect(r3.status).toBe(201)
     const s3 = (await r3.json()) as { song: { id: number }; warnings: Array<{ code: string; songIds: number[] }> }
@@ -136,7 +136,7 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     }
     expect(tags.languages).toEqual([
       { name: '国语', count: 3 },
-      { name: '日语', count: 1 },
+      { name: '日语', count: 1 }
     ])
     expect(tags.paid).toEqual({ paid: 1, free: 2 })
 
@@ -150,22 +150,24 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     const patchRes = await ctx.req(`/api/streamers/shio/songs/${s2.song.id}`, {
       method: 'PATCH',
       session: admin.session,
-      body: { remark: '高音预警', paid: null },
+      body: { remark: '高音预警', paid: null }
     })
     expect(patchRes.status).toBe(200)
-    const patched = (await patchRes.json()) as { song: { remark: string; paid: string | null; fieldProvenance: Record<string, string> } }
+    const patched = (await patchRes.json()) as {
+      song: { remark: string; paid: string | null; fieldProvenance: Record<string, string> }
+    }
     expect(patched.song.remark).toBe('高音预警')
     expect(patched.song.paid).toBeNull()
     expect(patched.song.fieldProvenance.remark).toBe('manual')
 
     // 软删第 3 首 → 列表默认不含，includeDeleted=true 可见 → 恢复
     expect(
-      (await ctx.req(`/api/streamers/shio/songs/${s3.song.id}`, { method: 'DELETE', session: admin.session })).status,
+      (await ctx.req(`/api/streamers/shio/songs/${s3.song.id}`, { method: 'DELETE', session: admin.session })).status
     ).toBe(204)
 
-    const activeList = (await (
-      await ctx.req('/api/streamers/shio/songs', { session: admin.session })
-    ).json()) as { total: number }
+    const activeList = (await (await ctx.req('/api/streamers/shio/songs', { session: admin.session })).json()) as {
+      total: number
+    }
     expect(activeList.total).toBe(2)
 
     const withDeleted = (await (
@@ -177,34 +179,34 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     const badReorder = await ctx.req('/api/streamers/shio/songs/reorder', {
       method: 'POST',
       session: admin.session,
-      body: { orderedIds: [s2.song.id] },
+      body: { orderedIds: [s2.song.id] }
     })
     expect(badReorder.status).toBe(422)
 
     const goodReorder = await ctx.req('/api/streamers/shio/songs/reorder', {
       method: 'POST',
       session: admin.session,
-      body: { orderedIds: [s2.song.id, s1.song.id] },
+      body: { orderedIds: [s2.song.id, s1.song.id] }
     })
     expect(goodReorder.status).toBe(200)
 
-    const afterReorder = (await (
-      await ctx.req('/api/streamers/shio/songs', { session: admin.session })
-    ).json()) as { items: Array<{ id: number; position: number }> }
-    expect(afterReorder.items.map((i) => [i.id, i.position])).toEqual([
+    const afterReorder = (await (await ctx.req('/api/streamers/shio/songs', { session: admin.session })).json()) as {
+      items: Array<{ id: number; position: number }>
+    }
+    expect(afterReorder.items.map(i => [i.id, i.position])).toEqual([
       [s2.song.id, 10],
-      [s1.song.id, 20],
+      [s1.song.id, 20]
     ])
 
     // 恢复软删歌曲
     const restoreRes = await ctx.req(`/api/streamers/shio/songs/${s3.song.id}/restore`, {
       method: 'POST',
-      session: admin.session,
+      session: admin.session
     })
     expect(restoreRes.status).toBe(200)
-    const afterRestore = (await (
-      await ctx.req('/api/streamers/shio/songs', { session: admin.session })
-    ).json()) as { total: number }
+    const afterRestore = (await (await ctx.req('/api/streamers/shio/songs', { session: admin.session })).json()) as {
+      total: number
+    }
     expect(afterRestore.total).toBe(3)
   })
 })

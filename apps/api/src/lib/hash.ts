@@ -27,11 +27,11 @@ export function stableStringify(value: unknown): string {
     return JSON.stringify(value)
   }
   if (Array.isArray(value)) {
-    return `[${value.map((item) => stableStringify(item)).join(',')}]`
+    return `[${value.map(item => stableStringify(item)).join(',')}]`
   }
   const obj = value as Record<string, unknown>
   const keys = Object.keys(obj)
-    .filter((k) => obj[k] !== undefined)
+    .filter(k => obj[k] !== undefined)
     .sort()
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(',')}}`
+  return `{${keys.map(k => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(',')}}`
 }

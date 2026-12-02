@@ -1,11 +1,4 @@
-import {
-  deriveSeed,
-  isPaidSong,
-  normalizeAlias,
-  normalizeHexColor,
-  songLangs,
-  songTags,
-} from '@songlist/shared'
+import { deriveSeed, isPaidSong, normalizeAlias, normalizeHexColor, songLangs, songTags } from '@songlist/shared'
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { AppDb } from '../../db/client'
 import {
@@ -15,7 +8,7 @@ import {
   streamerAliases,
   streamers,
   type AccountRow,
-  type BackgroundImageRow,
+  type BackgroundImageRow
 } from '../../db/schema'
 import type { AppDeps } from '../../deps'
 import { AppError } from '../../lib/errors'
@@ -78,12 +71,7 @@ export interface StreamerDetailDto {
   updatedAt: string
 }
 
-export function formatBgUrl(
-  baseUrl: string,
-  streamerId: string,
-  hash: string,
-  variant: 'mobile' | 'desktop',
-): string {
+export function formatBgUrl(baseUrl: string, streamerId: string, hash: string, variant: 'mobile' | 'desktop'): string {
   const base = baseUrl.replace(/\/+$/, '')
   return `${base}/bg/${streamerId}/${hash}-${variant}.webp`
 }
@@ -97,7 +85,7 @@ export function toBackgroundDto(bg: BackgroundImageRow, baseUrl: string): Backgr
     bytes: bg.bytes,
     mobileUrl: formatBgUrl(baseUrl, bg.streamerId, bg.hash, 'mobile'),
     desktopUrl: formatBgUrl(baseUrl, bg.streamerId, bg.hash, 'desktop'),
-    createdAt: bg.createdAt,
+    createdAt: bg.createdAt
   }
 }
 
@@ -116,16 +104,14 @@ export function listStreamers(db: AppDb, account: AccountRow): StreamerSummaryDt
       lastPublishedAt: streamers.lastPublishedAt,
       updatedAt: streamers.updatedAt,
       accountUid: accounts.uid,
-      accountStatus: accounts.status,
+      accountStatus: accounts.status
     })
     .from(streamers)
     .innerJoin(accounts, eq(streamers.accountId, accounts.id))
 
   const rows =
     account.role === 'admin'
-      ? baseQuery
-          .orderBy(sql`${streamers.displayOrder} IS NULL`, asc(streamers.displayOrder), asc(streamers.id))
-          .all()
+      ? baseQuery.orderBy(sql`${streamers.displayOrder} IS NULL`, asc(streamers.displayOrder), asc(streamers.id)).all()
       : baseQuery.where(eq(streamers.accountId, account.id)).all()
 
   if (rows.length === 0) return []
@@ -133,16 +119,24 @@ export function listStreamers(db: AppDb, account: AccountRow): StreamerSummaryDt
   const counts = db
     .select({
       streamerId: songs.streamerId,
-      count: sql<number>`count(*)`,
+      count: sql<number>`count(*)`
     })
     .from(songs)
-    .where(and(inArray(songs.streamerId, rows.map((r) => r.id)), isNull(songs.deletedAt)))
+    .where(
+      and(
+        inArray(
+          songs.streamerId,
+          rows.map(r => r.id)
+        ),
+        isNull(songs.deletedAt)
+      )
+    )
     .groupBy(songs.streamerId)
     .all()
 
-  const countMap = new Map(counts.map((c) => [c.streamerId, Number(c.count)]))
+  const countMap = new Map(counts.map(c => [c.streamerId, Number(c.count)]))
 
-  return rows.map((r) => ({
+  return rows.map(r => ({
     id: r.id,
     title: r.title,
     subtitle: r.subtitle,
@@ -157,19 +151,15 @@ export function listStreamers(db: AppDb, account: AccountRow): StreamerSummaryDt
     publishedRev: r.publishedRev,
     dirty: r.dataRev !== r.publishedRev,
     lastPublishedAt: r.lastPublishedAt,
-    updatedAt: r.updatedAt,
+    updatedAt: r.updatedAt
   }))
 }
 
-export function getStreamerDetail(
-  db: AppDb,
-  streamerId: string,
-  publicBaseUrl: string,
-): StreamerDetailDto {
+export function getStreamerDetail(db: AppDb, streamerId: string, publicBaseUrl: string): StreamerDetailDto {
   const row = db
     .select({
       streamer: streamers,
-      account: { id: accounts.id, uid: accounts.uid },
+      account: { id: accounts.id, uid: accounts.uid }
     })
     .from(streamers)
     .innerJoin(accounts, eq(streamers.accountId, accounts.id))
@@ -212,7 +202,7 @@ export function getStreamerDetail(
     favicon: s.favicon,
     theme: s.theme,
     themeForced: s.themeForced === 1,
-    aliases: aliasRows.map((a) => a.aliasDisplay),
+    aliases: aliasRows.map(a => a.aliasDisplay),
     songsUpdatedAt: s.songsUpdatedAt,
     account: row.account,
     background: activeBg ? toBackgroundDto(activeBg, publicBaseUrl) : null,
@@ -222,14 +212,14 @@ export function getStreamerDetail(
     dirty: s.dataRev !== s.publishedRev,
     lastPublishedAt: s.lastPublishedAt,
     createdAt: s.createdAt,
-    updatedAt: s.updatedAt,
+    updatedAt: s.updatedAt
   }
 }
 
 export async function updateStreamerConfig(
   deps: AppDeps,
   streamerId: string,
-  input: StreamerPatchInput,
+  input: StreamerPatchInput
 ): Promise<StreamerDetailDto> {
   return withStreamerLock(streamerId, () => {
     const existing = deps.db.select().from(streamers).where(eq(streamers.id, streamerId)).get()
@@ -255,15 +245,18 @@ export async function updateStreamerConfig(
           .from(streamerAliases)
           .where(
             and(
-              inArray(streamerAliases.aliasNorm, normalizedAliases.map((a) => a.norm)),
-              ne(streamerAliases.streamerId, streamerId),
-            ),
+              inArray(
+                streamerAliases.aliasNorm,
+                normalizedAliases.map(a => a.norm)
+              ),
+              ne(streamerAliases.streamerId, streamerId)
+            )
           )
           .all()
         if (conflicts.length > 0) {
           throw new AppError('DUPLICATE_ALIAS', 409, `别名「${conflicts[0]!.aliasDisplay}」已被其他主播使用`, {
             field: 'aliases',
-            conflicts: conflicts.map((c) => c.aliasDisplay),
+            conflicts: conflicts.map(c => c.aliasDisplay)
           })
         }
       }
@@ -282,7 +275,7 @@ export async function updateStreamerConfig(
     }
 
     const now = nowIso()
-    deps.db.transaction((tx) => {
+    deps.db.transaction(tx => {
       tx.update(streamers)
         .set({
           ...(input.title !== undefined ? { title: input.title } : {}),
@@ -294,7 +287,7 @@ export async function updateStreamerConfig(
           ...(input.liveroomId !== undefined ? { liveroomId: input.liveroomId } : {}),
           ...(input.favicon !== undefined ? { favicon: input.favicon } : {}),
           ...(nextTheme !== undefined ? { theme: nextTheme } : {}),
-          ...(input.themeForced !== undefined ? { themeForced: input.themeForced ? 1 : 0 } : {}),
+          ...(input.themeForced !== undefined ? { themeForced: input.themeForced ? 1 : 0 } : {})
         })
         .where(eq(streamers.id, streamerId))
         .run()
@@ -307,7 +300,7 @@ export async function updateStreamerConfig(
               aliasNorm: alias.norm,
               aliasDisplay: alias.display,
               streamerId,
-              createdAt: now,
+              createdAt: now
             })
             .run()
         }
@@ -334,7 +327,7 @@ export function getStreamerTags(db: AppDb, streamerId: string): StreamerTagsDto 
       lang: songs.lang,
       genre: songs.genre,
       paid: songs.paid,
-      sc: songs.sc,
+      sc: songs.sc
     })
     .from(songs)
     .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
@@ -366,6 +359,6 @@ export function getStreamerTags(db: AppDb, streamerId: string): StreamerTagsDto 
   return {
     languages: sortEntries(langCounts),
     genres: sortEntries(genreCounts),
-    paid: { paid: paidCount, free: freeCount },
+    paid: { paid: paidCount, free: freeCount }
   }
 }

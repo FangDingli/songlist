@@ -20,10 +20,7 @@ export interface CreateAdminOptions {
  * 引导首个管理员账号（或灾后恢复用）。
  * 严禁用于日常创建普通主播账号（主播建号一律走后台 /admin/accounts → 新建主播）。
  */
-export async function createAdminAccount(
-  db: AppDb,
-  opts: CreateAdminOptions,
-): Promise<AccountRow> {
+export async function createAdminAccount(db: AppDb, opts: CreateAdminOptions): Promise<AccountRow> {
   const uid = opts.uid.trim()
   if (!UID_RE.test(uid)) {
     throw new AppError('VALIDATION_ERROR', 400, 'UID 必须是 1-20 位数字')
@@ -43,7 +40,7 @@ export async function createAdminAccount(
   const passwordHash = await hashPassword(opts.password)
   const now = nowIso()
 
-  return db.transaction((tx) => {
+  return db.transaction(tx => {
     const created = tx
       .insert(accounts)
       .values({
@@ -53,7 +50,7 @@ export async function createAdminAccount(
         mustChangePassword: 0,
         status: 'active',
         createdAt: now,
-        updatedAt: now,
+        updatedAt: now
       })
       .returning()
       .get()
@@ -64,7 +61,7 @@ export async function createAdminAccount(
       action: 'account_changed',
       targetType: 'account',
       targetId: String(created.id),
-      detail: { targetAccountId: created.id, change: 'create_admin_cli', uid },
+      detail: { targetAccountId: created.id, change: 'create_admin_cli', uid }
     })
 
     return created
@@ -75,7 +72,9 @@ if (import.meta.main) {
   const uid = Bun.env.SEED_ADMIN_UID
   const password = Bun.env.SEED_ADMIN_PASSWORD
   if (!uid || !password) {
-    console.error('请通过 SEED_ADMIN_UID 与 SEED_ADMIN_PASSWORD 环境变量指定初始管理员，或使用 bun run cli:create-admin')
+    console.error(
+      '请通过 SEED_ADMIN_UID 与 SEED_ADMIN_PASSWORD 环境变量指定初始管理员，或使用 bun run cli:create-admin'
+    )
     process.exit(1)
   }
   const conn = createDbConnection(env.DATABASE_PATH)

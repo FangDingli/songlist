@@ -9,7 +9,7 @@ export function withLock<T>(key: string, fn: () => Promise<T> | T): Promise<T> {
   const run = prev.then(fn, fn)
   const tail = run.then(
     () => {},
-    () => {},
+    () => {}
   )
   chains.set(key, tail)
   tail.finally(() => {
@@ -23,7 +23,7 @@ export async function tryWithLock<T>(
   key: string,
   code: 'PUBLISH_LOCKED' | 'IMPORT_LOCKED',
   message: string,
-  fn: () => Promise<T> | T,
+  fn: () => Promise<T> | T
 ): Promise<T> {
   if (activeBusy.has(key)) {
     throw new AppError(code, 409, message)
@@ -36,14 +36,13 @@ export async function tryWithLock<T>(
   }
 }
 
-export const withStreamerLock = <T>(id: string, fn: () => Promise<T> | T) =>
-  withLock(`streamer:${id}`, fn)
+export const withStreamerLock = <T>(id: string, fn: () => Promise<T> | T) => withLock(`streamer:${id}`, fn)
 
 export const tryStreamerLock = <T>(
   id: string,
   code: 'PUBLISH_LOCKED' | 'IMPORT_LOCKED',
   message: string,
-  fn: () => Promise<T> | T,
+  fn: () => Promise<T> | T
 ) => tryWithLock(`streamer:${id}`, code, message, fn)
 
 export const tryGlobalPublishLock = <T>(fn: () => Promise<T> | T) =>

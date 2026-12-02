@@ -30,7 +30,7 @@ export function toPublicAccount(account: AccountRow): PublicAccount {
     id: account.id,
     uid: account.uid,
     role: account.role as 'user' | 'admin',
-    mustChangePassword: account.mustChangePassword === 1,
+    mustChangePassword: account.mustChangePassword === 1
   }
 }
 
@@ -40,21 +40,19 @@ export function listAccessibleStreamerRefs(db: AppDb, account: AccountRow): Auth
       id: streamers.id,
       title: streamers.title,
       dataRev: streamers.dataRev,
-      publishedRev: streamers.publishedRev,
+      publishedRev: streamers.publishedRev
     })
     .from(streamers)
 
   const rows =
     account.role === 'admin'
-      ? baseQuery
-          .orderBy(sql`${streamers.displayOrder} IS NULL`, asc(streamers.displayOrder), asc(streamers.id))
-          .all()
+      ? baseQuery.orderBy(sql`${streamers.displayOrder} IS NULL`, asc(streamers.displayOrder), asc(streamers.id)).all()
       : baseQuery.where(eq(streamers.accountId, account.id)).all()
 
-  return rows.map((r) => ({
+  return rows.map(r => ({
     id: r.id,
     title: r.title,
-    dirty: r.dataRev !== r.publishedRev,
+    dirty: r.dataRev !== r.publishedRev
   }))
 }
 
@@ -64,12 +62,7 @@ function findCandidateAccounts(db: AppDb, rawIdentifier: string): AccountRow[] {
 
   // 1. 管理员别名 admin（admin 在保留词中，不会与任何主播 ID 冲突）
   if (lower === 'admin') {
-    return db
-      .select()
-      .from(accounts)
-      .where(eq(accounts.role, 'admin'))
-      .orderBy(asc(accounts.id))
-      .all()
+    return db.select().from(accounts).where(eq(accounts.role, 'admin')).orderBy(asc(accounts.id)).all()
   }
 
   // 2. 纯数字优先按 B 站 UID 匹配；若未命中再按主播 ID 兜底
@@ -93,7 +86,7 @@ function findCandidateAccounts(db: AppDb, rawIdentifier: string): AccountRow[] {
 export async function loginAccount(
   deps: AppDeps,
   input: LoginInput,
-  meta: { ip: string; userAgent: string | null },
+  meta: { ip: string; userAgent: string | null }
 ): Promise<{
   account: PublicAccount
   streamers: AuthStreamerRef[]
@@ -123,9 +116,9 @@ export async function loginAccount(
       detail: {
         identifier: rawIdentifier,
         uid: first?.uid ?? rawIdentifier,
-        reason: candidates.length > 0 ? 'bad_password' : 'unknown_identifier',
+        reason: candidates.length > 0 ? 'bad_password' : 'unknown_identifier'
       },
-      ip: meta.ip,
+      ip: meta.ip
     })
     throw new AppError('INVALID_CREDENTIALS', 401, '账号或密码错误')
   }
@@ -138,7 +131,7 @@ export async function loginAccount(
       targetType: 'account',
       targetId: String(matched.id),
       detail: { identifier: rawIdentifier, uid: matched.uid, reason: 'disabled' },
-      ip: meta.ip,
+      ip: meta.ip
     })
     throw new AppError('ACCOUNT_DISABLED', 403, '账号已禁用，请联系管理员')
   }
@@ -149,7 +142,7 @@ export async function loginAccount(
   const now = nowIso()
   const expiresAt = addDaysIso(deps.env.SESSION_TTL_DAYS)
 
-  deps.db.transaction((tx) => {
+  deps.db.transaction(tx => {
     tx.insert(sessions)
       .values({
         tokenHash,
@@ -159,36 +152,29 @@ export async function loginAccount(
         createdAt: now,
         lastSeenAt: now,
         ip: meta.ip,
-        userAgent: meta.userAgent,
+        userAgent: meta.userAgent
       })
       .run()
 
-    tx.update(accounts)
-      .set({ lastLoginAt: now, updatedAt: now })
-      .where(eq(accounts.id, matched.id))
-      .run()
+    tx.update(accounts).set({ lastLoginAt: now, updatedAt: now }).where(eq(accounts.id, matched.id)).run()
   })
 
   const setCookies = buildSessionSetCookies({
     sessionToken,
     csrfToken,
     cookieSecure: deps.env.COOKIE_SECURE,
-    maxAgeSeconds: deps.env.SESSION_TTL_DAYS * 86400,
+    maxAgeSeconds: deps.env.SESSION_TTL_DAYS * 86400
   })
 
   return {
     account: toPublicAccount(matched),
     streamers: listAccessibleStreamerRefs(deps.db, matched),
-    setCookies,
+    setCookies
   }
 }
 
 export function logoutAccount(deps: AppDeps, ctx: AuthContext): string[] {
-  deps.db
-    .update(sessions)
-    .set({ revokedAt: nowIso() })
-    .where(eq(sessions.tokenHash, ctx.session.tokenHash))
-    .run()
+  deps.db.update(sessions).set({ revokedAt: nowIso() }).where(eq(sessions.tokenHash, ctx.session.tokenHash)).run()
 
   return buildClearSessionCookies(deps.env.COOKIE_SECURE)
 }
@@ -197,30 +183,30 @@ export async function changeOwnPassword(
   deps: AppDeps,
   ctx: AuthContext,
   input: PasswordChangeInput,
-  ip: string,
+  ip: string
 ): Promise<void> {
   const currentOk = await verifyPassword(input.currentPassword, ctx.account.passwordHash)
   if (!currentOk) {
     throw new AppError('VALIDATION_ERROR', 400, '当前密码错误', {
-      field: 'currentPassword',
+      field: 'currentPassword'
     })
   }
 
   assertStrongPassword(input.newPassword, {
     uid: ctx.account.uid,
-    currentPassword: input.currentPassword,
+    currentPassword: input.currentPassword
   })
 
   // 密码哈希属于异步耗时操作，必须在 SQLite 事务外完成
   const nextHash = await hashPassword(input.newPassword)
   const now = nowIso()
 
-  deps.db.transaction((tx) => {
+  deps.db.transaction(tx => {
     tx.update(accounts)
       .set({
         passwordHash: nextHash,
         mustChangePassword: 0,
-        updatedAt: now,
+        updatedAt: now
       })
       .where(eq(accounts.id, ctx.account.id))
       .run()
@@ -232,8 +218,8 @@ export async function changeOwnPassword(
         and(
           eq(sessions.accountId, ctx.account.id),
           ne(sessions.tokenHash, ctx.session.tokenHash),
-          isNull(sessions.revokedAt),
-        ),
+          isNull(sessions.revokedAt)
+        )
       )
       .run()
 
@@ -244,7 +230,7 @@ export async function changeOwnPassword(
       targetType: 'account',
       targetId: String(ctx.account.id),
       detail: { targetAccountId: ctx.account.id, by: 'self' },
-      ip,
+      ip
     })
   })
 }

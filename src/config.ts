@@ -23,7 +23,7 @@ export const DEFAULT_THEME = '#1677FF'
 export const FALLBACK_META: StreamerMeta = {
   title: '点歌单',
   subtitle: '点击卡片复制点歌口令,回到直播间粘贴即可点歌',
-  orderTemplate: '点歌 {title} {singer}',
+  orderTemplate: '点歌 {title} {singer}'
 }
 
 /** 用主播配置渲染点歌口令 */

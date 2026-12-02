@@ -12,13 +12,13 @@ import { streamers } from '../../db/schema'
 export function buildManifestForPublish(
   db: AppDb,
   currentStreamerId: string,
-  currentConfig: PublishedConfig,
+  currentConfig: PublishedConfig
 ): ManifestEntry[] {
   const rows = db
     .select({
       id: streamers.id,
       publishedRev: streamers.publishedRev,
-      publishedConfigJson: streamers.publishedConfigJson,
+      publishedConfigJson: streamers.publishedConfigJson
     })
     .from(streamers)
     .orderBy(sql`${streamers.displayOrder} IS NULL`, asc(streamers.displayOrder), asc(streamers.id))
@@ -33,7 +33,7 @@ export function buildManifestForPublish(
     if (row.publishedRev > 0 && row.publishedConfigJson) {
       entries.push({
         id: row.id,
-        config: JSON.parse(row.publishedConfigJson) as PublishedConfig,
+        config: JSON.parse(row.publishedConfigJson) as PublishedConfig
       })
     }
   }

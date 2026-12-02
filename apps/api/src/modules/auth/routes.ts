@@ -5,13 +5,7 @@ import { requireAuth } from '../../plugins/auth'
 import { assertWriteCsrf } from '../../plugins/csrf'
 import { extractClientIp } from '../../plugins/rate-limit'
 import { loginSchema, passwordSchema } from './schemas'
-import {
-  changeOwnPassword,
-  listAccessibleStreamerRefs,
-  loginAccount,
-  logoutAccount,
-  toPublicAccount,
-} from './service'
+import { changeOwnPassword, listAccessibleStreamerRefs, loginAccount, logoutAccount, toPublicAccount } from './service'
 
 export function createAuthRoutes(deps: AppDeps) {
   return new Elysia({ prefix: '/auth' })
@@ -28,10 +22,10 @@ export function createAuthRoutes(deps: AppDeps) {
         set.headers['set-cookie'] = result.setCookies
         return {
           account: result.account,
-          streamers: result.streamers,
+          streamers: result.streamers
         }
       },
-      { body: loginSchema },
+      { body: loginSchema }
     )
     .post('/logout', ({ request, set }) => {
       const ctx = requireAuth(deps, request, { allowMustChangePassword: true })
@@ -49,12 +43,12 @@ export function createAuthRoutes(deps: AppDeps) {
           secure: deps.env.COOKIE_SECURE,
           sameSite: 'Lax',
           path: '/',
-          maxAge: deps.env.SESSION_TTL_DAYS * 86400,
+          maxAge: deps.env.SESSION_TTL_DAYS * 86400
         })
       }
       return {
         account: toPublicAccount(ctx.account),
-        streamers: listAccessibleStreamerRefs(deps.db, ctx.account),
+        streamers: listAccessibleStreamerRefs(deps.db, ctx.account)
       }
     })
     .post(
@@ -66,6 +60,6 @@ export function createAuthRoutes(deps: AppDeps) {
         set.status = 204
         return null
       },
-      { body: passwordSchema },
+      { body: passwordSchema }
     )
 }

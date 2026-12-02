@@ -11,21 +11,21 @@ export default defineConfig({
         // 浅底上的可读紫 / 暗底上的可读紫(随模式切换取值)
         strong: 'rgb(var(--brand-strong))',
         soft: 'rgb(var(--brand) / 0.12)',
-        light: 'rgb(var(--brand) / 0.35)',
+        light: 'rgb(var(--brand) / 0.35)'
       },
       'on-brand': 'rgb(var(--on-brand))',
       'on-brand-bg': 'rgb(var(--on-brand-bg))',
       bg: {
         base: 'rgb(var(--bg-base))',
-        card: 'rgb(var(--bg-card))',
+        card: 'rgb(var(--bg-card))'
       },
       text: {
         primary: 'rgb(var(--text-primary))',
-        secondary: 'rgb(var(--text-secondary))',
+        secondary: 'rgb(var(--text-secondary))'
       },
       border: 'rgb(var(--border))',
-      error: 'rgb(var(--error))',
-    },
+      error: 'rgb(var(--error))'
+    }
   },
   shortcuts: {
     'flex-center': 'flex justify-center items-center',
@@ -54,6 +54,6 @@ export default defineConfig({
       'relative w-full h-90px text-left bg-bg-card p-18px rounded-2xl border border-solid border-transparent cursor-pointer transition-all duration-200 hover:shadow-[0_6px_20px_rgb(var(--brand)/0.3)] active:scale-95',
     'song-tag': 'inline-flex items-center h-20px px-8px rounded-full text-12px lh-20px whitespace-nowrap font-medium',
     toast:
-      'pointer-events-auto max-w-80vw px-14px py-9px rounded-xl text-13px text-white shadow-[0_6px_16px_rgba(0,0,0,0.2)]',
-  },
+      'pointer-events-auto max-w-80vw px-14px py-9px rounded-xl text-13px text-white shadow-[0_6px_16px_rgba(0,0,0,0.2)]'
+  }
 })

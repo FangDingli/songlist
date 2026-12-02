@@ -35,7 +35,7 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
     await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'shio', uid: '400001', title: '溪璐歌单', password: 'ShioPassword!2026' },
+      body: { id: 'shio', uid: '400001', title: '溪璐歌单', password: 'ShioPassword!2026' }
     })
 
     const jpgBytes = new Uint8Array(await Bun.file(SAMPLE_JPG).arrayBuffer())
@@ -45,7 +45,7 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
     const up1 = await ctx.req('/api/streamers/shio/backgrounds', {
       method: 'POST',
       session: admin.session,
-      formData: form,
+      formData: form
     })
     expect(up1.status).toBe(201)
     const d1 = (await up1.json()) as {
@@ -62,7 +62,7 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
     const up2 = await ctx.req('/api/streamers/shio/backgrounds', {
       method: 'POST',
       session: admin.session,
-      formData: form2,
+      formData: form2
     })
     expect(up2.status).toBe(200)
     expect(((await up2.json()) as { unchanged: boolean; dataRev: number }).unchanged).toBe(true)
@@ -71,7 +71,7 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
     await ctx.req('/api/streamers/shio/songs', {
       method: 'POST',
       session: admin.session,
-      body: { title: '晴天', singer: '周杰伦', lang: '国语', genre: '流行' },
+      body: { title: '晴天', singer: '周杰伦', lang: '国语', genre: '流行' }
     })
     expect((await ctx.req('/api/streamers/shio/publish', { method: 'POST', session: admin.session })).status).toBe(200)
     expect(existsSync(join(ctx.deps.env.PUBLISH_DIR, `bg/shio/${d1.background.hash}-mobile.webp`))).toBe(true)
@@ -82,30 +82,30 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
     svgForm.append(
       'file',
       new File([new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')], 'evil.jpg', {
-        type: 'image/jpeg',
-      }),
+        type: 'image/jpeg'
+      })
     )
     const svgRes = await ctx.req('/api/streamers/shio/backgrounds', {
       method: 'POST',
       session: admin.session,
-      formData: svgForm,
+      formData: svgForm
     })
     expect(svgRes.status).toBe(415)
 
     // 删除背景图：204，归档且不新增审计日志
-    const auditBefore = ((await (
-      await ctx.req('/api/admin/audit', { session: admin.session })
-    ).json()) as { total: number }).total
+    const auditBefore = (
+      (await (await ctx.req('/api/admin/audit', { session: admin.session })).json()) as { total: number }
+    ).total
 
     const delRes = await ctx.req('/api/streamers/shio/backgrounds', {
       method: 'DELETE',
-      session: admin.session,
+      session: admin.session
     })
     expect(delRes.status).toBe(204)
 
-    const auditAfter = ((await (
-      await ctx.req('/api/admin/audit', { session: admin.session })
-    ).json()) as { total: number }).total
+    const auditAfter = (
+      (await (await ctx.req('/api/admin/audit', { session: admin.session })).json()) as { total: number }
+    ).total
     expect(auditAfter).toBe(auditBefore)
   })
 
@@ -116,30 +116,33 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
     await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'shio', uid: '400002', title: '溪璐歌单', password: 'ShioPassword!2026' },
+      body: { id: 'shio', uid: '400002', title: '溪璐歌单', password: 'ShioPassword!2026' }
     })
 
     // 追加导入
     const xlsx1 = await buildSampleXlsxBuffer([
       ['晴天', '周杰伦;阿信', '国语', '流行/怀旧', '', 'BV1xx', '备注1'],
-      ['稻香', '', '', '民谣', '30SC', '', ''],
+      ['稻香', '', '', '民谣', '30SC', '', '']
     ])
     const f1 = new FormData()
-    f1.append('file', new File([xlsx1], 'songs.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+    f1.append(
+      'file',
+      new File([xlsx1], 'songs.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    )
     f1.append('mode', 'append')
 
     const res1 = await ctx.req('/api/streamers/shio/imports/excel-simple', {
       method: 'POST',
       session: admin.session,
-      formData: f1,
+      formData: f1
     })
     expect(res1.status).toBe(200)
     const d1 = (await res1.json()) as { stats: { added: number; deleted: number } }
     expect(d1.stats).toEqual({ added: 2, deleted: 0 })
 
-    const songsAfter1 = (await (
-      await ctx.req('/api/streamers/shio/songs', { session: admin.session })
-    ).json()) as { items: Array<{ title: string; singer: string; lang: string }> }
+    const songsAfter1 = (await (await ctx.req('/api/streamers/shio/songs', { session: admin.session })).json()) as {
+      items: Array<{ title: string; singer: string; lang: string }>
+    }
     expect(songsAfter1.items[0]!.singer).toBe('周杰伦、阿信')
     expect(songsAfter1.items[1]!.singer).toBe('未知')
     expect(songsAfter1.items[1]!.lang).toBe('未知')
@@ -151,11 +154,13 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
     f2Bad.append('mode', 'replace')
     f2Bad.append('confirm', 'wrong')
     expect(
-      (await ctx.req('/api/streamers/shio/imports/excel-simple', {
-        method: 'POST',
-        session: admin.session,
-        formData: f2Bad,
-      })).status,
+      (
+        await ctx.req('/api/streamers/shio/imports/excel-simple', {
+          method: 'POST',
+          session: admin.session,
+          formData: f2Bad
+        })
+      ).status
     ).toBe(422)
 
     // 全量覆盖成功：旧歌软删，写入 import_replaced 审计
@@ -166,7 +171,7 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
     const res2 = await ctx.req('/api/streamers/shio/imports/excel-simple', {
       method: 'POST',
       session: admin.session,
-      formData: f2,
+      formData: f2
     })
     expect(res2.status).toBe(200)
     const d2 = (await res2.json()) as { stats: { added: number; deleted: number } }
@@ -182,11 +187,13 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
     badFileForm.append('file', new File([new TextEncoder().encode('not-an-excel')], 'bad.xlsx'))
     badFileForm.append('mode', 'append')
     expect(
-      (await ctx.req('/api/streamers/shio/imports/excel-simple', {
-        method: 'POST',
-        session: admin.session,
-        formData: badFileForm,
-      })).status,
+      (
+        await ctx.req('/api/streamers/shio/imports/excel-simple', {
+          method: 'POST',
+          session: admin.session,
+          formData: badFileForm
+        })
+      ).status
     ).toBe(415)
   })
 })

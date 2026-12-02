@@ -13,9 +13,9 @@ if (import.meta.main) {
     options: {
       uid: { type: 'string' },
       password: { type: 'string' },
-      force: { type: 'boolean', default: false },
+      force: { type: 'boolean', default: false }
     },
-    strict: true,
+    strict: true
   })
 
   if (!values.uid || !values.password) {
@@ -28,7 +28,7 @@ if (import.meta.main) {
     const account = await createAdminAccount(conn.db, {
       uid: values.uid,
       password: values.password,
-      force: Boolean(values.force),
+      force: Boolean(values.force)
     })
     console.log(`管理员账号创建成功：id=${account.id}, uid=${account.uid}`)
   } catch (err) {

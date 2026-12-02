@@ -7,10 +7,7 @@ export const songListQuerySchema = z.object({
   tagKind: z.enum(['language', 'genre', 'paid', 'free']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
-  includeDeleted: z.preprocess(
-    (v) => v === true || v === 'true' || v === '1',
-    z.boolean(),
-  ).default(false),
+  includeDeleted: z.preprocess(v => v === true || v === 'true' || v === '1', z.boolean()).default(false)
 })
 
 export const songCreateSchema = z.object({
@@ -21,13 +18,13 @@ export const songCreateSchema = z.object({
   sc: emptyToNull(z.string().trim().max(32).nullable()).optional(),
   paid: emptyToNull(z.string().trim().max(200).nullable()).optional(),
   remark: emptyToNull(z.string().trim().max(1000).nullable()).optional(),
-  video: emptyToNull(z.string().trim().max(200).nullable()).optional(),
+  video: emptyToNull(z.string().trim().max(200).nullable()).optional()
 })
 
 export const songPatchSchema = songCreateSchema.partial()
 
 export const reorderSchema = z.object({
-  orderedIds: z.array(z.number().int().positive()).min(1, '排序列表不能为空'),
+  orderedIds: z.array(z.number().int().positive()).min(1, '排序列表不能为空')
 })
 
 export type SongListQuery = z.infer<typeof songListQuerySchema>

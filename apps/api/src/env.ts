@@ -21,10 +21,7 @@ function loadRootDotEnv(rootDir: string): Record<string, string> {
     if (eq <= 0) continue
     const key = line.slice(0, eq).trim()
     let val = line.slice(eq + 1).trim()
-    if (
-      (val.startsWith('"') && val.endsWith('"'))
-      || (val.startsWith('\'') && val.endsWith('\''))
-    ) {
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1)
     }
     result[key] = val
@@ -32,7 +29,7 @@ function loadRootDotEnv(rootDir: string): Record<string, string> {
   return result
 }
 
-const boolFromEnv = z.preprocess((v) => {
+const boolFromEnv = z.preprocess(v => {
   if (typeof v === 'boolean') return v
   if (typeof v === 'string') {
     const lower = v.trim().toLowerCase()
@@ -68,7 +65,7 @@ const rawEnvSchema = z.object({
   CF_API_TOKEN: z.string().default(''),
   CF_DATA_WORKER: z.string().default('vupsong-config-data'),
 
-  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info')
 })
 
 export type Env = z.infer<typeof rawEnvSchema> & { ROOT_DIR: string }
@@ -80,10 +77,7 @@ export function resolveRootPath(value: string, rootDir = ROOT_DIR): string {
 }
 
 /** 解析并校验环境变量（支持测试传入自定义 overrides 与 rootDir） */
-export function parseEnv(
-  overrides?: Record<string, string | undefined>,
-  rootDir = ROOT_DIR,
-): Env {
+export function parseEnv(overrides?: Record<string, string | undefined>, rootDir = ROOT_DIR): Env {
   const fromFile = overrides ? {} : loadRootDotEnv(rootDir)
   const merged = overrides ?? { ...fromFile, ...process.env }
   const parsed = rawEnvSchema.parse(merged)
@@ -95,7 +89,7 @@ export function parseEnv(
     PUBLISH_DIR: resolveRootPath(parsed.PUBLISH_DIR, rootDir),
     TMP_DIR: resolveRootPath(parsed.TMP_DIR, rootDir),
     BACKUP_DIR: resolveRootPath(parsed.BACKUP_DIR, rootDir),
-    PUBLIC_BASE_URL: parsed.PUBLIC_BASE_URL.replace(/\/+$/, ''),
+    PUBLIC_BASE_URL: parsed.PUBLIC_BASE_URL.replace(/\/+$/, '')
   }
 }
 

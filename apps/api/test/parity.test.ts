@@ -7,7 +7,7 @@ import {
   normalizeTitle,
   type ManifestEntry,
   type PublishedConfig,
-  type PublishedSong,
+  type PublishedSong
 } from '@songlist/shared'
 import { accounts, backgroundImages, songs, streamerAliases, streamers } from '../src/db/schema'
 import { publishAllStreamers } from '../src/modules/publish/service'
@@ -43,16 +43,14 @@ export function canonicalizeSongForParity(raw: Record<string, unknown>): Publish
     ...(scStr && scStr !== '0' ? { sc: scStr } : {}),
     ...(paidStr ? { paid: paidStr } : {}),
     ...(remarkStr ? { remark: remarkStr } : {}),
-    ...(videoStr ? { video: videoStr } : {}),
+    ...(videoStr ? { video: videoStr } : {})
   }
 }
 
 /** 归一化对比 config.json（忽略 songsUpdatedAt 与 bg 的域名/哈希路径差异，仅断言有图/无图一致） */
 export function canonicalizeConfigForParity(raw: Record<string, unknown>): Record<string, unknown> {
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-  const aliases = Array.isArray(raw.aliases)
-    ? raw.aliases.map((a) => String(a).trim()).filter(Boolean)
-    : []
+  const aliases = Array.isArray(raw.aliases) ? raw.aliases.map(a => String(a).trim()).filter(Boolean) : []
   const bg = raw.bg && typeof raw.bg === 'object' ? (raw.bg as Record<string, unknown>) : null
   const hasBg = Boolean(bg && (str(bg.mobile) || str(bg.desktop)))
   const uid = str(raw.uid)
@@ -73,7 +71,7 @@ export function canonicalizeConfigForParity(raw: Record<string, unknown>): Recor
     favicon: str(raw.favicon),
     theme: str(raw.theme).toLowerCase(),
     themeForced: Boolean(raw.themeForced),
-    aliases,
+    aliases
   }
 }
 
@@ -86,13 +84,14 @@ async function importStreamerIntoTempDb(
     rawSongs: Array<Record<string, unknown>>
     displayOrder: number | null
     fallbackUid: string
-  },
+  }
 ): Promise<void> {
   const now = nowIso()
   const streamerId = normalizeId(params.id)
-  const rawUid = typeof params.rawConfig.uid === 'string' && params.rawConfig.uid.trim()
-    ? params.rawConfig.uid.trim()
-    : params.fallbackUid
+  const rawUid =
+    typeof params.rawConfig.uid === 'string' && params.rawConfig.uid.trim()
+      ? params.rawConfig.uid.trim()
+      : params.fallbackUid
 
   const acc = testCtx.deps.db
     .insert(accounts)
@@ -103,7 +102,7 @@ async function importStreamerIntoTempDb(
       mustChangePassword: 0,
       status: 'active',
       createdAt: now,
-      updatedAt: now,
+      updatedAt: now
     })
     .returning()
     .get()
@@ -133,7 +132,7 @@ async function importStreamerIntoTempDb(
       dataRev: 1,
       publishedRev: 0,
       createdAt: now,
-      updatedAt: now,
+      updatedAt: now
     })
     .run()
 
@@ -173,7 +172,7 @@ async function importStreamerIntoTempDb(
         bytes: 4,
         optimizedBytes: 8,
         status: 'active',
-        createdAt: now,
+        createdAt: now
       })
       .run()
   }
@@ -204,7 +203,7 @@ async function importStreamerIntoTempDb(
         source: 'manual',
         fieldProvenance: '{}',
         createdAt: now,
-        updatedAt: now,
+        updatedAt: now
       })
       .run()
     pos += 10
@@ -214,19 +213,13 @@ async function importStreamerIntoTempDb(
 describe('P1-16 Golden Parity 比较器自测与契约验证', () => {
   test('比较器本身能准确识别字段差异并归一化等价写法', () => {
     expect(
-      canonicalizeSongForParity({ title: '晴天', singer: 'A', lang: '国语', genre: '流行', sc: 30, style: 'old' }),
-    ).toEqual(
-      canonicalizeSongForParity({ title: '晴天', singer: 'A', lang: '国语', genre: '流行', sc: '30' }),
+      canonicalizeSongForParity({ title: '晴天', singer: 'A', lang: '国语', genre: '流行', sc: 30, style: 'old' })
+    ).toEqual(canonicalizeSongForParity({ title: '晴天', singer: 'A', lang: '国语', genre: '流行', sc: '30' }))
+    expect(canonicalizeSongForParity({ title: 'A', singer: '', lang: '', genre: '', sc: 0 })).toEqual(
+      canonicalizeSongForParity({ title: 'A', singer: '', lang: '', genre: '' })
     )
-    expect(
-      canonicalizeSongForParity({ title: 'A', singer: '', lang: '', genre: '', sc: 0 }),
-    ).toEqual(
-      canonicalizeSongForParity({ title: 'A', singer: '', lang: '', genre: '' }),
-    )
-    expect(
-      canonicalizeSongForParity({ title: 'A', singer: 'X', lang: '', genre: '' }),
-    ).not.toEqual(
-      canonicalizeSongForParity({ title: 'A', singer: 'Y', lang: '', genre: '' }),
+    expect(canonicalizeSongForParity({ title: 'A', singer: 'X', lang: '', genre: '' })).not.toEqual(
+      canonicalizeSongForParity({ title: 'A', singer: 'Y', lang: '', genre: '' })
     )
   })
 
@@ -240,18 +233,22 @@ describe('P1-16 Golden Parity 比较器自测与契约验证', () => {
       rawConfig,
       rawSongs,
       displayOrder: 10,
-      fallbackUid: '9990001',
+      fallbackUid: '9990001'
     })
 
     const pub = await publishAllStreamers(ctx.deps, null, null)
     expect(pub.failed).toEqual([])
 
-    const outConfig = (await Bun.file(join(ctx.deps.env.PUBLISH_DIR, 'streamers/example/config.json')).json()) as PublishedConfig
-    const outSongs = (await Bun.file(join(ctx.deps.env.PUBLISH_DIR, 'streamers/example/songs.json')).json()) as PublishedSong[]
+    const outConfig = (await Bun.file(
+      join(ctx.deps.env.PUBLISH_DIR, 'streamers/example/config.json')
+    ).json()) as PublishedConfig
+    const outSongs = (await Bun.file(
+      join(ctx.deps.env.PUBLISH_DIR, 'streamers/example/songs.json')
+    ).json()) as PublishedSong[]
 
     const expectedConfig = canonicalizeConfigForParity({
       ...rawConfig,
-      uid: rawConfig.uid || '9990001',
+      uid: rawConfig.uid || '9990001'
     })
     expect(canonicalizeConfigForParity(outConfig as unknown as Record<string, unknown>)).toEqual(expectedConfig)
     expect(outSongs).toEqual(rawSongs.map(canonicalizeSongForParity))
@@ -272,9 +269,12 @@ describe('P1-16 Golden Parity 比较器自测与契约验证', () => {
     const orderMap = new Map(orderList.map((id, idx) => [id, (idx + 1) * 10]))
 
     const dirs = readdirSync(dataLocalDir, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
-      .filter((e) => existsSync(join(dataLocalDir, e.name, 'config.json')) && existsSync(join(dataLocalDir, e.name, 'songs.json')))
-      .map((e) => e.name)
+      .filter(e => e.isDirectory())
+      .filter(
+        e =>
+          existsSync(join(dataLocalDir, e.name, 'config.json')) && existsSync(join(dataLocalDir, e.name, 'songs.json'))
+      )
+      .map(e => e.name)
       .sort()
 
     expect(dirs.length).toBeGreaterThan(0)
@@ -287,10 +287,16 @@ describe('P1-16 Golden Parity 比较器自测与契约验证', () => {
     let fallbackSeq = 9900001
     for (const dirName of dirs) {
       const id = normalizeId(dirName)
-      const rawConfig = JSON.parse(readFileSync(join(dataLocalDir, dirName, 'config.json'), 'utf8')) as Record<string, unknown>
-      const rawSongs = JSON.parse(readFileSync(join(dataLocalDir, dirName, 'songs.json'), 'utf8')) as Array<Record<string, unknown>>
+      const rawConfig = JSON.parse(readFileSync(join(dataLocalDir, dirName, 'config.json'), 'utf8')) as Record<
+        string,
+        unknown
+      >
+      const rawSongs = JSON.parse(readFileSync(join(dataLocalDir, dirName, 'songs.json'), 'utf8')) as Array<
+        Record<string, unknown>
+      >
       const fallbackUid = String(fallbackSeq++)
-      const effectiveUid = typeof rawConfig.uid === 'string' && rawConfig.uid.trim() ? rawConfig.uid.trim() : fallbackUid
+      const effectiveUid =
+        typeof rawConfig.uid === 'string' && rawConfig.uid.trim() ? rawConfig.uid.trim() : fallbackUid
 
       sources.set(id, { rawConfig, rawSongs, uid: effectiveUid })
       await importStreamerIntoTempDb(ctx, {
@@ -298,7 +304,7 @@ describe('P1-16 Golden Parity 比较器自测与契约验证', () => {
         rawConfig,
         rawSongs,
         displayOrder: orderMap.get(id) ?? null,
-        fallbackUid,
+        fallbackUid
       })
     }
 
@@ -308,16 +314,18 @@ describe('P1-16 Golden Parity 比较器自测与契约验证', () => {
 
     // 校验每个主播的 config.json 与 songs.json
     for (const [id, src] of sources.entries()) {
-      const outConfig = (await Bun.file(join(ctx.deps.env.PUBLISH_DIR, `streamers/${id}/config.json`)).json()) as PublishedConfig
-      const outSongs = (await Bun.file(join(ctx.deps.env.PUBLISH_DIR, `streamers/${id}/songs.json`)).json()) as PublishedSong[]
+      const outConfig = (await Bun.file(
+        join(ctx.deps.env.PUBLISH_DIR, `streamers/${id}/config.json`)
+      ).json()) as PublishedConfig
+      const outSongs = (await Bun.file(
+        join(ctx.deps.env.PUBLISH_DIR, `streamers/${id}/songs.json`)
+      ).json()) as PublishedSong[]
 
       expect(canonicalizeConfigForParity(outConfig as unknown as Record<string, unknown>)).toEqual(
-        canonicalizeConfigForParity({ ...src.rawConfig, uid: src.uid }),
+        canonicalizeConfigForParity({ ...src.rawConfig, uid: src.uid })
       )
 
-      const expectedSongs = src.rawSongs
-        .filter((s) => String(s.title ?? '').trim() !== '')
-        .map(canonicalizeSongForParity)
+      const expectedSongs = src.rawSongs.filter(s => String(s.title ?? '').trim() !== '').map(canonicalizeSongForParity)
       expect(outSongs.length).toBe(expectedSongs.length)
       expect(outSongs).toEqual(expectedSongs)
     }
@@ -332,6 +340,6 @@ describe('P1-16 Golden Parity 比较器自测与契约验证', () => {
       if (ob !== undefined) return 1
       return a.localeCompare(b)
     })
-    expect(manifest.map((m) => m.id)).toEqual(expectedOrder)
+    expect(manifest.map(m => m.id)).toEqual(expectedOrder)
   })
 })

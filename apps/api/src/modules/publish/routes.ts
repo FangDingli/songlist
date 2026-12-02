@@ -8,7 +8,7 @@ import { publishAllStreamers, publishStreamer } from './service'
 
 const publishAllBodySchema = z
   .object({
-    streamerIds: z.array(z.string().trim().min(1).max(32)).optional(),
+    streamerIds: z.array(z.string().trim().min(1).max(32)).optional()
   })
   .optional()
 
@@ -34,6 +34,6 @@ export function createPublishRoutes(deps: AppDeps) {
         }
         return out
       },
-      { body: publishAllBodySchema },
+      { body: publishAllBodySchema }
     )
 }

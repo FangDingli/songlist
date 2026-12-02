@@ -14,20 +14,20 @@ function loadMode(): ThemeMode {
 const mode = ref<ThemeMode>(loadMode())
 const systemDark = ref(media.matches)
 
-media.addEventListener('change', (e) => {
+media.addEventListener('change', e => {
   systemDark.value = e.matches
 })
 
 const resolved = computed<'light' | 'dark'>(() =>
-  mode.value === 'auto' ? (systemDark.value ? 'dark' : 'light') : mode.value,
+  mode.value === 'auto' ? (systemDark.value ? 'dark' : 'light') : mode.value
 )
 
 watch(
   resolved,
-  (value) => {
+  value => {
     document.documentElement.classList.toggle('dark', value === 'dark')
   },
-  { immediate: true },
+  { immediate: true }
 )
 
 function setMode(next: ThemeMode) {

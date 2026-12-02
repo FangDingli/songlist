@@ -1,13 +1,5 @@
 import { desc, sql } from 'drizzle-orm'
-import {
-  check,
-  index,
-  integer,
-  sqliteTable,
-  text,
-  unique,
-  uniqueIndex,
-} from 'drizzle-orm/sqlite-core'
+import { check, index, integer, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 // ------------------------------------------------------------
 // accounts（登录账号：UID + 密码，只禁用不硬删）
@@ -23,15 +15,15 @@ export const accounts = sqliteTable(
     status: text('status').notNull().default('active'),
     lastLoginAt: text('last_login_at'),
     createdAt: text('created_at').notNull(),
-    updatedAt: text('updated_at').notNull(),
+    updatedAt: text('updated_at').notNull()
   },
-  (t) => [
+  t => [
     check('chk_accounts_role', sql`${t.role} IN ('user', 'admin')`),
     check('chk_accounts_must_change_password', sql`${t.mustChangePassword} IN (0, 1)`),
     check('chk_accounts_status', sql`${t.status} IN ('active', 'disabled')`),
     check('chk_accounts_uid_len', sql`length(${t.uid}) BETWEEN 1 AND 20`),
-    index('idx_accounts_role').on(t.role),
-  ],
+    index('idx_accounts_role').on(t.role)
+  ]
 )
 
 // ------------------------------------------------------------
@@ -62,17 +54,17 @@ export const streamers = sqliteTable(
     publishedConfigJson: text('published_config_json'),
     lastPublishedAt: text('last_published_at'),
     createdAt: text('created_at').notNull(),
-    updatedAt: text('updated_at').notNull(),
+    updatedAt: text('updated_at').notNull()
   },
-  (t) => [
+  t => [
     check('chk_streamers_id_len', sql`length(${t.id}) BETWEEN 1 AND 32`),
     check('chk_streamers_id_lower', sql`${t.id} = lower(${t.id})`),
     check('chk_streamers_avatar_manual', sql`${t.avatarManual} IN (0, 1)`),
     check('chk_streamers_mobile_cols', sql`${t.mobileCols} IN (1, 2)`),
     check('chk_streamers_theme_forced', sql`${t.themeForced} IN (0, 1)`),
     check('chk_streamers_rev', sql`${t.publishedRev} <= ${t.dataRev}`),
-    index('idx_streamers_order').on(t.displayOrder, t.id),
-  ],
+    index('idx_streamers_order').on(t.displayOrder, t.id)
+  ]
 )
 
 // ------------------------------------------------------------
@@ -99,9 +91,9 @@ export const songs = sqliteTable(
     fieldProvenance: text('field_provenance').notNull().default('{}'),
     deletedAt: text('deleted_at'),
     createdAt: text('created_at').notNull(),
-    updatedAt: text('updated_at').notNull(),
+    updatedAt: text('updated_at').notNull()
   },
-  (t) => [
+  t => [
     check('chk_songs_title_nonempty', sql`length(trim(${t.title})) > 0`),
     check('chk_songs_source', sql`${t.source} IN ('manual', 'excel', 'starlwr', '2some')`),
     index('idx_songs_streamer_pos')
@@ -110,8 +102,8 @@ export const songs = sqliteTable(
     index('idx_songs_streamer_title')
       .on(t.streamerId, t.normalizedTitle)
       .where(sql`${t.deletedAt} IS NULL`),
-    index('idx_songs_streamer_deleted').on(t.streamerId, t.deletedAt),
-  ],
+    index('idx_songs_streamer_deleted').on(t.streamerId, t.deletedAt)
+  ]
 )
 
 // ------------------------------------------------------------
@@ -128,13 +120,13 @@ export const songBackups = sqliteTable(
     songsJson: text('songs_json').notNull(),
     hash: text('hash').notNull(),
     songCount: integer('song_count').notNull(),
-    formatVersion: integer('format_version').notNull().default(1),
+    formatVersion: integer('format_version').notNull().default(1)
   },
-  (t) => [
+  t => [
     check('chk_song_backups_count', sql`${t.songCount} >= 0`),
     unique('uq_song_backups_streamer_hash').on(t.streamerId, t.hash),
-    index('idx_song_backups_streamer').on(t.streamerId, desc(t.createdAt), desc(t.id)),
-  ],
+    index('idx_song_backups_streamer').on(t.streamerId, desc(t.createdAt), desc(t.id))
+  ]
 )
 
 // ------------------------------------------------------------
@@ -153,12 +145,9 @@ export const sessions = sqliteTable(
     lastSeenAt: text('last_seen_at'),
     ip: text('ip'),
     userAgent: text('user_agent'),
-    revokedAt: text('revoked_at'),
+    revokedAt: text('revoked_at')
   },
-  (t) => [
-    index('idx_sessions_account').on(t.accountId),
-    index('idx_sessions_expires').on(t.expiresAt),
-  ],
+  t => [index('idx_sessions_account').on(t.accountId), index('idx_sessions_expires').on(t.expiresAt)]
 )
 
 // ------------------------------------------------------------
@@ -175,17 +164,17 @@ export const auditLogs = sqliteTable(
     targetId: text('target_id'),
     detail: text('detail'),
     ip: text('ip'),
-    createdAt: text('created_at').notNull(),
+    createdAt: text('created_at').notNull()
   },
-  (t) => [
+  t => [
     check('chk_audit_actor_role', sql`${t.actorRole} IN ('user', 'admin', 'system')`),
     check(
       'chk_audit_action',
-      sql`${t.action} IN ('login_failed', 'password_changed', 'account_changed', 'import_replaced', 'published', 'restored')`,
+      sql`${t.action} IN ('login_failed', 'password_changed', 'account_changed', 'import_replaced', 'published', 'restored')`
     ),
     index('idx_audit_created').on(desc(t.createdAt)),
-    index('idx_audit_action').on(t.action, desc(t.createdAt)),
-  ],
+    index('idx_audit_action').on(t.action, desc(t.createdAt))
+  ]
 )
 
 // ------------------------------------------------------------
@@ -199,9 +188,9 @@ export const streamerAliases = sqliteTable(
     streamerId: text('streamer_id')
       .notNull()
       .references(() => streamers.id, { onDelete: 'cascade' }),
-    createdAt: text('created_at').notNull(),
+    createdAt: text('created_at').notNull()
   },
-  (t) => [index('idx_aliases_streamer').on(t.streamerId)],
+  t => [index('idx_aliases_streamer').on(t.streamerId)]
 )
 
 // ------------------------------------------------------------
@@ -222,14 +211,14 @@ export const importSources = sqliteTable(
     lastError: text('last_error'),
     enabled: integer('enabled').notNull().default(1),
     createdAt: text('created_at').notNull(),
-    updatedAt: text('updated_at').notNull(),
+    updatedAt: text('updated_at').notNull()
   },
-  (t) => [
+  t => [
     check('chk_import_sources_type', sql`${t.type} IN ('starlwr', '2some')`),
     check('chk_import_sources_last_status', sql`${t.lastStatus} IS NULL OR ${t.lastStatus} IN ('ok', 'error')`),
     check('chk_import_sources_enabled', sql`${t.enabled} IN (0, 1)`),
-    unique('uq_import_sources_streamer_type').on(t.streamerId, t.type),
-  ],
+    unique('uq_import_sources_streamer_type').on(t.streamerId, t.type)
+  ]
 )
 
 // ------------------------------------------------------------
@@ -252,18 +241,15 @@ export const importBatches = sqliteTable(
     warnings: text('warnings'),
     createdAt: text('created_at').notNull(),
     appliedAt: text('applied_at'),
-    expiresAt: text('expires_at'),
+    expiresAt: text('expires_at')
   },
-  (t) => [
+  t => [
     check('chk_import_batches_source_type', sql`${t.sourceType} IN ('excel', 'starlwr', '2some')`),
     check('chk_import_batches_mode', sql`${t.mode} IN ('append', 'replace')`),
-    check(
-      'chk_import_batches_status',
-      sql`${t.status} IN ('parsed', 'previewed', 'applied', 'cancelled', 'expired')`,
-    ),
+    check('chk_import_batches_status', sql`${t.status} IN ('parsed', 'previewed', 'applied', 'cancelled', 'expired')`),
     index('idx_import_batches_streamer').on(t.streamerId, desc(t.createdAt)),
-    index('idx_import_batches_expires').on(t.expiresAt),
-  ],
+    index('idx_import_batches_expires').on(t.expiresAt)
+  ]
 )
 
 // ------------------------------------------------------------
@@ -283,16 +269,13 @@ export const importStaging = sqliteTable(
     matchedSongId: integer('matched_song_id').references(() => songs.id, { onDelete: 'set null' }),
     matchedSongIds: text('matched_song_ids'),
     overrides: text('overrides'),
-    suggestions: text('suggestions'),
+    suggestions: text('suggestions')
   },
-  (t) => [
-    check(
-      'chk_import_staging_decision',
-      sql`${t.decision} IN ('pending', 'skip', 'add_anyway', 'reuse', 'force_new')`,
-    ),
+  t => [
+    check('chk_import_staging_decision', sql`${t.decision} IN ('pending', 'skip', 'add_anyway', 'reuse', 'force_new')`),
     unique('uq_import_staging_batch_row').on(t.batchId, t.rowNo),
-    index('idx_import_staging_batch').on(t.batchId, t.rowNo),
-  ],
+    index('idx_import_staging_batch').on(t.batchId, t.rowNo)
+  ]
 )
 
 // ------------------------------------------------------------
@@ -316,9 +299,9 @@ export const backgroundImages = sqliteTable(
     optimizedBytes: integer('optimized_bytes'),
     status: text('status').notNull().default('active'),
     createdAt: text('created_at').notNull(),
-    replacedAt: text('replaced_at'),
+    replacedAt: text('replaced_at')
   },
-  (t) => [
+  t => [
     check('chk_background_width', sql`${t.width} > 0`),
     check('chk_background_height', sql`${t.height} > 0`),
     check('chk_background_bytes', sql`${t.bytes} >= 0`),
@@ -326,8 +309,8 @@ export const backgroundImages = sqliteTable(
     uniqueIndex('uq_background_active')
       .on(t.streamerId)
       .where(sql`${t.status} = 'active'`),
-    index('idx_background_streamer').on(t.streamerId, t.status, desc(t.createdAt)),
-  ],
+    index('idx_background_streamer').on(t.streamerId, t.status, desc(t.createdAt))
+  ]
 )
 
 export const schema = {
@@ -341,7 +324,7 @@ export const schema = {
   importSources,
   importBatches,
   importStaging,
-  backgroundImages,
+  backgroundImages
 }
 
 export type AccountRow = typeof accounts.$inferSelect

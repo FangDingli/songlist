@@ -7,7 +7,7 @@ import {
   songs,
   streamers,
   type AccountRow,
-  type SongRow,
+  type SongRow
 } from '../../db/schema'
 import type { AppDeps } from '../../deps'
 import { AppError } from '../../lib/errors'
@@ -61,7 +61,7 @@ export function toBackupRecord(row: SongRow): BackupSongRecord {
     field_provenance: row.fieldProvenance,
     deleted_at: row.deletedAt,
     created_at: row.createdAt,
-    updated_at: row.updatedAt,
+    updated_at: row.updatedAt
   }
 }
 
@@ -83,7 +83,7 @@ function fromBackupRecord(rec: BackupSongRecord, streamerId: string): typeof son
     fieldProvenance: rec.field_provenance,
     deletedAt: rec.deleted_at,
     createdAt: rec.created_at,
-    updatedAt: rec.updated_at,
+    updatedAt: rec.updated_at
   }
 }
 
@@ -93,11 +93,7 @@ function fromBackupRecord(rec: BackupSongRecord, streamerId: string): typeof son
  * - 内容与已有快照一致时跳过，避免连续发布或纯恢复后再发布挤掉历史；
  * - 每主播最多保留最近 2 条。
  */
-export function createSongBackupIfChanged(
-  db: AppDb,
-  streamerId: string,
-  allSongs: SongRow[],
-): boolean {
+export function createSongBackupIfChanged(db: AppDb, streamerId: string, allSongs: SongRow[]): boolean {
   const ordered = [...allSongs].sort((a, b) => a.id - b.id).map(toBackupRecord)
   const payload = stableStringify(ordered)
   const hash = sha256(payload)
@@ -111,10 +107,10 @@ export function createSongBackupIfChanged(
 
   if (latest?.hash === hash) return false
 
-  const activeCount = allSongs.filter((s) => !s.deletedAt).length
+  const activeCount = allSongs.filter(s => !s.deletedAt).length
 
   let inserted = false
-  db.transaction((tx) => {
+  db.transaction(tx => {
     const insertedRows = tx
       .insert(songBackups)
       .values({
@@ -123,7 +119,7 @@ export function createSongBackupIfChanged(
         songsJson: payload,
         hash,
         songCount: activeCount,
-        formatVersion: 1,
+        formatVersion: 1
       })
       .onConflictDoNothing()
       .returning({ id: songBackups.id })
@@ -146,9 +142,9 @@ export function createSongBackupIfChanged(
             eq(songBackups.streamerId, streamerId),
             notInArray(
               songBackups.id,
-              keep.map((k) => k.id),
-            ),
-          ),
+              keep.map(k => k.id)
+            )
+          )
         )
         .run()
     }
@@ -162,7 +158,7 @@ export function listBackups(db: AppDb, streamerId: string): { items: BackupSumma
     .select({
       id: songBackups.id,
       createdAt: songBackups.createdAt,
-      songCount: songBackups.songCount,
+      songCount: songBackups.songCount
     })
     .from(songBackups)
     .where(eq(songBackups.streamerId, streamerId))
@@ -184,12 +180,12 @@ export async function restoreBackup(
     confirm: string
     actor: AccountRow
     ip: string
-  },
+  }
 ): Promise<{ dataRev: number; songCount: number; publishedRev: number }> {
   const { streamerId, backupId, confirm, actor, ip } = params
   if (confirm.trim().toLowerCase() !== streamerId) {
     throw new AppError('VALIDATION_ERROR', 422, `确认口令必须等于主播 id「${streamerId}」`, {
-      field: 'confirm',
+      field: 'confirm'
     })
   }
 
@@ -216,23 +212,18 @@ export async function restoreBackup(
       throw new AppError('CONFLICT', 409, '备份内容已损坏')
     }
 
-    const activeCount = records.filter((r) => !r.deleted_at).length
+    const activeCount = records.filter(r => !r.deleted_at).length
 
-    const result = deps.db.transaction((tx) => {
+    const result = deps.db.transaction(tx => {
       // 取消未应用的导入预览批次，避免删除 songs 触发 ON DELETE SET NULL 留下半残 staging
       const openBatches = tx
         .select({ id: importBatches.id })
         .from(importBatches)
-        .where(
-          and(
-            eq(importBatches.streamerId, streamerId),
-            inArray(importBatches.status, ['parsed', 'previewed']),
-          ),
-        )
+        .where(and(eq(importBatches.streamerId, streamerId), inArray(importBatches.status, ['parsed', 'previewed'])))
         .all()
 
       if (openBatches.length > 0) {
-        const ids = openBatches.map((b) => b.id)
+        const ids = openBatches.map(b => b.id)
         tx.delete(importStaging).where(inArray(importStaging.batchId, ids)).run()
         tx.update(importBatches).set({ status: 'cancelled' }).where(inArray(importBatches.id, ids)).run()
       }
@@ -246,7 +237,7 @@ export async function restoreBackup(
         .set({
           dataRev: sql`${streamers.dataRev} + 1`,
           songsUpdatedAt: today(),
-          updatedAt: nowIso(),
+          updatedAt: nowIso()
         })
         .where(eq(streamers.id, streamerId))
         .run()
@@ -258,7 +249,7 @@ export async function restoreBackup(
         targetType: 'streamer',
         targetId: streamerId,
         detail: { backupId, songCount: activeCount },
-        ip,
+        ip
       })
 
       const updated = tx
@@ -270,7 +261,7 @@ export async function restoreBackup(
       return {
         dataRev: updated.dataRev,
         songCount: activeCount,
-        publishedRev: updated.publishedRev,
+        publishedRev: updated.publishedRev
       }
     })
 

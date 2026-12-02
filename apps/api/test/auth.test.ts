@@ -28,7 +28,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const second = await createAdminAccount(ctx.deps.db, {
       uid: '100002',
       password: 'AdminStrongPassword!2',
-      force: true,
+      force: true
     })
     expect(second.uid).toBe('100002')
   })
@@ -41,7 +41,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const createRes = await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'shio', uid: '200001', title: '溪璐的歌单' },
+      body: { id: 'shio', uid: '200001', title: '溪璐的歌单' }
     })
     expect(createRes.status).toBe(201)
     const created = (await createRes.json()) as {
@@ -56,7 +56,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const dupUidRes = await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'other', uid: '200001', title: '其他' },
+      body: { id: 'other', uid: '200001', title: '其他' }
     })
     expect(dupUidRes.status).toBe(409)
     expect(((await dupUidRes.json()) as { error: { code: string } }).error.code).toBe('DUPLICATE_UID')
@@ -80,7 +80,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const changeRes = await ctx.req('/api/auth/password', {
       method: 'POST',
       session: login1.session,
-      body: { currentPassword: created.initialPassword, newPassword: newPass },
+      body: { currentPassword: created.initialPassword, newPassword: newPass }
     })
     expect(changeRes.status).toBe(204)
 
@@ -96,7 +96,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const auditRes = await ctx.req('/api/admin/audit', { session: admin.session })
     expect(auditRes.status).toBe(200)
     const audit = (await auditRes.json()) as { items: Array<{ action: string }> }
-    const actions = audit.items.map((i) => i.action)
+    const actions = audit.items.map(i => i.action)
     expect(actions).toContain('account_changed')
     expect(actions).toContain('password_changed')
   })
@@ -120,7 +120,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const disableSelf = await ctx.req(`/api/admin/accounts/${adminId}`, {
       method: 'PATCH',
       session: admin.session,
-      body: { action: 'disable' },
+      body: { action: 'disable' }
     })
     expect(disableSelf.status).toBe(409)
 
@@ -128,7 +128,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const createRes = await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'bing', uid: '200002', title: '鸡蛋饼歌单', password: 'BingPassword!2026' },
+      body: { id: 'bing', uid: '200002', title: '鸡蛋饼歌单', password: 'BingPassword!2026' }
     })
     const created = (await createRes.json()) as { account: { id: number } }
     const bingLogin = await ctx.login('200002', 'BingPassword!2026')
@@ -137,7 +137,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const disableRes = await ctx.req(`/api/admin/accounts/${created.account.id}`, {
       method: 'PATCH',
       session: admin.session,
-      body: { action: 'disable' },
+      body: { action: 'disable' }
     })
     expect(disableRes.status).toBe(204)
     expect((await ctx.req('/api/auth/me', { session: bingLogin.session })).status).toBe(401)
@@ -150,7 +150,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const resetRes = await ctx.req(`/api/admin/accounts/${created.account.id}`, {
       method: 'PATCH',
       session: admin.session,
-      body: { action: 'reset_password' },
+      body: { action: 'reset_password' }
     })
     expect(resetRes.status).toBe(200)
     expect(((await resetRes.json()) as { initialPassword: string }).initialPassword.length).toBe(12)
@@ -164,18 +164,18 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const adminLoginLower = await ctx.req('/api/auth/login', {
       method: 'POST',
       body: { identifier: 'admin', password: admin.password },
-      csrfToken: null,
+      csrfToken: null
     })
     expect(adminLoginLower.status).toBe(200)
     expect(((await adminLoginLower.json()) as { account: { uid: string; role: string } }).account).toMatchObject({
       uid: admin.uid,
-      role: 'admin',
+      role: 'admin'
     })
 
     const adminLoginUpper = await ctx.req('/api/auth/login', {
       method: 'POST',
       body: { identifier: 'ADMIN', password: admin.password },
-      csrfToken: null,
+      csrfToken: null
     })
     expect(adminLoginUpper.status).toBe(200)
 
@@ -183,24 +183,24 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const createRes = await ctx.req('/api/admin/streamers', {
       method: 'POST',
       session: admin.session,
-      body: { id: 'shio', uid: '3546655741708943', title: '溪璐的歌单', password: 'ShioPass!2026' },
+      body: { id: 'shio', uid: '3546655741708943', title: '溪璐的歌单', password: 'ShioPass!2026' }
     })
     expect(createRes.status).toBe(201)
 
     const streamerById = await ctx.req('/api/auth/login', {
       method: 'POST',
       body: { identifier: 'Shio', password: 'ShioPass!2026' },
-      csrfToken: null,
+      csrfToken: null
     })
     expect(streamerById.status).toBe(200)
     const body = (await streamerById.json()) as { account: { uid: string }; streamers: Array<{ id: string }> }
     expect(body.account.uid).toBe('3546655741708943')
-    expect(body.streamers.map((s) => s.id)).toEqual(['shio'])
+    expect(body.streamers.map(s => s.id)).toEqual(['shio'])
 
     const streamerByUid = await ctx.req('/api/auth/login', {
       method: 'POST',
       body: { identifier: '3546655741708943', password: 'ShioPass!2026' },
-      csrfToken: null,
+      csrfToken: null
     })
     expect(streamerByUid.status).toBe(200)
 
@@ -208,7 +208,7 @@ describe('P1-3 / P1-4 / P1-19 鉴权、引导与管理员接口', () => {
     const unknownId = await ctx.req('/api/auth/login', {
       method: 'POST',
       body: { identifier: 'nobody-here', password: 'ShioPass!2026' },
-      csrfToken: null,
+      csrfToken: null
     })
     expect(unknownId.status).toBe(401)
   })

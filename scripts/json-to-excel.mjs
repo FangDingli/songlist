@@ -34,7 +34,7 @@ const LABEL_KEYS = {
   主播UID: 'uid',
   直播间ID: 'liveroomId',
   直播间: 'liveUrl',
-  favicon: 'favicon',
+  favicon: 'favicon'
 }
 
 const [streamerId, outArg] = process.argv.slice(2)
@@ -52,7 +52,7 @@ if (!existsSync(songsPath)) {
   process.exit(1)
 }
 
-const read = (p) => JSON.parse(readFileSync(p, 'utf8'))
+const read = p => JSON.parse(readFileSync(p, 'utf8'))
 const songs = read(songsPath)
 const configPath = resolve(dataDir, 'config.json')
 const config = existsSync(configPath) ? read(configPath) : {}
@@ -70,22 +70,29 @@ const configTpl = XLSX.utils.sheet_to_json(tpl.Sheets[CONFIG_SHEET], { header: 1
 /* ---------- 歌曲列表:模板表头 + 数据行 ---------- */
 const songRows = [
   songsTpl[0], // 模板表头:歌名 | 歌手 | 语种 | 类型 | 付费 | 歌切 | 备注
-  ...songs.map((s) => [
+  ...songs.map(s => [
     s.title ?? '',
     s.singer ?? '',
     s.lang ?? '',
     s.genre ?? '',
     s.paid || (s.sc ? `${s.sc}SC` : ''),
     s.video ?? '',
-    s.remark ?? '',
-  ]),
+    s.remark ?? ''
+  ])
 ]
 const songsWs = XLSX.utils.aoa_to_sheet(songRows)
-songsWs['!cols'] = tpl.Sheets[songsSheetName]?.['!cols'] ?? [{ wch: 30 }, { wch: 22 }, { wch: 10 }, { wch: 20 }, { wch: 10 }, { wch: 18 }, { wch: 20 }]
+songsWs['!cols'] = tpl.Sheets[songsSheetName]?.['!cols'] ?? [
+  { wch: 30 },
+  { wch: 22 },
+  { wch: 10 },
+  { wch: 20 },
+  { wch: 10 },
+  { wch: 18 },
+  { wch: 20 }
+]
 
 /* ---------- 站点配置:模板行文案原样,仅替换「填写内容」列 ---------- */
 const getPath = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj)
-const paidOf = (s) => s.paid || (s.sc ? `${s.sc}SC` : '')
 // 主题色强制标记(themeForced)以「!」前缀体现,与 excel-to-json 互逆
 const themeCell = config.themeForced ? `!${config.theme ?? ''}` : String(config.theme ?? '')
 const configRows = configTpl.map((row, i) => {
