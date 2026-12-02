@@ -63,6 +63,11 @@ function mixUntilContrast(brand: Rgb, target: Rgb, bg: Rgb, min = 4.5): Rgb {
   return best
 }
 
+/** 计算某颜色作为实底时与白色文字的 WCAG 对比度 */
+export function contrastWithWhite(hex: string): number {
+  return contrast(hexToRgb(hex), WHITE)
+}
+
 /** 判断字符串是否为合法 hex 主题色 */
 export function isHexColor(raw: string | null | undefined): raw is string {
   return Boolean(raw && HEX_COLOR_RE.test(raw.trim()))

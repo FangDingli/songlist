@@ -4,6 +4,7 @@ import { App } from 'antdv-next'
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
+import ThemeColorPicker from '../components/ThemeColorPicker.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import { sanitizeNextPath } from '../router'
 import { login } from '../stores/auth'
@@ -112,7 +113,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <a-tag color="blue" class="m-0! font-mono text-[11px]!">STATIC PUBLISH ARCHITECTURE</a-tag>
+        <a-tag color="processing" class="m-0! font-mono text-[11px]!">STATIC PUBLISH ARCHITECTURE</a-tag>
       </div>
 
       <!-- 中部主叙事与真实观众端歌卡体验 -->
@@ -239,7 +240,10 @@ onBeforeUnmount(() => {
           <span class="font-600 text-sm a-color-text">歌单管理台</span>
         </div>
 
-        <ThemeToggle variant="segmented" />
+        <div class="flex items-center gap-2">
+          <ThemeColorPicker />
+          <ThemeToggle variant="segmented" />
+        </div>
       </div>
 
       <div class="w-full max-w-360px mx-auto my-auto py-8">

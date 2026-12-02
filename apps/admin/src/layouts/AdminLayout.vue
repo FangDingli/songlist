@@ -24,6 +24,7 @@ import ChangePasswordModal from '../components/ChangePasswordModal.vue'
 import DirtyBadge from '../components/DirtyBadge.vue'
 import PublishButton from '../components/PublishButton.vue'
 import StreamerAvatar from '../components/StreamerAvatar.vue'
+import ThemeColorPicker from '../components/ThemeColorPicker.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import { isDark } from '../composables/useTheme'
 import { auth, loadStreamerDetail, logout } from '../stores/auth'
@@ -527,6 +528,8 @@ function handlePasswordChanged() {
             size="small"
           />
 
+          <ThemeColorPicker />
+
           <div class="lg:hidden">
             <ThemeToggle variant="icon" />
           </div>
@@ -541,7 +544,7 @@ function handlePasswordChanged() {
               </span>
               <a-tag
                 v-if="isAdmin"
-                color="blue"
+                color="processing"
                 class="hidden! sm:inline-flex! m-0! text-[10px]! leading-16px! px-1.5!"
               >
                 ADMIN

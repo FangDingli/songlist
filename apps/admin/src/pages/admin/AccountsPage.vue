@@ -376,7 +376,7 @@ onMounted(() => {
           </template>
 
           <template v-else-if="column.key === 'role'">
-            <a-tag :color="record.role === 'admin' ? 'blue' : 'default'" class="m-0!">
+            <a-tag :color="record.role === 'admin' ? 'processing' : 'default'" class="m-0!">
               {{ record.role === 'admin' ? '管理员' : '主播' }}
             </a-tag>
           </template>
