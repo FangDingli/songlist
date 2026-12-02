@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { CheckCircleFilled, DeleteOutlined, FileExcelOutlined, InboxOutlined, WarningFilled } from '@antdv-next/icons'
+import { App, type UploadFile } from 'antdv-next'
 import { ref, watch } from 'vue'
-import { message, type UploadFile } from 'antdv-next'
-import { InboxOutlined } from '@antdv-next/icons'
 import { ApiError, uploadFormData } from '../api/client'
 import { loadStreamerDetail, syncStreamerRef } from '../stores/auth'
+import { formatBytes } from '../utils/format'
 
 const props = defineProps<{
   open: boolean
@@ -15,6 +16,7 @@ const emit = defineEmits<{
   imported: []
 }>()
 
+const { message } = App.useApp()
 const mode = ref<'append' | 'replace'>('append')
 const confirmText = ref('')
 const selectedFile = ref<File | null>(null)
@@ -24,7 +26,7 @@ const warnings = ref<string[]>([])
 
 watch(
   () => props.open,
-  (isOpen) => {
+  isOpen => {
     if (isOpen) {
       mode.value = 'append'
       confirmText.value = ''
@@ -32,7 +34,7 @@ watch(
       fileList.value = []
       warnings.value = []
     }
-  },
+  }
 )
 
 function beforeUpload(file: UploadFile) {
@@ -87,8 +89,8 @@ async function handleSubmit() {
 
     const summary =
       mode.value === 'replace'
-        ? `全量覆盖成功：新增 ${res.stats.added} 首，软删旧歌 ${res.stats.deleted} 首（未发布，请点击发布同步线上）`
-        : `追加导入成功：新增 ${res.stats.added} 首（未发布，请点击发布同步线上）`
+        ? `全量覆盖成功：写入 ${res.stats.added} 首，软删旧歌 ${res.stats.deleted} 首（未发布）`
+        : `追加导入成功：新增 ${res.stats.added} 首（未发布）`
     message.success(summary)
 
     emit('imported')
@@ -106,62 +108,116 @@ async function handleSubmit() {
 <template>
   <a-modal
     :open="open"
-    title="导入 Excel 歌单（阶段 1 简单版）"
-    ok-text="确认导入"
+    title="导入 Excel 歌单"
+    ok-text="开始导入"
     cancel-text="关闭"
     :confirm-loading="uploading"
+    :width="520"
     :ok-button-props="{
-      disabled: !selectedFile || (mode === 'replace' && confirmText.trim().toLowerCase() !== streamerId),
+      disabled: !selectedFile || (mode === 'replace' && confirmText.trim().toLowerCase() !== streamerId)
     }"
     @update:open="(v: boolean) => emit('update:open', v)"
     @ok="handleSubmit"
   >
-    <div class="space-y-4 py-1">
+    <div class="space-y-4 pt-2">
       <a-alert
         type="info"
         show-icon
-        title="请使用标准模板（包含「歌曲列表」工作表与表头：歌名、歌手、语种、类型、付费、歌切、备注；≤ 5MB，≤ 10,000 行）。导入仅写入数据库，不会自动发布。"
+        title="请使用标准模板（含「歌曲列表」工作表，列：歌名、歌手、语种、类型、付费、歌切、备注；≤ 5MB / ≤ 10,000 行）。导入只写库，不会自动发布。"
       />
 
+      <div
+        v-if="selectedFile"
+        class="rounded-[6px] border a-border-primary-border a-bg-primary-bg px-3.5 py-3 flex items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <FileExcelOutlined class="text-lg a-color-success shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-600 a-color-text truncate">{{ selectedFile.name }}</div>
+            <div class="text-xs a-color-text-secondary tabular-nums">{{ formatBytes(selectedFile.size) }}</div>
+          </div>
+        </div>
+        <a-button size="small" type="text" danger @click="handleRemove">
+          <template #icon><DeleteOutlined /></template>
+          移除
+        </a-button>
+      </div>
+
       <a-upload-dragger
+        v-else
         :file-list="fileList"
         accept=".xlsx"
         :max-count="1"
+        :show-upload-list="false"
         :before-upload="beforeUpload"
-        @remove="handleRemove"
       >
-        <p class="text-3xl text-[#1677FF] mb-2"><InboxOutlined /></p>
-        <p class="text-sm m-0">点击或拖拽 .xlsx 文件到此区域</p>
+        <div class="py-3 space-y-1.5">
+          <div class="text-2xl a-color-primary"><InboxOutlined /></div>
+          <div class="text-sm font-600 a-color-text">点击或拖拽 .xlsx 文件到此区域</div>
+          <div class="text-xs a-color-text-tertiary">仅支持标准模板 · 单文件 ≤ 5MB</div>
+        </div>
       </a-upload-dragger>
 
       <div>
-        <div class="text-sm font-500 mb-2">导入模式</div>
-        <a-radio-group v-model:value="mode">
-          <a-radio value="append">追加到歌单末尾（推荐）</a-radio>
-          <a-radio value="replace">全量覆盖（软删全部旧歌）</a-radio>
-        </a-radio-group>
+        <div class="text-xs font-600 a-color-text-secondary mb-2">导入模式</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            class="text-left p-3 rounded-[6px] border cursor-pointer transition-colors"
+            :class="
+              mode === 'append'
+                ? 'a-bg-primary-bg a-border-primary'
+                : 'a-bg-container a-border-border-secondary hover:a-border-border'
+            "
+            @click="mode = 'append'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-600 a-color-text">追加导入（默认）</span>
+              <CheckCircleFilled v-if="mode === 'append'" class="a-color-primary" />
+            </div>
+            <p class="text-xs a-color-text-secondary mt-1 mb-0 leading-relaxed">
+              保留当前曲库，将表格中的歌曲追加到歌单末尾。
+            </p>
+          </button>
+
+          <button
+            type="button"
+            class="text-left p-3 rounded-[6px] border cursor-pointer transition-colors"
+            :class="
+              mode === 'replace'
+                ? 'a-bg-warning-bg a-border-warning'
+                : 'a-bg-container a-border-border-secondary hover:a-border-border'
+            "
+            @click="mode = 'replace'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-600 a-color-text">全量覆盖</span>
+              <WarningFilled v-if="mode === 'replace'" class="a-color-warning" />
+            </div>
+            <p class="text-xs a-color-text-secondary mt-1 mb-0 leading-relaxed">
+              软删当前全部旧歌后写入新曲目，并记录审计日志。
+            </p>
+          </button>
+        </div>
       </div>
 
       <template v-if="mode === 'replace'">
         <a-alert
           type="warning"
           show-icon
-          title="全量覆盖会将当前歌单中全部旧歌软删除（可在「显示已删除」或「歌曲备份」恢复），并记录审计日志。"
+          title="全量覆盖会将当前全部旧歌标记为软删除（可在「显示已删除」或「歌曲快照备份」中找回）。"
         />
         <div>
-          <p class="text-sm mb-1">
-            请输入主播 id <code>{{ streamerId }}</code> 确认全量覆盖：
+          <p class="text-xs a-color-text mb-1.5">
+            请输入主播 ID
+            <code>{{ streamerId }}</code>
+            以确认全量覆盖：
           </p>
           <a-input v-model:value="confirmText" :placeholder="`输入 ${streamerId}`" />
         </div>
       </template>
 
-      <a-alert
-        v-if="warnings.length > 0"
-        type="warning"
-        show-icon
-        title="导入已完成，但有以下提示："
-      >
+      <a-alert v-if="warnings.length > 0" type="warning" show-icon title="导入已完成，以下行存在提示：">
         <template #description>
           <ul class="pl-4 m-0 text-xs space-y-1">
             <li v-for="(w, idx) in warnings" :key="idx">{{ w }}</li>

@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { message, type TableColumnsType } from 'antdv-next'
 import {
   CopyOutlined,
+  IdcardOutlined,
+  KeyOutlined,
   PlusOutlined,
   ReloadOutlined,
-  SafetyOutlined,
+  SafetyCertificateOutlined,
+  SearchOutlined
 } from '@antdv-next/icons'
+import { App, type TableColumnsType } from 'antdv-next'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ApiError, eden, unwrap } from '../../api/client'
+import RelativeTime from '../../components/RelativeTime.vue'
+import StreamerAvatar from '../../components/StreamerAvatar.vue'
 import { auth } from '../../stores/auth'
-import { formatDateTime } from '../../utils/format'
+import { formatDate, formatDateTime } from '../../utils/format'
 
 interface AccountItem {
   id: number
@@ -23,7 +28,9 @@ interface AccountItem {
   streamer: { id: string; title: string } | null
 }
 
+const { message } = App.useApp()
 const router = useRouter()
+
 const loading = ref(false)
 const items = ref<AccountItem[]>([])
 const total = ref(0)
@@ -37,14 +44,14 @@ const streamerForm = reactive({
   id: '',
   uid: '',
   title: '',
-  password: '',
+  password: ''
 })
 
 const createAdminOpen = ref(false)
 const creatingAdmin = ref(false)
 const adminForm = reactive({
   uid: '',
-  password: '',
+  password: ''
 })
 
 const passwordModal = reactive({
@@ -52,24 +59,30 @@ const passwordModal = reactive({
   title: '',
   loginHint: '',
   uid: '',
-  password: '',
+  password: ''
 })
 
 const changeUidModal = reactive({
   open: false,
   accountId: 0,
   uid: '',
-  saving: false,
+  saving: false
+})
+
+const pageStats = computed(() => {
+  const admins = items.value.filter(a => a.role === 'admin').length
+  const pendingPwd = items.value.filter(a => a.mustChangePassword).length
+  const disabled = items.value.filter(a => a.status === 'disabled').length
+  return { admins, pendingPwd, disabled }
 })
 
 const columns: TableColumnsType<AccountItem> = [
-  { title: 'UID', dataIndex: 'uid', key: 'uid', width: 160 },
-  { title: '角色', dataIndex: 'role', key: 'role', width: 90 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 110 },
-  { title: '绑定主播', key: 'streamer', width: 220 },
-  { title: '最近登录', key: 'lastLoginAt', width: 170 },
-  { title: '创建时间', key: 'createdAt', width: 170 },
-  { title: '操作', key: 'actions', width: 240 },
+  { title: '账号 / 绑定主播', key: 'streamer', width: 280 },
+  { title: '角色', dataIndex: 'role', key: 'role', width: 96 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 152 },
+  { title: '最近登录', key: 'lastLoginAt', width: 140 },
+  { title: '创建时间', key: 'createdAt', width: 120 },
+  { title: '操作', key: 'actions', width: 236, fixed: 'right' }
 ]
 
 async function fetchAccounts() {
@@ -80,9 +93,9 @@ async function fetchAccounts() {
         query: {
           q: keyword.value.trim() || undefined,
           page: page.value,
-          pageSize: pageSize.value,
-        },
-      }),
+          pageSize: pageSize.value
+        }
+      })
     )
     items.value = res.items
     total.value = res.total
@@ -118,20 +131,15 @@ async function handleCreateStreamer() {
         id: streamerForm.id.trim().toLowerCase(),
         uid: streamerForm.uid.trim(),
         title: streamerForm.title.trim(),
-        password: streamerForm.password.trim() || undefined,
-      }),
+        password: streamerForm.password.trim() || undefined
+      })
     )
     createStreamerOpen.value = false
     streamerForm.id = ''
     streamerForm.uid = ''
     streamerForm.title = ''
     streamerForm.password = ''
-    showInitialPassword(
-      `主播「${res.streamer.title}」开通成功`,
-      res.account.uid,
-      res.initialPassword,
-      res.streamer.id,
-    )
+    showInitialPassword(`主播「${res.streamer.title}」开通成功`, res.account.uid, res.initialPassword, res.streamer.id)
     await fetchAccounts()
   } catch (err) {
     message.error(err instanceof ApiError ? err.message : '开通主播失败')
@@ -146,8 +154,8 @@ async function handleCreateAdmin() {
     const res = await unwrap(
       eden.api.admin.accounts.post({
         uid: adminForm.uid.trim(),
-        password: adminForm.password.trim() || undefined,
-      }),
+        password: adminForm.password.trim() || undefined
+      })
     )
     createAdminOpen.value = false
     adminForm.uid = ''
@@ -163,15 +171,13 @@ async function handleCreateAdmin() {
 
 async function handleResetPassword(acc: AccountItem) {
   try {
-    const res = await unwrap(
-      eden.api.admin.accounts({ id: String(acc.id) }).patch({ action: 'reset_password' }),
-    )
+    const res = await unwrap(eden.api.admin.accounts({ id: String(acc.id) }).patch({ action: 'reset_password' }))
     if (res && 'initialPassword' in res) {
       showInitialPassword(
-        `已重置账号密码`,
+        '已重置账号密码',
         acc.uid,
         res.initialPassword,
-        acc.streamer?.id ?? (acc.role === 'admin' ? 'admin' : ''),
+        acc.streamer?.id ?? (acc.role === 'admin' ? 'admin' : '')
       )
     }
     await fetchAccounts()
@@ -203,11 +209,11 @@ async function handleChangeUid() {
     await unwrap(
       eden.api.admin.accounts({ id: String(changeUidModal.accountId) }).patch({
         action: 'change_uid',
-        uid: changeUidModal.uid.trim(),
-      }),
+        uid: changeUidModal.uid.trim()
+      })
     )
     changeUidModal.open = false
-    message.success('UID 修改成功（如已绑定主播，需重新发布该主播）')
+    message.success('UID 修改成功（如已绑定主播，请重新发布该主播）')
     await fetchAccounts()
   } catch (err) {
     message.error(err instanceof ApiError ? err.message : '修改 UID 失败')
@@ -222,29 +228,30 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+  <div class="space-y-5">
+    <!-- 顶部标题与操作栏 -->
+    <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h2 class="text-lg font-600 studio-text m-0">账号管理</h2>
-        <p class="text-sm studio-text-secondary mt-0.5 mb-0">
-          账号只禁用不硬删；主播可用主播 ID 或 B 站 UID 登录，管理员可用 <code>admin</code> 或 UID 登录。
+        <div class="console-eyebrow">ACCOUNTS & ACCESS</div>
+        <h1 class="text-xl font-600 a-color-text mt-1 mb-0">账号管理</h1>
+        <p class="text-xs a-color-text-secondary mt-1 mb-0">
+          账号只禁用不硬删；主播可用
+          <code>主播 ID</code>
+          或
+          <code>B 站 UID</code>
+          登录，管理员支持
+          <code>admin</code>
+          。
         </p>
       </div>
 
-      <a-space wrap>
-        <a-input-search
-          v-model:value="keyword"
-          placeholder="搜索 UID / 主播 id / 标题"
-          class="w-60"
-          allow-clear
-          @search="() => { page = 1; fetchAccounts() }"
-        />
+      <a-space wrap :size="8">
         <a-button :loading="loading" @click="fetchAccounts">
           <template #icon><ReloadOutlined /></template>
           刷新
         </a-button>
         <a-button @click="createAdminOpen = true">
-          <template #icon><SafetyOutlined /></template>
+          <template #icon><SafetyCertificateOutlined /></template>
           新建管理员
         </a-button>
         <a-button type="primary" @click="createStreamerOpen = true">
@@ -254,80 +261,186 @@ onMounted(() => {
       </a-space>
     </div>
 
-    <a-card :styles="{ body: { padding: '12px' } }">
+    <!-- 一体化四栏统计条 -->
+    <section
+      class="console-panel overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x a-border-border-secondary"
+    >
+      <div class="px-4 py-3">
+        <div class="text-xs a-color-text-tertiary">账号总数</div>
+        <div class="text-xl font-600 a-color-text tabular-nums mt-0.5">{{ total }}</div>
+      </div>
+      <div class="px-4 py-3 border-l sm:border-l-0 a-border-border-secondary">
+        <div class="text-xs a-color-text-tertiary">本页管理员</div>
+        <div class="text-xl font-600 a-color-primary tabular-nums mt-0.5">{{ pageStats.admins }}</div>
+      </div>
+      <div class="px-4 py-3">
+        <div class="text-xs a-color-text-tertiary">待首次改密</div>
+        <div
+          class="text-xl font-600 tabular-nums mt-0.5"
+          :class="pageStats.pendingPwd > 0 ? 'a-color-warning' : 'a-color-text-tertiary'"
+        >
+          {{ pageStats.pendingPwd }}
+        </div>
+      </div>
+      <div class="px-4 py-3 border-l sm:border-l-0 a-border-border-secondary">
+        <div class="text-xs a-color-text-tertiary">已禁用账号</div>
+        <div
+          class="text-xl font-600 tabular-nums mt-0.5"
+          :class="pageStats.disabled > 0 ? 'a-color-error' : 'a-color-text-tertiary'"
+        >
+          {{ pageStats.disabled }}
+        </div>
+      </div>
+    </section>
+
+    <!-- 搜索与表格容器 -->
+    <section class="console-panel overflow-hidden">
+      <div class="px-4 py-3 border-b a-border-border-secondary flex flex-wrap items-center gap-2.5">
+        <a-input
+          v-model:value="keyword"
+          placeholder="搜索 UID / 主播 ID / 标题"
+          class="w-full sm:w-72"
+          allow-clear
+          @press-enter="
+            () => {
+              page = 1
+              fetchAccounts()
+            }
+          "
+          @change="
+            () => {
+              if (!keyword) {
+                page = 1
+                fetchAccounts()
+              }
+            }
+          "
+        >
+          <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>
+        </a-input>
+
+        <a-button
+          @click="
+            () => {
+              page = 1
+              fetchAccounts()
+            }
+          "
+        >
+          查询
+        </a-button>
+      </div>
+
       <a-table
         :loading="loading"
         :columns="columns"
         :data-source="items"
         row-key="id"
+        size="middle"
         :pagination="{
           current: page,
           pageSize,
           total,
           showSizeChanger: true,
           showTotal: (t: number) => `共 ${t} 个账号`,
-          onChange: (p: number, ps: number) => { page = p; pageSize = ps; fetchAccounts() },
+          onChange: (p: number, ps: number) => {
+            page = p
+            pageSize = ps
+            fetchAccounts()
+          }
         }"
         :scroll="{ x: 960 }"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'role'">
-            <a-tag :color="record.role === 'admin' ? 'blue' : 'default'">
+          <template v-if="column.key === 'streamer'">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <StreamerAvatar
+                :uid="record.uid"
+                :title="record.streamer?.title || (record.role === 'admin' ? 'A' : record.uid)"
+                :size="34"
+              />
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    v-if="record.streamer"
+                    type="button"
+                    class="font-600 text-sm a-color-primary hover:underline cursor-pointer truncate text-left"
+                    @click="router.push(`/streamers/${record.streamer.id}/songs`)"
+                  >
+                    {{ record.streamer.title }}
+                  </button>
+                  <span v-else class="font-600 text-sm a-color-text">
+                    {{ record.role === 'admin' ? '系统管理员' : '未绑定主播' }}
+                  </span>
+                  <code v-if="record.streamer">/{{ record.streamer.id }}</code>
+                </div>
+                <div class="text-xs a-color-text-tertiary font-mono tabular-nums mt-0.5">UID {{ record.uid }}</div>
+              </div>
+            </div>
+          </template>
+
+          <template v-else-if="column.key === 'role'">
+            <a-tag :color="record.role === 'admin' ? 'blue' : 'default'" class="m-0!">
               {{ record.role === 'admin' ? '管理员' : '主播' }}
             </a-tag>
           </template>
 
           <template v-else-if="column.key === 'status'">
-            <a-space size="small">
-              <a-tag :color="record.status === 'active' ? 'success' : 'error'">
-                {{ record.status === 'active' ? '正常' : '已禁用' }}
-              </a-tag>
-              <a-tag v-if="record.mustChangePassword" color="warning">待改密</a-tag>
+            <a-space :size="6">
+              <a-badge
+                :status="record.status === 'active' ? 'success' : 'error'"
+                :text="record.status === 'active' ? '正常' : '已禁用'"
+              />
+              <a-tag v-if="record.mustChangePassword" color="warning" class="m-0! text-[11px]!">待改密</a-tag>
             </a-space>
           </template>
 
-          <template v-else-if="column.key === 'streamer'">
-            <a-button
-              v-if="record.streamer"
-              type="link"
-              size="small"
-              class="px-0"
-              @click="router.push(`/streamers/${record.streamer.id}/songs`)"
-            >
-              {{ record.streamer.title }} ({{ record.streamer.id }})
-            </a-button>
-            <span v-else class="studio-text-muted">—</span>
-          </template>
-
           <template v-else-if="column.key === 'lastLoginAt'">
-            {{ formatDateTime(record.lastLoginAt) }}
+            <span class="text-xs a-color-text-secondary">
+              <RelativeTime :datetime="record.lastLoginAt" fallback="从未登录" />
+            </span>
           </template>
 
           <template v-else-if="column.key === 'createdAt'">
-            {{ formatDateTime(record.createdAt) }}
+            <a-tooltip :title="formatDateTime(record.createdAt)">
+              <span class="text-xs a-color-text-tertiary tabular-nums">
+                {{ formatDate(record.createdAt) }}
+              </span>
+            </a-tooltip>
           </template>
 
           <template v-else-if="column.key === 'actions'">
-            <a-space size="small">
+            <a-space :size="2">
               <a-popconfirm
                 title="确认重置密码？将生成新的 12 位初始密码并吊销其现有会话。"
                 ok-text="确认重置"
                 cancel-text="取消"
                 @confirm="handleResetPassword(record)"
               >
-                <a-button size="small">重置密码</a-button>
+                <a-button size="small" type="text">
+                  <template #icon><KeyOutlined /></template>
+                  重置密码
+                </a-button>
               </a-popconfirm>
 
-              <a-button size="small" @click="openChangeUid(record)">改 UID</a-button>
+              <a-button size="small" type="text" @click="openChangeUid(record)">
+                <template #icon><IdcardOutlined /></template>
+                改 UID
+              </a-button>
 
               <a-popconfirm
-                :title="record.status === 'active' ? '禁用后该账号将无法登录，已发布页面不受影响。确认禁用？' : '确认重新启用该账号？'"
+                :title="
+                  record.status === 'active'
+                    ? '禁用后该账号将无法登录，已发布页面不受影响。确认禁用？'
+                    : '确认重新启用该账号？'
+                "
                 ok-text="确认"
                 cancel-text="取消"
                 @confirm="handleToggleStatus(record)"
               >
                 <a-button
                   size="small"
+                  type="text"
                   :danger="record.status === 'active'"
                   :disabled="record.id === auth.account?.id"
                 >
@@ -338,37 +451,39 @@ onMounted(() => {
           </template>
         </template>
       </a-table>
-    </a-card>
+    </section>
 
-    <!-- 新建主播（账号 + 空歌单主播同事务） -->
+    <!-- 新建主播 -->
     <a-modal
       v-model:open="createStreamerOpen"
-      title="新建主播（开通账号与歌单）"
+      title="新建主播（开通账号与专属歌单）"
       ok-text="确认开通"
       cancel-text="取消"
       :confirm-loading="creatingStreamer"
+      :width="480"
       @ok="handleCreateStreamer"
     >
-      <a-alert
-        type="info"
-        show-icon
-        title="请先核对主播身份与 B 站 UID 归属；开通后请把初始密码线下告知主播，首登会强制改密。"
-        class="mb-4"
-      />
-      <a-form layout="vertical">
-        <a-form-item label="主播 ID（URL 路径段，小写字母/数字/连字符）" required>
-          <a-input v-model:value="streamerForm.id" placeholder="如 shio、bing（中文请后续配置为别名）" />
-        </a-form-item>
-        <a-form-item label="B 站 UID（登录账号）" required>
-          <a-input v-model:value="streamerForm.uid" inputmode="numeric" placeholder="纯数字 UID" />
-        </a-form-item>
-        <a-form-item label="歌单标题" required>
-          <a-input v-model:value="streamerForm.title" placeholder="如 某某的歌单" />
-        </a-form-item>
-        <a-form-item label="初始密码（可选，留空自动生成 12 位随机密码）">
-          <a-input-password v-model:value="streamerForm.password" placeholder="留空自动生成" />
-        </a-form-item>
-      </a-form>
+      <div class="pt-2 space-y-4">
+        <a-alert
+          type="info"
+          show-icon
+          title="请先核对主播身份与 B 站 UID 归属；开通后把初始密码告知主播，首次登录将强制改密。"
+        />
+        <a-form layout="vertical">
+          <a-form-item label="主播 ID（URL 路径段，小写字母 / 数字 / 连字符）" required>
+            <a-input v-model:value="streamerForm.id" placeholder="如 shio、bing（中文请后续配置为别名）" />
+          </a-form-item>
+          <a-form-item label="B 站 UID（登录标识与头像同步源）" required>
+            <a-input v-model:value="streamerForm.uid" inputmode="numeric" placeholder="纯数字 UID" />
+          </a-form-item>
+          <a-form-item label="歌单标题" required>
+            <a-input v-model:value="streamerForm.title" placeholder="如：某某的歌单" />
+          </a-form-item>
+          <a-form-item label="初始密码（可选，留空自动生成 12 位随机密码）" class="mb-0">
+            <a-input-password v-model:value="streamerForm.password" placeholder="留空自动生成强密码" />
+          </a-form-item>
+        </a-form>
+      </div>
     </a-modal>
 
     <!-- 新建管理员 -->
@@ -378,13 +493,14 @@ onMounted(() => {
       ok-text="确认创建"
       cancel-text="取消"
       :confirm-loading="creatingAdmin"
+      :width="420"
       @ok="handleCreateAdmin"
     >
-      <a-form layout="vertical">
+      <a-form layout="vertical" class="pt-2">
         <a-form-item label="B 站 UID" required>
           <a-input v-model:value="adminForm.uid" inputmode="numeric" placeholder="纯数字 UID" />
         </a-form-item>
-        <a-form-item label="初始密码（可选，留空自动生成 12 位随机密码）">
+        <a-form-item label="初始密码（可选，留空自动生成 12 位随机密码）" class="mb-0">
           <a-input-password v-model:value="adminForm.password" placeholder="留空自动生成" />
         </a-form-item>
       </a-form>
@@ -397,51 +513,47 @@ onMounted(() => {
       ok-text="保存"
       cancel-text="取消"
       :confirm-loading="changeUidModal.saving"
+      :width="400"
       @ok="handleChangeUid"
     >
-      <a-form layout="vertical">
-        <a-form-item label="新 B 站 UID" required>
+      <a-form layout="vertical" class="pt-2">
+        <a-form-item label="新 B 站 UID" required class="mb-0">
           <a-input v-model:value="changeUidModal.uid" inputmode="numeric" />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <!-- 初始密码一次性展示弹窗 -->
-    <a-modal
-      v-model:open="passwordModal.open"
-      :title="passwordModal.title"
-      :footer="null"
-    >
-      <div class="space-y-3 py-2">
+    <!-- 一次性初始密码凭证弹窗 -->
+    <a-modal v-model:open="passwordModal.open" :title="passwordModal.title" :footer="null" :width="460">
+      <div class="pt-2 space-y-4">
         <a-alert
           type="warning"
           show-icon
-          title="初始密码仅此一次显示，关闭弹窗后无法再次查看（忘记只能重新重置）。"
+          title="初始密码仅展示这一次，关闭后无法再次查看；如遗失请通过「重置密码」重新生成。"
         />
-        <div class="studio-subtle rounded-[6px] p-3.5 space-y-2 text-sm">
-          <div v-if="passwordModal.loginHint" class="flex justify-between items-center">
-            <span class="studio-text-secondary">推荐登录账号</span>
+
+        <a-descriptions bordered size="small" :column="1">
+          <a-descriptions-item v-if="passwordModal.loginHint" label="推荐登录账号">
             <code class="font-600">{{ passwordModal.loginHint }}</code>
-          </div>
-          <div class="flex justify-between items-center">
-            <span class="studio-text-secondary">B 站 UID（也可登录）</span>
-            <strong class="font-mono studio-text">{{ passwordModal.uid }}</strong>
-          </div>
-          <div class="flex justify-between items-center">
-            <span class="studio-text-secondary">初始密码</span>
-            <code class="text-base font-600 text-[#1677FF]">{{ passwordModal.password }}</code>
-          </div>
-        </div>
+          </a-descriptions-item>
+          <a-descriptions-item label="B 站 UID">
+            <span class="font-mono font-600 tabular-nums">{{ passwordModal.uid }}</span>
+          </a-descriptions-item>
+          <a-descriptions-item label="一次性初始密码">
+            <code class="text-sm! font-600 a-color-primary!">{{ passwordModal.password }}</code>
+          </a-descriptions-item>
+        </a-descriptions>
+
         <div class="flex justify-end gap-2">
           <a-button
             @click="
               copyText(
-                `${passwordModal.loginHint ? `登录账号: ${passwordModal.loginHint}\n` : ''}B站UID: ${passwordModal.uid}\n初始密码: ${passwordModal.password}`,
+                `${passwordModal.loginHint ? `登录账号: ${passwordModal.loginHint}\n` : ''}B站UID: ${passwordModal.uid}\n初始密码: ${passwordModal.password}`
               )
             "
           >
             <template #icon><CopyOutlined /></template>
-            复制登录信息
+            复制凭证
           </a-button>
           <a-button type="primary" @click="passwordModal.open = false">我已记录</a-button>
         </div>

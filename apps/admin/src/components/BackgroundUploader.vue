@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { DeleteOutlined, InboxOutlined, PictureOutlined } from '@antdv-next/icons'
+import { App, type UploadFile } from 'antdv-next'
 import { ref } from 'vue'
-import { message, type UploadFile } from 'antdv-next'
-import { DeleteOutlined, InboxOutlined } from '@antdv-next/icons'
 import { ApiError, eden, unwrap, uploadFormData } from '../api/client'
 import { loadStreamerDetail, syncStreamerRef, type StreamerDetail } from '../stores/auth'
 import { formatBytes } from '../utils/format'
+import RelativeTime from './RelativeTime.vue'
 
 const props = defineProps<{
   streamerId: string
@@ -15,6 +16,7 @@ const emit = defineEmits<{
   updated: []
 }>()
 
+const { message } = App.useApp()
 const uploading = ref(false)
 const deleting = ref(false)
 
@@ -44,7 +46,7 @@ async function handleBeforeUpload(file: UploadFile) {
       message.info('当前已在使用同一张背景图')
     } else {
       syncStreamerRef(props.streamerId, { dirty: true })
-      message.success('背景图上传并转码成功（记得点击发布同步线上）')
+      message.success('背景图上传并转码成功，请记得点击顶部「发布」同步线上')
     }
     await loadStreamerDetail(props.streamerId).catch(() => {})
     emit('updated')
@@ -62,7 +64,7 @@ async function handleDelete() {
     await unwrap(eden.api.streamers({ id: props.streamerId }).backgrounds.delete())
     syncStreamerRef(props.streamerId, { dirty: true })
     await loadStreamerDetail(props.streamerId).catch(() => {})
-    message.success('当前背景图已移入归档（记得点击发布同步线上）')
+    message.success('当前背景图已移入归档，发布后生效')
     emit('updated')
   } catch (err) {
     message.error(err instanceof ApiError ? err.message : '移除背景图失败')
@@ -74,12 +76,12 @@ async function handleDelete() {
 
 <template>
   <div class="space-y-4">
-    <div v-if="background" class="studio-subtle rounded-[6px] p-4 space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="text-sm studio-text-secondary flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span>原图尺寸：<strong class="studio-text">{{ background.width }} × {{ background.height }}</strong></span>
-          <span>体积：<strong class="studio-text">{{ formatBytes(background.bytes) }}</strong></span>
-          <span>Hash：<code>{{ background.hash.slice(0, 10) }}</code></span>
+    <div v-if="background" class="rounded-[6px] border a-border-border-secondary a-bg-fill-quaternary p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <PictureOutlined class="text-base a-color-primary shrink-0" />
+          <span class="text-sm font-600 a-color-text">当前背景图已就绪</span>
+          <a-tag color="success" class="m-0!">双端 WebP</a-tag>
         </div>
 
         <a-popconfirm
@@ -95,9 +97,26 @@ async function handleDelete() {
         </a-popconfirm>
       </div>
 
-      <p class="text-xs studio-text-muted m-0 break-all">
-        桌面端：<code>{{ background.desktopUrl }}</code> · 移动端：<code>{{ background.mobileUrl }}</code>
-      </p>
+      <a-descriptions size="small" :column="{ xs: 1, sm: 2 }">
+        <a-descriptions-item label="原始分辨率">
+          <span class="tabular-nums">{{ background.width }} × {{ background.height }}</span>
+        </a-descriptions-item>
+        <a-descriptions-item label="原图体积">
+          <span class="tabular-nums">{{ formatBytes(background.bytes) }}</span>
+        </a-descriptions-item>
+        <a-descriptions-item label="内容摘要">
+          <code>{{ background.hash.slice(0, 12) }}</code>
+        </a-descriptions-item>
+        <a-descriptions-item label="上传时间">
+          <RelativeTime :datetime="background.createdAt" />
+        </a-descriptions-item>
+        <a-descriptions-item label="桌面端路径">
+          <code class="break-all">{{ background.desktopUrl }}</code>
+        </a-descriptions-item>
+        <a-descriptions-item label="移动端路径">
+          <code class="break-all">{{ background.mobileUrl }}</code>
+        </a-descriptions-item>
+      </a-descriptions>
     </div>
 
     <a-upload-dragger
@@ -106,13 +125,17 @@ async function handleDelete() {
       :disabled="uploading"
       :before-upload="handleBeforeUpload"
     >
-      <p class="text-3xl text-[#1677FF] mb-2"><InboxOutlined /></p>
-      <p class="text-sm font-500 studio-text m-0">
-        {{ uploading ? '正在上传并生成双端 WebP 优化图...' : '点击或拖拽上传背景图（替换时旧图自动归档）' }}
-      </p>
-      <p class="text-xs studio-text-muted mt-1 mb-0">
-        仅支持 JPEG / PNG / WebP，≤ 5MB，像素 ≤ 4096×4096；自动生成 1080px / 1920px WebP
-      </p>
+      <div class="py-3 space-y-1.5">
+        <div class="text-2xl a-color-primary">
+          <InboxOutlined />
+        </div>
+        <div class="text-sm font-600 a-color-text">
+          {{ uploading ? '正在上传并转码为双端 WebP...' : '点击或拖拽上传背景图' }}
+        </div>
+        <div class="text-xs a-color-text-tertiary">
+          支持 JPEG / PNG / WebP，≤ 5MB，像素 ≤ 4096×4096；替换时旧图自动归档留存
+        </div>
+      </div>
     </a-upload-dragger>
   </div>
 </template>

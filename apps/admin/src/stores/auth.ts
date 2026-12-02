@@ -73,7 +73,7 @@ export const auth = reactive({
   streamers: [] as AuthStreamerRef[],
   current: null as StreamerDetail | null,
   /** 主动点击「修改密码」弹窗开关；首登强制改密由 account.mustChangePassword 自动驱动 */
-  passwordModalOpen: false,
+  passwordModalOpen: false
 })
 
 export function logoutLocal(): void {
@@ -111,7 +111,7 @@ export async function loadMe(): Promise<boolean> {
 
 export async function login(identifier: string, password: string): Promise<void> {
   const data = await unwrap(eden.api.auth.login.post({ identifier, password }), {
-    skipGlobalRedirect: true,
+    skipGlobalRedirect: true
   })
   auth.account = data.account
   auth.streamers = data.streamers
@@ -136,11 +136,8 @@ export async function loadStreamerDetail(id: string): Promise<StreamerDetail> {
   return detail
 }
 
-export function syncStreamerRef(
-  id: string,
-  patch: Partial<{ title: string; dirty: boolean }>,
-): void {
-  const target = auth.streamers.find((s) => s.id === id)
+export function syncStreamerRef(id: string, patch: Partial<{ title: string; dirty: boolean }>): void {
+  const target = auth.streamers.find(s => s.id === id)
   if (target) {
     if (patch.title !== undefined) target.title = patch.title
     if (patch.dirty !== undefined) target.dirty = patch.dirty
@@ -154,5 +151,5 @@ export function syncStreamerRef(
 export function canAccessStreamer(id: string): boolean {
   if (!auth.account) return false
   if (auth.account.role === 'admin') return true
-  return auth.streamers.some((s) => s.id === id.toLowerCase())
+  return auth.streamers.some(s => s.id === id.toLowerCase())
 }

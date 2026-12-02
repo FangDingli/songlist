@@ -1,19 +1,21 @@
 {
   "name": "@songlist/admin",
-  "private": true,
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
-    "typecheck": "vue-tsc --noEmit",
-    "preview": "vite preview"
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@antdv-next/icons": "^1.1.2",
     "@elysiajs/eden": "^1.4.9",
+    "@github/relative-time-element": "^5.5.0",
     "@songlist/shared": "workspace:*",
     "antdv-next": "^1.8.3",
+    "dayjs": "^1.11.23",
     "vue": "^3.5.44",
     "vue-router": "^5.5.3"
   },

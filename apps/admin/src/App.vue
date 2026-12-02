@@ -1,35 +1,44 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { theme } from 'antdv-next'
+import { theme, type ThemeConfig } from 'antdv-next'
 import zhCN from 'antdv-next/locale/zh_CN'
+import { computed } from 'vue'
 import { isDark } from './composables/useTheme'
 
-const themeConfig = computed(() => ({
+/**
+ * 完整保留 Antdv-Next 自带色彩体系（defaultAlgorithm / darkAlgorithm），
+ * 仅在形状与布局维度做与 design.md 一致的克制约定，不覆写内置色板。
+ */
+const themeConfig = computed<ThemeConfig>(() => ({
   algorithm: isDark.value ? theme.darkAlgorithm : theme.defaultAlgorithm,
   token: {
-    colorPrimary: '#1677FF',
     borderRadius: 6,
     borderRadiusLG: 8,
-    borderRadiusSM: 4,
-    ...(isDark.value
-      ? {
-          colorBgLayout: '#000000',
-          colorBgContainer: '#141414',
-          colorBgElevated: '#1F1F1F',
-          colorBorderSecondary: '#303030',
-        }
-      : {
-          colorBgLayout: '#F5F5F5',
-          colorBgContainer: '#FFFFFF',
-          colorBorderSecondary: '#F0F0F0',
-        }),
+    borderRadiusSM: 4
   },
+  components: {
+    Layout: {
+      headerHeight: 56,
+      headerPadding: '0 24px',
+      siderBg: isDark.value ? '#141414' : '#FAFAFA',
+      headerBg: isDark.value ? '#141414' : '#FFFFFF'
+    },
+    Menu: {
+      itemBg: 'transparent',
+      subMenuItemBg: 'transparent',
+      itemBorderRadius: 6,
+      itemHeight: 36,
+      itemMarginInline: 8
+    },
+    Table: {
+      headerBorderRadius: 6
+    }
+  }
 }))
 </script>
 
 <template>
   <a-config-provider :locale="zhCN" :theme="themeConfig">
-    <a-app>
+    <a-app class="min-h-screen">
       <router-view />
     </a-app>
   </a-config-provider>

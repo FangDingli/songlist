@@ -1,166 +1,274 @@
-/* 严格对齐 Antdv-Next design.md：中性灰阶、#1677FF 主色、6px/8px 克制圆角、1px 清晰边界 */
+/*
+ * Songlist Console 扩展样式层
+ *
+ * 设计原则：
+ * 1. 完整保留 Antdv-Next 内置色彩体系（#1677FF / #52C41A / #FAAD14 / #FF4D4F 与三层中性表面），
+ *    不覆写其默认算法与组件基础配色；
+ * 2. 仅新增面向歌单出版业务域的扩展色变量（--studio-*）：暖白工作纸面、工作室深墨、
+ *    B 站珊瑚粉（歌切与直播间）、暖赭金（付费/SC 曲目）、冷静青（快照区分）；
+ * 3. 克制 4/6/8px 圆角、1px 清晰边界、无蓝紫渐变、无卡片悬浮上移、无霓虹模糊光斑。
+ */
+
 :root {
-  --s-canvas: #f5f5f5;
-  --s-surface: #ffffff;
-  --s-surface-subtle: #fafafa;
-  --s-surface-hover: #f5f5f5;
-  --s-sidebar-bg: #ffffff;
-  --s-header-bg: #ffffff;
-  --s-border: #f0f0f0;
-  --s-border-strong: #d9d9d9;
-  --s-text: #1f1f1f;
-  --s-text-secondary: #595959;
-  --s-text-muted: #8c8c8c;
-  --s-brand: #1677ff;
-  --s-brand-soft: #e6f4ff;
-  --s-brand-border: #91caff;
-  --s-code-bg: #f5f5f5;
-  --s-banner-bg: #fffbe6;
-  --s-banner-border: #ffe58f;
-  --s-banner-text: #ad6800;
-  --s-dot-grid: rgba(0, 0, 0, 0.06);
+  /* 与 Antdv-Next defaultAlgorithm 对齐的挂载前兜底面，避免首屏闪烁 */
+  --studio-fallback-layout: #f5f5f5;
+  --studio-fallback-text: #1f1f1f;
+
+  /* 扩展中性色与结构层（新增，不替代 Antdv-Next 内置 token） */
+  --studio-paper: #f7f6f2;
+  --studio-rail: #fafafa;
+  --studio-ink: #1d2129;
+  --studio-grid-line: rgba(0, 0, 0, 0.045);
+
+  /* 扩展业务域语义色：B 站珊瑚粉（歌切 / 直播间外链） */
+  --studio-bilibili: #e84e7a;
+  --studio-bilibili-bg: #fff0f4;
+  --studio-bilibili-border: #ffccd9;
+
+  /* 扩展业务域语义色：暖赭金（付费 / SC 曲目） */
+  --studio-ochre: #b45309;
+  --studio-ochre-bg: #fffbeb;
+  --studio-ochre-border: #fde68a;
+
+  /* 扩展业务域语义色：工作室青（同步与快照次级标识） */
+  --studio-teal: #0f766e;
+  --studio-teal-bg: #f0fdfa;
+  --studio-teal-border: #99f6e4;
+
+  /* 管理员顶部提示条（贴合 Antdv alert-warning 语义） */
+  --studio-admin-bg: #fffbe6;
+  --studio-admin-border: #ffe58f;
+  --studio-admin-text: #ad6800;
+
+  /* 动效时长（与 design.md 同步） */
+  --studio-motion-fast: 0.12s;
+  --studio-motion-mid: 0.2s;
 }
 
 .dark {
-  --s-canvas: #000000;
-  --s-surface: #141414;
-  --s-surface-subtle: #1d1d1d;
-  --s-surface-hover: #262626;
-  --s-sidebar-bg: #141414;
-  --s-header-bg: #141414;
-  --s-border: #303030;
-  --s-border-strong: #424242;
-  --s-text: rgba(255, 255, 255, 0.88);
-  --s-text-secondary: rgba(255, 255, 255, 0.65);
-  --s-text-muted: rgba(255, 255, 255, 0.45);
-  --s-brand: #1677ff;
-  --s-brand-soft: rgba(22, 119, 255, 0.16);
-  --s-brand-border: rgba(22, 119, 255, 0.42);
-  --s-code-bg: #1f1f1f;
-  --s-banner-bg: #2b2111;
-  --s-banner-border: #594214;
-  --s-banner-text: #ffd666;
-  --s-dot-grid: rgba(255, 255, 255, 0.07);
+  --studio-fallback-layout: #000000;
+  --studio-fallback-text: rgba(255, 255, 255, 0.85);
+
+  --studio-paper: #111110;
+  --studio-rail: #141414;
+  --studio-ink: #e6e8ec;
+  --studio-grid-line: rgba(255, 255, 255, 0.045);
+
+  --studio-bilibili: #ff85a8;
+  --studio-bilibili-bg: rgba(251, 114, 153, 0.14);
+  --studio-bilibili-border: rgba(251, 114, 153, 0.32);
+
+  --studio-ochre: #fcd34d;
+  --studio-ochre-bg: rgba(217, 119, 6, 0.15);
+  --studio-ochre-border: rgba(245, 158, 11, 0.32);
+
+  --studio-teal: #5eead4;
+  --studio-teal-bg: rgba(20, 184, 166, 0.14);
+  --studio-teal-border: rgba(45, 212, 191, 0.3);
+
+  --studio-admin-bg: #2b2111;
+  --studio-admin-border: #594214;
+  --studio-admin-text: #ffd666;
+}
+
+/* 零优先级重置，补齐 UnoCSS preflight 对 button 与 border-style 的缺失而不影响 Antdv 组件 */
+:where(*, *::before, *::after) {
+  border-width: 0;
+  border-style: solid;
+  border-color: var(--ant-color-border-secondary, #f0f0f0);
+}
+
+:where(button) {
+  padding: 0;
+  background-color: transparent;
 }
 
 html,
 body {
-  background-color: var(--s-canvas);
-  color: var(--s-text);
+  margin: 0;
+  background-color: var(--studio-fallback-layout);
+  color: var(--studio-fallback-text);
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-    'Noto Color Emoji';
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans', sans-serif;
+  font-size: 14px;
+  line-height: 22px;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.85em;
-  background-color: var(--s-code-bg);
-  border: 1px solid var(--s-border);
-  color: var(--s-text);
-  padding: 0.08em 0.4em;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  background-color: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  color: var(--ant-color-text, #1f1f1f);
+  padding: 1px 6px;
   border-radius: 4px;
-}
-
-.studio-shell {
-  background-color: var(--s-canvas);
-  color: var(--s-text);
-}
-
-.studio-sidebar {
-  background-color: var(--s-sidebar-bg) !important;
-  border-right: 1px solid var(--s-border);
-}
-
-.studio-header {
-  background-color: var(--s-header-bg) !important;
-  border-bottom: 1px solid var(--s-border);
-}
-
-/* Ant Design 8px 容器：清晰 1px 线框，不做厚重投影与悬浮漂移 */
-.studio-surface {
-  background-color: var(--s-surface);
-  border: 1px solid var(--s-border);
-  border-radius: 8px;
-}
-
-.studio-subtle {
-  background-color: var(--s-surface-subtle);
-  border: 1px solid var(--s-border);
-}
-
-/* 交互卡片：仅做克制的边框与底色呼应，拒绝 AI 常见上浮动画 */
-.studio-card-interactive {
-  transition: border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.studio-card-interactive:hover {
-  border-color: var(--s-border-strong);
-}
-
-.studio-text {
-  color: var(--s-text);
-}
-
-.studio-text-secondary {
-  color: var(--s-text-secondary);
-}
-
-.studio-text-muted {
-  color: var(--s-text-muted);
-}
-
-.studio-border {
-  border-color: var(--s-border);
-}
-
-.studio-border-strong {
-  border-color: var(--s-border-strong);
-}
-
-.studio-admin-banner {
-  background-color: var(--s-banner-bg);
-  border-bottom: 1px solid var(--s-banner-border);
-  color: var(--s-banner-text);
-}
-
-/* 登录页轻微建筑感点阵底纹（中性灰，无渐变光晕） */
-.login-grid-bg {
-  background-color: var(--s-canvas);
-  background-image: radial-gradient(var(--s-dot-grid) 1px, transparent 1px);
-  background-size: 20px 20px;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* 筛选标签栏自定义选中态（紧凑 Ant Design 风格） */
-.tag-chip {
+/* 工程制图感背景细网格（仅用于登录页左侧展示面，无渐变光晕） */
+.studio-drafting-bg {
+  background-color: var(--studio-paper);
+  background-image:
+    linear-gradient(to right, var(--studio-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--studio-grid-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* 通用 8px 内容表面：1px 清晰边框，严守扁平优先 */
+.console-panel {
+  background-color: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+}
+
+/* 交互卡片：仅做边界色收敛反馈，严禁 hover 上浮动画 */
+.console-panel-interactive {
+  background-color: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  transition:
+    border-color var(--studio-motion-fast) ease,
+    background-color var(--studio-motion-fast) ease;
+}
+
+.console-panel-interactive:hover {
+  border-color: var(--ant-color-border);
+}
+
+/* 页面眉标（极克制的小号大写索引，增加编辑排版节奏） */
+.console-eyebrow {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ant-color-text-tertiary);
+}
+
+/* 筛选标签按钮（对齐 design.md Tag 4px 圆角与主色浅底选中态） */
+.filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 10px;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid var(--ant-color-border);
+  background-color: var(--ant-color-bg-container);
+  color: var(--ant-color-text-secondary);
   font-size: 12px;
   line-height: 20px;
-  border-radius: 4px;
-  border: 1px solid var(--s-border-strong);
-  background-color: var(--s-surface);
-  color: var(--s-text-secondary);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    color var(--studio-motion-fast) ease,
+    border-color var(--studio-motion-fast) ease,
+    background-color var(--studio-motion-fast) ease;
 }
 
-.tag-chip:hover {
-  color: var(--s-brand);
-  border-color: var(--s-brand-border);
+.filter-chip:hover {
+  color: var(--ant-color-primary);
+  border-color: var(--ant-color-primary-border-hover);
 }
 
-.tag-chip-active {
-  color: var(--s-brand);
-  background-color: var(--s-brand-soft);
-  border-color: var(--s-brand);
-  font-weight: 500;
+.filter-chip-active {
+  color: var(--ant-color-primary);
+  background-color: var(--ant-color-primary-bg);
+  border-color: var(--ant-color-primary);
+  font-weight: 600;
+}
+
+.filter-chip-count {
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-chip-active .filter-chip-count {
+  color: var(--ant-color-primary);
+}
+
+/* B 站歌切/直播间微标签 */
+.bili-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--studio-bilibili);
+  background-color: var(--studio-bilibili-bg);
+  border: 1px solid var(--studio-bilibili-border);
+  text-decoration: none;
+  transition: opacity var(--studio-motion-fast) ease;
+}
+
+.bili-chip:hover {
+  opacity: 0.85;
+  color: var(--studio-bilibili);
+}
+
+/* 付费 / SC 徽标 */
+.paid-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--studio-ochre);
+  background-color: var(--studio-ochre-bg);
+  border: 1px solid var(--studio-ochre-border);
+}
+
+/* 管理员顶部横幅 */
+.admin-banner {
+  background-color: var(--studio-admin-bg);
+  border-bottom: 1px solid var(--studio-admin-border);
+  color: var(--studio-admin-text);
+}
+
+/* 路由切换：克制的 150ms 淡入淡出，无夸张位移 */
+.route-fade-enter-active,
+.route-fade-leave-active {
+  transition: opacity 0.14s ease;
+}
+
+.route-fade-enter-from,
+.route-fade-leave-to {
+  opacity: 0;
+}
+
+/* relative-time 自定义元素排版对齐 */
+relative-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 轻量化细滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.18));
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ant-color-fill, rgba(0, 0, 0, 0.28));
 }

@@ -35,7 +35,7 @@ export class ApiError extends Error {
     public readonly status: number,
     message: string,
     public readonly details?: unknown,
-    fieldErrors: Record<string, string> = {},
+    fieldErrors: Record<string, string> = {}
   ) {
     super(message)
     this.name = 'ApiError'
@@ -63,7 +63,7 @@ const authedFetcher = ((input: Parameters<typeof fetch>[0], init?: Parameters<ty
   return fetch(input, {
     ...init,
     headers,
-    credentials: 'include',
+    credentials: 'include'
   })
 }) as typeof fetch
 
@@ -73,7 +73,7 @@ const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http:/
  * 端到端类型安全的 Eden treaty 客户端（不引入任何服务端运行时代码）。
  */
 export const eden = treaty<App>(baseUrl, {
-  fetcher: authedFetcher,
+  fetcher: authedFetcher
 })
 
 function extractFieldErrors(details: unknown): {
@@ -158,7 +158,7 @@ function handleErrorAndThrow(err: ApiError, skipGlobalRedirect = false): never {
 /** 统一解包 Eden treaty 响应：非 2xx 抛 ApiError 并触发 401/改密拦截 */
 export async function unwrap<T>(
   promise: Promise<{ data: T; error: { status: unknown; value: unknown } | null }>,
-  opts: { skipGlobalRedirect?: boolean } = {},
+  opts: { skipGlobalRedirect?: boolean } = {}
 ): Promise<Exclude<T, null>> {
   let res: { data: T; error: { status: unknown; value: unknown } | null }
   try {
@@ -188,7 +188,7 @@ export async function uploadFormData<T>(path: string, formData: FormData): Promi
       method: 'POST',
       headers,
       body: formData,
-      credentials: 'include',
+      credentials: 'include'
     })
   } catch {
     throw new ApiError('NETWORK_ERROR', 0, '网络异常，请重试')

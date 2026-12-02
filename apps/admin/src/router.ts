@@ -6,12 +6,7 @@ import { auth, canAccessStreamer, getDefaultHomePath, loadMe, logoutLocal } from
 export function sanitizeNextPath(raw: unknown): string {
   if (typeof raw !== 'string') return getDefaultHomePath()
   const trimmed = raw.trim()
-  if (
-    !trimmed.startsWith('/')
-    || trimmed.startsWith('//')
-    || trimmed.startsWith('/login')
-    || trimmed === '/'
-  ) {
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/login') || trimmed === '/') {
     return getDefaultHomePath()
   }
   return trimmed
@@ -24,7 +19,7 @@ export const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('./pages/LoginPage.vue'),
-      meta: { public: true },
+      meta: { public: true }
     },
     {
       path: '/',
@@ -34,54 +29,54 @@ export const router = createRouter({
           path: '',
           name: 'dashboard',
           component: () => import('./pages/DashboardPage.vue'),
-          meta: { title: '主播总览' },
+          meta: { title: '主播总览' }
         },
         {
           path: 'streamers/:id',
-          redirect: (to) => `/streamers/${String(to.params.id ?? '').toLowerCase()}/songs`,
+          redirect: to => `/streamers/${String(to.params.id ?? '').toLowerCase()}/songs`
         },
         {
           path: 'streamers/:id/songs',
           name: 'streamer-songs',
           component: () => import('./pages/SongsPage.vue'),
-          meta: { title: '歌曲管理' },
+          meta: { title: '歌曲管理' }
         },
         {
           path: 'streamers/:id/settings',
           name: 'streamer-settings',
           component: () => import('./pages/SettingsPage.vue'),
-          meta: { title: '站点配置' },
+          meta: { title: '站点配置' }
         },
         {
           path: 'streamers/:id/backups',
           name: 'streamer-backups',
           component: () => import('./pages/BackupsPage.vue'),
-          meta: { title: '歌曲备份' },
+          meta: { title: '歌曲备份' }
         },
         {
           path: 'admin/accounts',
           name: 'admin-accounts',
           component: () => import('./pages/admin/AccountsPage.vue'),
-          meta: { requiresAdmin: true, title: '账号管理' },
+          meta: { requiresAdmin: true, title: '账号管理' }
         },
         {
           path: 'admin/audit',
           name: 'admin-audit',
           component: () => import('./pages/admin/AuditPage.vue'),
-          meta: { requiresAdmin: true, title: '审计日志' },
-        },
-      ],
+          meta: { requiresAdmin: true, title: '审计日志' }
+        }
+      ]
     },
     {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('./pages/NotFoundPage.vue'),
-      meta: { public: true },
-    },
-  ],
+      meta: { public: true }
+    }
+  ]
 })
 
-router.beforeEach(async (to) => {
+router.beforeEach(async to => {
   if (!auth.loaded) {
     await loadMe()
   }
@@ -114,7 +109,7 @@ router.beforeEach(async (to) => {
   return true
 })
 
-registerAuthFailureHandler((err) => {
+registerAuthFailureHandler(err => {
   if (err.status === 401) {
     logoutLocal()
     const current = router.currentRoute.value

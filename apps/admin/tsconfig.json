@@ -6,11 +6,5 @@
     "jsx": "preserve",
     "types": ["vite/client", "antdv-next/global"]
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.d.ts",
-    "src/**/*.vue",
-    "uno.config.ts",
-    "vite.config.ts"
-  ]
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "uno.config.ts", "vite.config.ts"]
 }
