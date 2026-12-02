@@ -4,16 +4,23 @@ import zhCN from 'antdv-next/locale/zh_CN'
 import { computed } from 'vue'
 import { isDark } from './composables/useTheme'
 
+const FONT_SANS =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, 'Noto Sans', sans-serif"
+const FONT_MONO =
+  "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', monospace"
+
 /**
  * 完整保留 Antdv-Next 自带色彩体系（defaultAlgorithm / darkAlgorithm），
- * 仅在形状与布局维度做与 design.md 一致的克制约定，不覆写内置色板。
+ * 仅在形状、中英文字体栈与布局维度做克制约定，不覆写内置色板。
  */
 const themeConfig = computed<ThemeConfig>(() => ({
   algorithm: isDark.value ? theme.darkAlgorithm : theme.defaultAlgorithm,
   token: {
     borderRadius: 6,
     borderRadiusLG: 8,
-    borderRadiusSM: 4
+    borderRadiusSM: 4,
+    fontFamily: FONT_SANS,
+    fontFamilyCode: FONT_MONO
   },
   components: {
     Layout: {

@@ -1,5 +1,5 @@
-import 'virtual:uno.css'
 import 'antdv-next/dist/reset.css'
+import 'virtual:uno.css'
 import '@github/relative-time-element'
 import './styles/theme.css'
 import './composables/useTheme'

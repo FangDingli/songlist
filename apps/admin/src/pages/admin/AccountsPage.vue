@@ -235,13 +235,9 @@ onMounted(() => {
         <div class="console-eyebrow">ACCOUNTS & ACCESS</div>
         <h1 class="text-xl font-600 a-color-text mt-1 mb-0">账号管理</h1>
         <p class="text-xs a-color-text-secondary mt-1 mb-0">
-          账号只禁用不硬删；主播可用
-          <code>主播 ID</code>
-          或
-          <code>B 站 UID</code>
-          登录，管理员支持
+          账号只禁用不硬删；主播可用主播 ID 或 B 站 UID 登录，管理员可用
           <code>admin</code>
-          。
+          账号登录。
         </p>
       </div>
 

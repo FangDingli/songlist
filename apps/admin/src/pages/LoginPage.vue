@@ -247,15 +247,9 @@ onBeforeUnmount(() => {
           <div class="console-eyebrow mb-1.5">{{ greetingText }} · SIGN IN</div>
           <h2 class="text-2xl font-600 a-color-text m-0 tracking-tight">登录歌单管理台</h2>
           <p class="text-xs a-color-text-secondary mt-2 mb-0 leading-relaxed">
-            支持使用
-            <code>主播 ID</code>
-            （如
-            <code>shio</code>
-            ）、
-            <code>B 站 UID</code>
-            或管理员
+            支持使用主播 ID、B 站 UID 或管理员
             <code>admin</code>
-            登录，不区分大小写。
+            账号登录，不区分大小写。
           </p>
         </div>
 

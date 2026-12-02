@@ -43,6 +43,14 @@
   /* 动效时长（与 design.md 同步） */
   --studio-motion-fast: 0.12s;
   --studio-motion-mid: 0.2s;
+
+  /* 统一中英文无衬线与等宽字体栈（在 monospace 前补齐中文无衬线回退，避免 Windows 落入宋体/等宽错位字体） */
+  --studio-font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --studio-font-mono:
+    'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    monospace;
 }
 
 .dark {
@@ -83,28 +91,39 @@
   background-color: transparent;
 }
 
-html,
-body {
-  margin: 0;
+/* 保持 html 根字号为标准 16px，确保 UnoCSS 所有 rem 尺寸与间距严格按 4px 栅格生效 */
+html {
   background-color: var(--studio-fallback-layout);
   color: var(--studio-fallback-text);
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', 'Noto Sans', sans-serif;
-  font-size: 14px;
-  line-height: 22px;
+  font-family: var(--studio-font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+body {
+  margin: 0;
+  background-color: var(--studio-fallback-layout);
+  color: var(--studio-fallback-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+pre,
+kbd,
+samp {
+  font-family: var(--studio-font-mono);
+}
+
+/* 行内代码按父字号等比微缩并限制最小 11px，复用中英安全等宽字体栈 */
 code {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
-  font-size: 12px;
-  line-height: 18px;
+  font-family: var(--studio-font-mono);
+  font-size: max(11px, 0.88em);
+  line-height: 1.45;
   background-color: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.04));
   border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
   color: var(--ant-color-text, #1f1f1f);
-  padding: 1px 6px;
+  padding: 0.08em 0.42em;
   border-radius: 4px;
 }
 
@@ -144,7 +163,7 @@ code {
 
 /* 页面眉标（极克制的小号大写索引，增加编辑排版节奏） */
 .console-eyebrow {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+  font-family: var(--studio-font-mono);
   font-size: 11px;
   line-height: 16px;
   font-weight: 600;
@@ -153,7 +172,7 @@ code {
   color: var(--ant-color-text-tertiary);
 }
 
-/* 筛选标签按钮（对齐 design.md Tag 4px 圆角与主色浅底选中态） */
+/* 筛选标签按钮（对齐 design.md Tag 4px 圆角与主色浅底选中态，继承统一无衬线字体栈） */
 .filter-chip {
   display: inline-flex;
   align-items: center;
@@ -164,8 +183,9 @@ code {
   border: 1px solid var(--ant-color-border);
   background-color: var(--ant-color-bg-container);
   color: var(--ant-color-text-secondary);
+  font-family: inherit;
   font-size: 12px;
-  line-height: 20px;
+  line-height: 1;
   cursor: pointer;
   transition:
     color var(--studio-motion-fast) ease,

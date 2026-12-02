@@ -10,6 +10,10 @@ export default defineConfig({
   theme: {
     colors: {
       white: '#ffffff'
+    },
+    fontFamily: {
+      sans: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, 'Noto Sans', sans-serif",
+      mono: "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', monospace"
     }
   }
 })
