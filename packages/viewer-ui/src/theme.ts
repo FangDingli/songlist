@@ -5,7 +5,7 @@ type Rgb = [number, number, number]
 const HEX_RE = /^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 const WHITE: Rgb = [255, 255, 255]
 const BLACK: Rgb = [0, 0, 0]
-const DARK_CARD: Rgb = [22, 27, 38] // #161B26
+const DARK_CARD: Rgb = [21, 26, 42] // 深邃靛蓝夜色玻璃底
 
 function hexToRgb(hex: string): Rgb {
   const h = hex.replace('#', '').trim()
@@ -30,6 +30,16 @@ function roundRgb(rgb: Rgb): Rgb {
 
 function triplet(rgb: Rgb): string {
   return roundRgb(rgb).join(' ')
+}
+
+function rgbToHex(rgb: Rgb): string {
+  return (
+    '#' +
+    roundRgb(rgb)
+      .map(c => Math.max(0, Math.min(255, c)).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  )
 }
 
 function mix(a: Rgb, b: Rgb, t: number): Rgb {
@@ -70,16 +80,6 @@ function mixUntilContrast(brand: Rgb, target: Rgb, bgs: Rgb[], min = 4.5): Rgb {
   return best
 }
 
-function rgbToHex(rgb: Rgb): string {
-  return (
-    '#' +
-    roundRgb(rgb)
-      .map(c => Math.max(0, Math.min(255, c)).toString(16).padStart(2, '0'))
-      .join('')
-      .toUpperCase()
-  )
-}
-
 export interface ViewerThemeComputed {
   vars: Record<string, string>
   themeColor: string
@@ -95,7 +95,7 @@ export interface ViewerThemeComputed {
 
 /**
  * 观众端统一主题色派生算法（供真实观众站、全页预览、站点配置与歌曲编辑内嵌预览共用）。
- * 保证 WCAG AA（≥ 4.5:1）可读性，同时输出兼容旧版 tokens.css 的 --brand/--bg-base 变量。
+ * 保证 WCAG AA（≥ 4.5:1）文字可读性，同时营造通透柔和的柔光磨砂氛围。
  */
 export function computeViewerTheme(
   theme: string | null | undefined,
@@ -103,20 +103,21 @@ export function computeViewerTheme(
   forced = false
 ): ViewerThemeComputed {
   const seed = theme && HEX_RE.test(theme.trim()) ? theme.trim() : DEFAULT_THEME
-  // 无论是否强制原色，可读文字与页面底色都基于适合性微调后的种子色派生；
+  // 无论是否强制原色，可读文字与氛围底色都基于适合性微调后的种子色派生；
   // 未开启 forced 时，品牌主色本身也使用微调色，开启 forced 后保留用户原色作为主色。
   const adjusted = hexToRgb(deriveSeed(seed))
   const brand = forced ? hexToRgb(seed) : adjusted
 
   const cardBg = dark ? DARK_CARD : WHITE
-  const softBg = roundRgb(mix(cardBg, brand, 0.12))
+  const softBg = roundRgb(mix(cardBg, brand, 0.14))
   const strong = dark
     ? mixUntilContrast(adjusted, WHITE, [cardBg, softBg], 4.5)
     : mixUntilContrast(adjusted, BLACK, [cardBg, softBg], 4.5)
 
   const onBrandBg = mixUntilContrast(brand, BLACK, [WHITE], 4.5)
-  const bgBase = dark ? mix(adjusted, [11, 14, 20], 0.91) : mix(adjusted, [248, 250, 253], 0.92)
-  const bgScrim = dark ? mix(adjusted, [10, 13, 20], 0.93) : mix(adjusted, [246, 249, 253], 0.91)
+  // 亮色底保留柔和梦幻的主题染色（与纯白玻璃卡片拉开清透层次）；暗色底取深邃微染夜空蓝黑
+  const bgBase = dark ? mix(adjusted, [10, 14, 24], 0.9) : mix(adjusted, [242, 246, 254], 0.87)
+  const bgScrim = dark ? mix(adjusted, [8, 12, 22], 0.92) : mix(adjusted, [244, 247, 255], 0.88)
 
   const brandTriplet = triplet(brand)
   const strongTriplet = triplet(strong)
@@ -127,26 +128,32 @@ export function computeViewerTheme(
   const bgScrimTriplet = triplet(bgScrim)
 
   const vars: Record<string, string> = {
-    /* 新版共享观众端变量 */
+    /* 新版观众端通透玻璃视觉变量 */
     '--v-brand': brandTriplet,
     '--v-brand-strong': strongTriplet,
     '--v-on-brand': onBrandTriplet,
     '--v-on-brand-bg': onBrandBgTriplet,
     '--v-bg-base': bgBaseTriplet,
     '--v-bg-card': bgCardTriplet,
-    '--v-bg-subtle': dark ? '30 36 51' : '244 246 249',
+    '--v-bg-subtle': dark ? '30 37 56' : '241 245 251',
     '--v-bg-scrim': bgScrimTriplet,
-    '--v-bg-scrim-a': dark ? '0.68' : '0.62',
-    '--v-text-primary': dark ? '230 234 240' : '29 33 41',
-    '--v-text-secondary': dark ? '156 165 180' : '92 100 112',
-    '--v-text-tertiary': dark ? '112 122 138' : '138 146 160',
-    '--v-border': dark ? '45 53 70' : '226 230 236',
-    '--v-paid-fg': dark ? '#FCD34D' : '#B45309',
-    '--v-paid-bg': dark ? 'rgba(217, 119, 6, 0.16)' : '#FFFBEB',
-    '--v-paid-border': dark ? 'rgba(245, 158, 11, 0.36)' : '#FDE68A',
-    '--v-bili-fg': dark ? '#FF85A8' : '#E84E7A',
-    '--v-bili-bg': dark ? 'rgba(251, 114, 153, 0.16)' : '#FFF0F4',
-    '--v-bili-border': dark ? 'rgba(251, 114, 153, 0.36)' : '#FFCCD9',
+    '--v-bg-scrim-a': dark ? '0.52' : '0.40',
+    '--v-panel-alpha': dark ? '0.84' : '0.88',
+    '--v-card-alpha': dark ? '0.86' : '0.92',
+    '--v-glass-border': dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.82)',
+    '--v-glass-highlight': dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.92)',
+    '--v-card-border': dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.88)',
+    '--v-text-primary': dark ? '236 240 248' : '26 32 44',
+    '--v-text-secondary': dark ? '164 174 192' : '90 100 118',
+    '--v-text-tertiary': dark ? '118 129 148' : '136 146 164',
+    '--v-border': dark ? '54 63 86' : '220 227 238',
+    '--v-paid-ring': dark ? '251 146 60' : '244 63 94',
+    '--v-paid-fg': dark ? '#FDE68A' : '#E11D48',
+    '--v-paid-bg': dark ? 'rgba(251, 146, 60, 0.18)' : 'rgba(244, 63, 94, 0.10)',
+    '--v-paid-border': dark ? 'rgba(251, 191, 36, 0.34)' : 'rgba(244, 63, 94, 0.24)',
+    '--v-bili-fg': dark ? '#FF94B4' : '#EC4899',
+    '--v-bili-bg': dark ? 'rgba(251, 114, 153, 0.18)' : 'rgba(251, 114, 153, 0.12)',
+    '--v-bili-border': dark ? 'rgba(251, 114, 153, 0.34)' : 'rgba(251, 114, 153, 0.24)',
 
     /* 同步旧版 tokens.css 语义变量，保证 QrModal / SonglistImageModal / LandingPage 兼容 */
     '--brand': brandTriplet,

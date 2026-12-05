@@ -195,10 +195,12 @@ async function handleOk() {
     <div class="pt-2 space-y-4">
       <!-- 复用 @songlist/viewer-ui 真实 ViewerSongCard，与观众端线上渲染保持 100% 一致 -->
       <div
-        class="rounded-[8px] border a-border-border-secondary p-3.5 transition-colors"
+        class="rounded-[16px] border a-border-border-secondary p-4 transition-colors"
         :style="{
           ...previewTheme.vars,
-          backgroundColor: previewTheme.bgBase
+          backgroundColor: previewTheme.bgBase,
+          backgroundImage:
+            'radial-gradient(240px circle at 12% 12%, rgb(var(--v-brand) / 0.16), transparent 72%), radial-gradient(220px circle at 92% 92%, rgb(var(--v-brand) / 0.12), transparent 72%)'
         }"
       >
         <div class="flex items-center justify-between text-[11px] mb-2.5" style="color: rgb(var(--v-text-tertiary))">

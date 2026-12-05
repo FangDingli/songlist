@@ -553,47 +553,65 @@ onBeforeUnmount(() => {
                 color: previewDark ? '#E8ECF2' : '#181C24'
               }"
             >
-              <!-- 如已上传背景图，呈现与观众页一致的柔化背景层 -->
+              <!-- 如已上传背景图，呈现与观众页一致的通透壁纸+轻柔遮罩；无壁纸时渲染柔和主题光晕 -->
               <div
                 v-if="previewBgUrl"
-                class="pointer-events-none absolute inset-0 bg-cover bg-center opacity-22"
+                class="pointer-events-none absolute inset-0 bg-cover bg-center opacity-50"
                 :style="{ backgroundImage: `url(&quot;${previewBgUrl}&quot;)` }"
               />
-
-              <!-- 主播头卡（同步 ViewerSonglistPage 唱片环头像 + 跳转徽章） -->
               <div
-                class="relative z-10 rounded-[12px] p-3.5 flex items-center gap-3 backdrop-blur-md"
+                v-else
+                class="pointer-events-none absolute inset-0"
                 :style="{
-                  backgroundColor: 'rgb(var(--v-bg-card) / 0.94)',
-                  border: '1px solid rgb(var(--v-border))'
+                  backgroundImage:
+                    'radial-gradient(280px circle at 10% 10%, rgb(var(--v-brand) / 0.18), transparent 70%), radial-gradient(240px circle at 92% 92%, rgb(var(--v-brand) / 0.14), transparent 70%)'
+                }"
+              />
+
+              <!-- 主播头卡（同步 ViewerSonglistPage 大圆角磨砂玻璃 + 唱片环头像 + 胶囊徽章） -->
+              <div
+                class="relative z-10 rounded-[20px] p-4 flex items-center gap-3.5 backdrop-blur-xl"
+                :style="{
+                  backgroundColor: 'rgb(var(--v-bg-card) / 0.84)',
+                  border: '1px solid var(--v-glass-border)',
+                  boxShadow: '0 10px 26px -8px rgb(var(--v-brand) / 0.16)'
                 }"
               >
-                <div class="rounded-full p-2px shrink-0" :style="{ border: '2px solid rgb(var(--v-brand))' }">
+                <div
+                  class="rounded-full p-2.5px shrink-0"
+                  :style="{
+                    border: '2.5px solid rgb(var(--v-brand) / 0.45)',
+                    boxShadow: '0 0 18px rgb(var(--v-brand) / 0.22)'
+                  }"
+                >
                   <ViewerAvatar
                     :uid="previewMeta.uid"
                     :avatar="previewMeta.avatar"
                     :avatarManual="previewMeta.avatarManual"
-                    :size="44"
+                    :size="48"
                   />
                 </div>
                 <div class="min-w-0 flex-1">
-                  <div class="font-600 text-sm truncate" style="color: rgb(var(--v-text-primary))">
+                  <div class="font-700 text-sm truncate" style="color: rgb(var(--v-text-primary))">
                     {{ previewMeta.title }}
                   </div>
                   <div class="text-xs truncate mt-0.5" style="color: rgb(var(--v-text-secondary))">
                     {{ previewMeta.subtitle }}
                   </div>
-                  <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                  <div class="mt-2 flex items-center gap-1.5 flex-wrap">
                     <span
                       v-if="resolvedAvatarTarget"
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10px] font-600 text-white"
-                      :style="{ backgroundColor: viewerTheme.onBrandBg }"
+                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-700 text-white"
+                      :style="{
+                        backgroundColor: viewerTheme.onBrandBg,
+                        boxShadow: '0 3px 10px -2px rgb(var(--v-brand) / 0.38)'
+                      }"
                     >
                       <span>点击头像 → {{ resolvedAvatarTarget.label }}</span>
                     </span>
                     <span
-                      class="text-[10px] px-1.5 py-0.5 rounded-[4px] font-600"
-                      style="background: rgb(var(--v-brand) / 0.12); color: rgb(var(--v-brand-strong))"
+                      class="text-[10px] px-2 py-0.5 rounded-full font-700"
+                      style="background: rgb(var(--v-brand) / 0.13); color: rgb(var(--v-brand-strong))"
                     >
                       手机 {{ form.mobileCols }} 列
                     </span>
@@ -602,7 +620,7 @@ onBeforeUnmount(() => {
               </div>
 
               <!-- 真实 ViewerSongCard 预览网格 -->
-              <div class="relative z-10 grid gap-2.5" :class="form.mobileCols === 2 ? 'grid-cols-2' : 'grid-cols-1'">
+              <div class="relative z-10 grid gap-3" :class="form.mobileCols === 2 ? 'grid-cols-2' : 'grid-cols-1'">
                 <ViewerSongCard
                   v-for="(s, idx) in PREVIEW_SONGS"
                   :key="s.id"
@@ -618,19 +636,19 @@ onBeforeUnmount(() => {
 
               <!-- 实时口令展示条 -->
               <div
-                class="relative z-10 rounded-[8px] px-3 py-2 text-xs flex items-center justify-between gap-2 border border-dashed"
+                class="relative z-10 rounded-full px-3.5 py-2 text-xs flex items-center justify-between gap-2 backdrop-blur-md"
                 :style="{
-                  backgroundColor: 'rgb(var(--v-bg-card) / 0.94)',
-                  borderColor: 'rgb(var(--v-brand) / 0.5)'
+                  backgroundColor: 'rgb(var(--v-bg-card) / 0.86)',
+                  border: '1px solid rgb(var(--v-brand) / 0.28)'
                 }"
               >
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <CopyOutlined class="opacity-60 shrink-0" />
+                  <CopyOutlined class="opacity-65 shrink-0" />
                   <span class="font-mono truncate">{{ previewCommand }}</span>
                 </div>
                 <span
-                  class="text-[11px] font-600 shrink-0"
-                  :style="{ color: previewToastVisible ? '#52C41A' : viewerTheme.brandStrong }"
+                  class="text-[11px] font-700 shrink-0"
+                  :style="{ color: previewToastVisible ? '#10B981' : viewerTheme.brandStrong }"
                 >
                   {{ previewToastVisible ? '已模拟复制' : '实时口令' }}
                 </span>

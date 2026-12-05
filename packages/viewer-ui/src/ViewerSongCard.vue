@@ -7,7 +7,7 @@ const props = withDefaults(
     song: ViewerSong
     /** 当前列表展示序号（从 1 起） */
     no: number
-    /** 暗黑模式（用于曲风标签适配亮/暗双套配色） */
+    /** 暗黑模式（用于曲风标签适配亮/暗双套柔和色板） */
     dark?: boolean
     /** 卡片实际宽度（px，由虚拟滚动网格算出，0 表示首帧尚未测量） */
     cardWidth?: number
@@ -59,27 +59,27 @@ function handleOrder() {
   emit('order', props.song)
 }
 
-/** 亮/暗双套 Ant Design 风格柔和标签色板 */
+/** 亮/暗双套清透柔粉彩标签色板 */
 const LIGHT_TAG_PALETTE = [
-  { bg: '#E6F4FF', fg: '#0958D9', bd: '#BAE0FF' },
-  { bg: '#F9F0FF', fg: '#531DAB', bd: '#EFDBFF' },
-  { bg: '#E6FFFB', fg: '#08979C', bd: '#B5F5EC' },
-  { bg: '#F6FFED', fg: '#389E0D', bd: '#D9F7BE' },
-  { bg: '#FFF0F6', fg: '#C41D7F', bd: '#FFADD2' },
-  { bg: '#FFF7E6', fg: '#D46B08', bd: '#FFD591' },
-  { bg: '#F0F5FF', fg: '#1D39C4', bd: '#D6E4FF' },
-  { bg: '#FCFFE6', fg: '#5B8C00', bd: '#EAFF8F' }
+  { bg: 'rgba(22, 119, 255, 0.10)', fg: '#0958D9' },
+  { bg: 'rgba(139, 92, 246, 0.11)', fg: '#6D28D9' },
+  { bg: 'rgba(6, 182, 212, 0.11)', fg: '#0E7490' },
+  { bg: 'rgba(16, 185, 129, 0.11)', fg: '#047857' },
+  { bg: 'rgba(236, 72, 153, 0.11)', fg: '#BE185D' },
+  { bg: 'rgba(249, 115, 22, 0.11)', fg: '#C2410C' },
+  { bg: 'rgba(79, 70, 229, 0.10)', fg: '#3730A3' },
+  { bg: 'rgba(132, 204, 22, 0.13)', fg: '#4D7C0F' }
 ] as const
 
 const DARK_TAG_PALETTE = [
-  { bg: 'rgba(22, 119, 255, 0.16)', fg: '#69B1FF', bd: 'rgba(22, 119, 255, 0.34)' },
-  { bg: 'rgba(114, 46, 209, 0.18)', fg: '#B37FEB', bd: 'rgba(114, 46, 209, 0.36)' },
-  { bg: 'rgba(19, 194, 194, 0.16)', fg: '#5CDBD3', bd: 'rgba(19, 194, 194, 0.34)' },
-  { bg: 'rgba(82, 196, 26, 0.16)', fg: '#95DE64', bd: 'rgba(82, 196, 26, 0.34)' },
-  { bg: 'rgba(235, 47, 150, 0.16)', fg: '#FF85C0', bd: 'rgba(235, 47, 150, 0.34)' },
-  { bg: 'rgba(250, 140, 22, 0.16)', fg: '#FFC069', bd: 'rgba(250, 140, 22, 0.34)' },
-  { bg: 'rgba(47, 84, 235, 0.18)', fg: '#85A5FF', bd: 'rgba(47, 84, 235, 0.36)' },
-  { bg: 'rgba(160, 217, 17, 0.16)', fg: '#D3F261', bd: 'rgba(160, 217, 17, 0.34)' }
+  { bg: 'rgba(56, 189, 248, 0.16)', fg: '#7DD3FC' },
+  { bg: 'rgba(167, 139, 250, 0.18)', fg: '#C4B5FD' },
+  { bg: 'rgba(45, 212, 191, 0.16)', fg: '#5EEAD4' },
+  { bg: 'rgba(74, 222, 128, 0.16)', fg: '#86EFAC' },
+  { bg: 'rgba(244, 114, 182, 0.18)', fg: '#F9A8D4' },
+  { bg: 'rgba(251, 146, 60, 0.18)', fg: '#FDBA74' },
+  { bg: 'rgba(129, 140, 248, 0.18)', fg: '#A5B4FC' },
+  { bg: 'rgba(190, 242, 100, 0.16)', fg: '#BEF264' }
 ] as const
 
 function tagStyle(key: string) {
@@ -89,8 +89,7 @@ function tagStyle(key: string) {
   const c = palette[hash % palette.length]!
   return {
     backgroundColor: c.bg,
-    color: c.fg,
-    borderColor: c.bd
+    color: c.fg
   }
 }
 
@@ -105,36 +104,30 @@ const allTags = computed(() => {
 })
 
 const MAX_TAGS = 8
-const CARD_INSET = 34
+const CARD_INSET = 40
 const ROW_GAP = 8
-const TAG_GAP = 5
-const TAG_PAD = 14
-const MORE_W = 32
+const TAG_GAP = 6
+const TAG_PAD = 18
+const MORE_W = 34
 
-function estimateTagWidth(tag: string): number {
+function tagWidth(tag: string) {
   let w = 0
-  for (const ch of tag) w += (ch.codePointAt(0) ?? 0) > 0xff ? 11.5 : 7
+  for (const ch of tag) w += (ch.codePointAt(0) ?? 0) > 0xff ? 12.2 : 7.4
   return Math.ceil(w + TAG_PAD + 2)
 }
 
 const tagLayout = computed(() => {
   const all = allTags.value
-  const w = props.cardWidth
-  if (!w) {
-    return {
-      tags: all.slice(0, 3),
-      rest: Math.max(0, all.length - 3),
-      maxWidth: 160
-    }
-  }
+  const w = props.cardWidth ?? 0
+  if (!w) return { tags: all.slice(0, 2), rest: Math.max(0, all.length - 2), maxWidth: 112 }
+
   const inner = Math.max(0, w - CARD_INSET)
-  // 至少为左侧歌手名保留 36% 空间，避免标签挤光歌手展示
   const maxTagZone = Math.max(76, Math.floor(inner * 0.62))
   const fit = (budget: number) => {
     let used = 0
     let n = 0
     for (const tag of all.slice(0, MAX_TAGS)) {
-      const tw = estimateTagWidth(tag) + (n ? TAG_GAP : 0)
+      const tw = tagWidth(tag) + (n ? TAG_GAP : 0)
       if (used + tw > budget) break
       used += tw
       n++
@@ -155,7 +148,7 @@ const tagLayout = computed(() => {
   <div
     class="vsc-card"
     :class="{
-      'vsc-paid-accent': hasPaid,
+      'vsc-paid-card': hasPaid,
       'vsc-selected': selected,
       'vsc-highlighted': highlighted,
       'vsc-copied': copied,
@@ -168,10 +161,7 @@ const tagLayout = computed(() => {
     @keydown.enter.prevent="handleOrder"
     @keydown.space.prevent="handleOrder"
   >
-    <!-- 左侧克制状态色条（hover/选中/付费时亮起，无悬浮位移） -->
-    <span class="vsc-accent-bar" aria-hidden="true" />
-
-    <!-- 右下角序号水印（tabular-nums，不遮挡歌名与右上角信息） -->
+    <!-- 通透装饰大编号水印（hover 轻染主题色） -->
     <span class="vsc-no" aria-hidden="true">{{ String(no).padStart(2, '0') }}</span>
 
     <div class="vsc-body">
@@ -180,7 +170,10 @@ const tagLayout = computed(() => {
         <h3 class="vsc-title" :title="song.title">{{ song.title }}</h3>
         <div class="vsc-meta">
           <span v-if="song.lang" class="vsc-lang">{{ song.lang }}</span>
-          <span v-if="paidLabel" class="vsc-paid" :title="`付费点歌：${paidLabel}`">{{ paidLabel }}</span>
+          <span v-if="paidLabel" class="vsc-paid" :title="`付费点歌：${paidLabel}`">
+            <span class="vsc-paid-dot" aria-hidden="true" />
+            <span>{{ paidLabel }}</span>
+          </span>
           <a
             v-if="videoUrl"
             :href="videoUrl"
@@ -221,7 +214,7 @@ const tagLayout = computed(() => {
         </div>
       </div>
 
-      <!-- 第二行：歌手 + 预算裁切曲风标签 + 轻提示 -->
+      <!-- 第二行：歌手 + 柔粉彩胶囊曲风标签 -->
       <div class="vsc-row-bottom">
         <p class="vsc-singer" :title="song.singer">{{ song.singer || '—' }}</p>
 
@@ -241,17 +234,46 @@ const tagLayout = computed(() => {
         </div>
       </div>
 
-      <!-- 内嵌备注（仅歌曲编辑 Modal 实时预览模式使用） -->
+      <!-- 内嵌备注（仅歌曲编辑弹窗实时预览使用） -->
       <div v-if="inlineRemark && remark" class="vsc-inline-remark">备注：{{ remark }}</div>
     </div>
 
-    <!-- 轻克制右下/右上状态角标：hover 显示「点歌」，复制后短闪「已复制」；不遮挡歌名 -->
-    <span class="vsc-copy-cue" aria-hidden="true">{{ copied ? '已复制' : '点歌' }}</span>
+    <!-- Hover / 复制居中磨砂柔光提示层（圆角自裁，不压住右下标签；歌切与备注角标浮于上方仍可直接点击） -->
+    <span class="vsc-hover-overlay" aria-hidden="true">
+      <span class="vsc-hover-chip">
+        <svg
+          v-if="copied"
+          viewBox="0 0 24 24"
+          class="vsc-pill-ico"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        <svg
+          v-else
+          viewBox="0 0 24 24"
+          class="vsc-pill-ico"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="9" y="9" width="13" height="13" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+        <span>{{ copied ? '已复制点歌口令' : '点击复制点歌口令' }}</span>
+      </span>
+    </span>
 
-    <!-- 随机点歌高亮描边 -->
+    <!-- 随机点歌命中的柔光呼吸描边 -->
     <span v-if="highlighted" class="vsc-pulse-ring" aria-hidden="true" />
 
-    <!-- 悬浮备注面板（绝对定位，不占虚拟滚动行高） -->
+    <!-- 悬浮磨砂备注面板（绝对定位，不改变虚拟滚动行高） -->
     <div v-if="remark && !inlineRemark" class="vsc-remark-pop">
       <span class="vsc-remark-label">备注</span>
       <span>{{ remark }}</span>
@@ -265,10 +287,16 @@ const tagLayout = computed(() => {
   width: 100%;
   height: 96px;
   box-sizing: border-box;
-  padding: 14px 16px 13px 18px;
-  border-radius: 10px;
-  background-color: rgb(var(--v-bg-card, 255 255 255));
-  border: 1px solid rgb(var(--v-border, 226 230 236));
+  padding: 16px 18px;
+  border-radius: 18px;
+  background-color: rgb(var(--v-bg-card, 255 255 255) / var(--v-card-alpha, 0.92));
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  border: 1px solid var(--v-card-border, rgba(255, 255, 255, 0.88));
+  box-shadow:
+    0 4px 18px -4px rgb(var(--v-brand, 22 119 255) / 0.1),
+    0 1px 3px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 var(--v-glass-highlight, rgba(255, 255, 255, 0.9));
   text-align: left;
   cursor: pointer;
   user-select: none;
@@ -276,8 +304,10 @@ const tagLayout = computed(() => {
   flex-direction: column;
   justify-content: center;
   transition:
-    border-color 0.14s ease,
-    background-color 0.14s ease;
+    transform 0.22s cubic-bezier(0.215, 0.61, 0.355, 1),
+    box-shadow 0.22s cubic-bezier(0.215, 0.61, 0.355, 1),
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .vsc-auto-height {
@@ -285,9 +315,34 @@ const tagLayout = computed(() => {
   min-height: 96px;
 }
 
-.vsc-card:hover,
+/* 付费曲目：柔美暖玫瑰金边缘光晕 + 极淡右上暖光渐变 */
+.vsc-paid-card {
+  border-color: rgb(var(--v-paid-ring, 244 63 94) / 0.38);
+  background-image: radial-gradient(
+    190px circle at 100% 0%,
+    rgb(var(--v-paid-ring, 244 63 94) / 0.11),
+    transparent 68%
+  );
+}
+
+.vsc-card:hover {
+  transform: translateY(-2px);
+  border-color: rgb(var(--v-brand, 22 119 255) / 0.48);
+  box-shadow:
+    0 14px 30px -8px rgb(var(--v-brand, 22 119 255) / 0.28),
+    0 3px 10px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 var(--v-glass-highlight, rgba(255, 255, 255, 0.95));
+}
+
 .vsc-selected {
-  border-color: rgb(var(--v-brand, 22 119 255));
+  border-color: rgb(var(--v-brand, 22 119 255) / 0.65);
+  box-shadow:
+    0 10px 24px -6px rgb(var(--v-brand, 22 119 255) / 0.28),
+    0 0 0 2px rgb(var(--v-brand, 22 119 255) / 0.16);
+}
+
+.vsc-card:active {
+  transform: scale(0.975);
 }
 
 .vsc-card:focus-visible {
@@ -295,38 +350,25 @@ const tagLayout = computed(() => {
   outline-offset: 2px;
 }
 
-.vsc-accent-bar {
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background-color: transparent;
-  transition: background-color 0.14s ease;
-}
-
-.vsc-paid-accent .vsc-accent-bar {
-  background-color: var(--v-paid-border, #fde68a);
-}
-
-.vsc-card:hover .vsc-accent-bar,
-.vsc-selected .vsc-accent-bar,
-.vsc-highlighted .vsc-accent-bar {
-  background-color: rgb(var(--v-brand, 22 119 255));
-}
-
+/* 柔和空气感编号水印：低对比静置，避免与右上角徽标互相干扰 */
 .vsc-no {
   position: absolute;
-  right: 12px;
-  bottom: 4px;
-  font-size: 30px;
+  right: 16px;
+  top: 4px;
+  font-size: 44px;
   line-height: 1;
-  font-weight: 700;
+  font-weight: 900;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-  color: rgb(var(--v-text-primary, 29 33 41) / 0.055);
+  color: rgb(var(--v-text-primary, 26 32 44) / 0.045);
   pointer-events: none;
   user-select: none;
+  transition: color 0.22s ease;
+}
+
+.vsc-card:hover .vsc-no,
+.vsc-selected .vsc-no {
+  color: rgb(var(--v-brand, 22 119 255) / 0.1);
 }
 
 .vsc-body {
@@ -350,17 +392,17 @@ const tagLayout = computed(() => {
   margin: 0;
   min-width: 0;
   flex: 1;
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 600;
-  color: rgb(var(--v-text-primary, 29 33 41));
+  font-size: 16px;
+  line-height: 23px;
+  font-weight: 700;
+  color: rgb(var(--v-text-primary, 26 32 44));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .vsc-meta {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
@@ -369,67 +411,90 @@ const tagLayout = computed(() => {
 .vsc-lang {
   font-size: 12px;
   line-height: 18px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   color: rgb(var(--v-brand-strong, 9 88 217));
-  white-space: nowrap;
 }
 
 .vsc-paid {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   height: 20px;
-  padding: 0 6px;
-  border-radius: 4px;
+  padding: 0 8px;
+  border-radius: 9999px;
   font-size: 11px;
-  line-height: 1;
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--v-paid-fg, #e11d48);
+  background-color: var(--v-paid-bg, rgba(244, 63, 94, 0.1));
+  border: 1px solid var(--v-paid-border, rgba(244, 63, 94, 0.24));
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--v-paid-fg, #b45309);
-  background-color: var(--v-paid-bg, #fffbeb);
-  border: 1px solid var(--v-paid-border, #fde68a);
 }
 
-.vsc-video {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  line-height: 1;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  color: var(--v-bili-fg, #e84e7a);
-  background-color: var(--v-bili-bg, #fff0f4);
-  border: 1px solid var(--v-bili-border, #ffccd9);
-  transition: opacity 0.12s ease;
-}
-
-.vsc-video:hover {
-  opacity: 0.85;
-}
-
-.vsc-ico {
-  width: 11px;
-  height: 11px;
-  display: block;
+.vsc-paid-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background-color: currentColor;
   flex-shrink: 0;
 }
 
+.vsc-video {
+  position: relative;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--v-bili-fg, #ec4899);
+  background-color: var(--v-bili-bg, rgba(251, 114, 153, 0.12));
+  border: 1px solid var(--v-bili-border, rgba(251, 114, 153, 0.24));
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.vsc-video:hover {
+  transform: scale(1.04);
+  opacity: 0.9;
+}
+
+.vsc-ico {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
 .vsc-remark-btn {
+  position: relative;
+  z-index: 6;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   padding: 0;
-  border: 1px solid rgb(var(--v-border, 226 230 236));
-  border-radius: 4px;
-  background-color: rgb(var(--v-bg-subtle, 244 246 249));
-  color: rgb(var(--v-text-secondary, 92 100 112));
+  border: 0;
+  border-radius: 9999px;
+  background-color: rgb(var(--v-text-primary, 26 32 44) / 0.06);
+  color: rgb(var(--v-text-secondary, 90 100 118));
   cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.vsc-remark-btn:hover {
+  background-color: rgb(var(--v-brand, 22 119 255) / 0.14);
+  color: rgb(var(--v-brand-strong, 9 88 217));
 }
 
 .vsc-row-bottom {
@@ -438,6 +503,7 @@ const tagLayout = computed(() => {
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .vsc-singer {
@@ -446,140 +512,182 @@ const tagLayout = computed(() => {
   flex: 1;
   font-size: 13px;
   line-height: 20px;
-  color: rgb(var(--v-text-secondary, 92 100 112));
+  color: rgb(var(--v-text-secondary, 90 100 118));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .vsc-tags-wrap {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-shrink: 0;
-  min-width: 0;
 }
 
 .vsc-tags {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 5px;
-  height: 20px;
+  gap: 6px;
+  height: 22px;
   overflow: hidden;
 }
 
 .vsc-tag {
   display: inline-flex;
   align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 4px;
-  border: 1px solid transparent;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 9999px;
   font-size: 11px;
   line-height: 1;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .vsc-tag-more {
-  background-color: rgb(var(--v-bg-subtle, 244 246 249));
-  border-color: rgb(var(--v-border, 226 230 236));
-  color: rgb(var(--v-text-secondary, 92 100 112));
+  background-color: rgb(var(--v-text-primary, 26 32 44) / 0.07);
+  color: rgb(var(--v-text-secondary, 90 100 118));
+  font-variant-numeric: tabular-nums;
 }
 
 .vsc-inline-remark {
-  padding-top: 6px;
-  border-top: 1px solid rgb(var(--v-border, 226 230 236));
-  font-size: 11px;
-  line-height: 16px;
-  color: rgb(var(--v-text-tertiary, 138 146 160));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed rgb(var(--v-border, 220 227 238) / 0.8);
+  font-size: 12px;
+  line-height: 18px;
+  color: rgb(var(--v-text-secondary, 90 100 118));
+  word-break: break-word;
 }
 
-.vsc-copy-cue {
+/* 居中柔光点歌磨砂遮罩 + 胶囊提示（轻度霜化底层文字避免视觉重影，歌切与备注角标浮于上方仍可直接点击） */
+.vsc-hover-overlay {
   position: absolute;
-  top: -1px;
-  right: 12px;
+  inset: 0;
   z-index: 4;
-  padding: 1px 7px;
-  border-radius: 0 0 4px 4px;
-  font-size: 10px;
-  line-height: 15px;
-  font-weight: 600;
-  color: rgb(var(--v-on-brand, 255 255 255));
-  background-color: rgb(var(--v-on-brand-bg, 9 88 217));
+  border-radius: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(var(--v-bg-card, 255 255 255) / 0.72);
+  background-image: linear-gradient(
+    135deg,
+    rgb(var(--v-brand, 22 119 255) / 0.15) 0%,
+    rgb(var(--v-brand, 22 119 255) / 0.06) 100%
+  );
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.14s ease;
+  transition: opacity 0.2s cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 
-.vsc-card:hover .vsc-copy-cue,
-.vsc-copied .vsc-copy-cue {
+.vsc-hover-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 18px;
+  color: rgb(var(--v-on-brand, 255 255 255));
+  background-color: rgb(var(--v-on-brand-bg, 9 88 217));
+  box-shadow: 0 6px 18px rgb(var(--v-brand, 22 119 255) / 0.38);
+  transform: translateY(4px) scale(0.96);
+  transition:
+    transform 0.2s cubic-bezier(0.215, 0.61, 0.355, 1),
+    background-color 0.2s ease;
+}
+
+.vsc-pill-ico {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.vsc-card:hover .vsc-hover-overlay,
+.vsc-copied .vsc-hover-overlay {
   opacity: 1;
 }
 
-.vsc-copied .vsc-copy-cue {
-  background-color: #16a34a;
+.vsc-card:hover .vsc-hover-chip,
+.vsc-copied .vsc-hover-chip {
+  transform: translateY(0) scale(1);
+}
+
+.vsc-copied .vsc-hover-chip {
+  background-color: #10b981;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4);
 }
 
 .vsc-pulse-ring {
   position: absolute;
-  inset: -1px;
-  border-radius: 10px;
+  inset: -2px;
+  border-radius: 20px;
   border: 2px solid rgb(var(--v-brand, 22 119 255));
   pointer-events: none;
-  animation: vsc-pulse 1.2s ease-out infinite;
+  animation: vsc-pulse 1.25s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
 @keyframes vsc-pulse {
   0% {
-    opacity: 0.9;
+    opacity: 0.92;
+    transform: scale(1);
   }
-  70%,
+  75%,
   100% {
     opacity: 0;
+    transform: scale(1.025);
   }
 }
 
+/* 悬浮备注卡片：无缝贴合卡片底边，鼠标移入不中断 hover */
 .vsc-remark-pop {
   position: absolute;
-  top: calc(100% - 1px);
-  left: -1px;
-  right: -1px;
-  z-index: 25;
-  padding: 9px 14px 10px;
-  border-radius: 0 0 10px 10px;
-  border: 1px solid rgb(var(--v-brand, 22 119 255));
-  border-top: 1px dashed rgb(var(--v-border, 226 230 236));
-  background-color: rgb(var(--v-bg-card, 255 255 255));
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+  top: calc(100% - 2px);
+  left: 6px;
+  right: 6px;
+  z-index: 35;
+  padding: 10px 14px;
   font-size: 12px;
-  line-height: 18px;
-  color: rgb(var(--v-text-secondary, 92 100 112));
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  word-break: break-word;
+  line-height: 19px;
+  color: rgb(var(--v-text-secondary, 90 100 118));
+  background-color: rgb(var(--v-bg-card, 255 255 255) / 0.96);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgb(var(--v-brand, 22 119 255) / 0.24);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  box-shadow:
+    0 14px 32px -6px rgba(15, 23, 42, 0.16),
+    0 4px 12px rgb(var(--v-brand, 22 119 255) / 0.12);
   opacity: 0;
   visibility: hidden;
   transform: translateY(-4px);
   pointer-events: none;
+  word-break: break-word;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   transition:
-    opacity 0.14s ease,
-    transform 0.14s ease,
-    visibility 0.14s;
+    opacity 0.16s ease,
+    transform 0.16s ease,
+    visibility 0.16s;
 }
 
 .vsc-remark-label {
   flex-shrink: 0;
-  font-size: 11px;
-  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 700;
   color: rgb(var(--v-brand-strong, 9 88 217));
+  background-color: rgb(var(--v-brand, 22 119 255) / 0.12);
 }
 
 .vsc-remark-open {
@@ -604,7 +712,20 @@ const tagLayout = computed(() => {
     pointer-events: auto;
   }
   .vsc-remark-btn {
-    opacity: 0.72;
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vsc-card,
+  .vsc-hover-overlay,
+  .vsc-hover-chip,
+  .vsc-pulse-ring {
+    transition: none;
+    animation: none;
+  }
+  .vsc-card:hover {
+    transform: none;
   }
 }
 </style>
