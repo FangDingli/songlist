@@ -1,8 +1,15 @@
 <script setup lang="ts">
-import { CheckCircleFilled, DeleteOutlined, FileExcelOutlined, InboxOutlined, WarningFilled } from '@antdv-next/icons'
+import {
+  CheckCircleFilled,
+  DeleteOutlined,
+  DownloadOutlined,
+  FileExcelOutlined,
+  InboxOutlined,
+  WarningFilled
+} from '@antdv-next/icons'
 import { App, type UploadFile } from 'antdv-next'
 import { ref, watch } from 'vue'
-import { ApiError, uploadFormData } from '../api/client'
+import { ApiError, downloadAuthenticatedFile, uploadFormData } from '../api/client'
 import { loadStreamerDetail, syncStreamerRef } from '../stores/auth'
 import { formatBytes } from '../utils/format'
 
@@ -22,6 +29,7 @@ const confirmText = ref('')
 const selectedFile = ref<File | null>(null)
 const fileList = ref<UploadFile[]>([])
 const uploading = ref(false)
+const downloadingTemplate = ref(false)
 const warnings = ref<string[]>([])
 
 watch(
@@ -55,6 +63,18 @@ function beforeUpload(file: UploadFile) {
 function handleRemove() {
   selectedFile.value = null
   fileList.value = []
+}
+
+async function handleDownloadTemplate() {
+  downloadingTemplate.value = true
+  try {
+    await downloadAuthenticatedFile('/api/templates/songlist.xlsx', 'songlist.xlsx')
+    message.success('标准 Excel 模板已开始下载')
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '模板下载失败')
+  } finally {
+    downloadingTemplate.value = false
+  }
 }
 
 async function handleSubmit() {
@@ -123,8 +143,24 @@ async function handleSubmit() {
       <AAlert
         type="info"
         showIcon
-        title="请使用标准模板（含「歌曲列表」工作表，列：歌名、歌手、语种、类型、付费、歌切、备注；≤ 5MB / ≤ 10,000 行）。导入只写库，不会自动发布。"
+        title="导入仅读取第一个工作表（Sheet1），表头需包含：歌名、歌手、语种、类型、付费、歌切、备注（≤ 5MB / ≤ 10,000 行）。导入只写草稿库，不会自动发布。"
       />
+
+      <div
+        class="rounded-[6px] border a-border-border-secondary a-bg-fill-quaternary px-3.5 py-2.5 flex items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-2.5 min-w-0">
+          <FileExcelOutlined class="text-base a-color-success shrink-0" />
+          <div class="min-w-0">
+            <div class="text-xs font-600 a-color-text truncate">标准歌单模板（songlist.xlsx）</div>
+            <div class="text-[11px] a-color-text-tertiary truncate">包含规定表头列，按模板填写后即可上传</div>
+          </div>
+        </div>
+        <AButton size="small" :loading="downloadingTemplate" class="shrink-0" @click="handleDownloadTemplate">
+          <template #icon><DownloadOutlined /></template>
+          下载模板
+        </AButton>
+      </div>
 
       <div
         v-if="selectedFile"

@@ -14,7 +14,7 @@
 3. **避免严格模板类型报错**：
    - `ASwitch` 的 `checked` 在严格类型下可能产生 `CheckedValueType`（`string | number | boolean`），绑定布尔状态时使用 `:checked="flag" @change="v => (flag = Boolean(v))"` 或显式收敛类型。
    - `ASegmented` 绑定字面量联合类型（如 `'light' | 'dark'`）时，使用 `:value` + `@change` 类型守卫函数，避免把 `SegmentedValue` 直接赋给窄类型。
-   - 表单控件优先使用 Antdv-Next 原生组件（`AButton`、`ACheckableTag`、`ATag`、`ARadioGroup`、`ASegmented` 等），不混用未统一样式的原生 `<button>`。
+   - 表单与筛选控件优先使用 Antdv-Next 原生组件（`AButton`、`ATag`、`ARadioGroup`、`ASegmented` 等），不混用未统一样式的原生 `<button>`；可切换的标签筛选按钮统一采用 `<AButton size="small" :autoInsertSpace="false" :color="active ? 'primary' : 'default'" :variant="active ? 'solid' : 'outlined'">`（替代未选中态无边框/无底色、缺乏点击引导的 `ACheckableTag`）。
 4. **图标来源**：管理后台图标一律来自 `@antdv-next/icons`；共享观众端组件使用轻量内联 SVG，避免强耦合特定图标包。
 
 ## 设计语言约束（管理后台）

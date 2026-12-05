@@ -2,7 +2,14 @@ import { Elysia } from 'elysia'
 import type { AppDeps } from '../../deps'
 import { requireAuth, requireStreamerAccess } from '../../plugins/auth'
 import { streamerPatchSchema } from './schemas'
-import { getStreamerDetail, getStreamerPreview, getStreamerTags, listStreamers, updateStreamerConfig } from './service'
+import {
+  fetchStreamerAvatarProxy,
+  getStreamerDetail,
+  getStreamerPreview,
+  getStreamerTags,
+  listStreamers,
+  updateStreamerConfig
+} from './service'
 
 export function createStreamerRoutes(deps: AppDeps) {
   return new Elysia({ prefix: '/streamers' })
@@ -29,5 +36,18 @@ export function createStreamerRoutes(deps: AppDeps) {
     .get('/:id/tags', ({ params, request }) => {
       const ctx = requireStreamerAccess(deps, request, params.id)
       return getStreamerTags(deps.db, ctx.streamer.id)
+    })
+    .get('/:id/avatar-proxy', async ({ params, request }) => {
+      const ctx = requireStreamerAccess(deps, request, params.id)
+      const result = await fetchStreamerAvatarProxy(deps.db, ctx.streamer.id)
+      if (!result) {
+        return new Response(null, { status: 204, headers: { 'Cache-Control': 'private, max-age=60' } })
+      }
+      return new Response(new Uint8Array(result.bytes), {
+        headers: {
+          'Content-Type': result.contentType,
+          'Cache-Control': 'private, max-age=300'
+        }
+      })
     })
 }

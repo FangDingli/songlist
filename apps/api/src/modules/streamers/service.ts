@@ -530,3 +530,86 @@ export function getStreamerTags(db: AppDb, streamerId: string): StreamerTagsDto 
     paid: { paid: paidCount, free: freeCount }
   }
 }
+
+const AVATAR_PROXY_MAX_BYTES = 3 * 1024 * 1024
+const BILIBILI_AVATAR_API = 'https://workers.vrp.moe/api/bilibili/avatar'
+
+function isSafeExternalAvatarUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw)
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false
+    const host = u.hostname.toLowerCase()
+    if (
+      host === 'localhost' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      host.startsWith('127.') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 代理获取主播头像图片供管理后台二维码 Canvas 同源绘制（避免外链图床缺 CORS 头导致下载 PNG 无法嵌入头像）。
+ * 仅请求当前主播在数据库中登记的 UID 动态地址或静态头像地址，不接受任意外部 URL。
+ */
+export async function fetchStreamerAvatarProxy(
+  db: AppDb,
+  streamerId: string
+): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  const row = db
+    .select({
+      avatar: streamers.avatar,
+      avatarManual: streamers.avatarManual,
+      uid: accounts.uid
+    })
+    .from(streamers)
+    .innerJoin(accounts, eq(streamers.accountId, accounts.id))
+    .where(eq(streamers.id, streamerId))
+    .get()
+
+  if (!row) {
+    throw new AppError('NOT_FOUND', 404, '主播不存在')
+  }
+
+  const candidates: string[] = []
+  const uid = row.uid?.trim()
+  if (uid && /^\d+$/.test(uid) && row.avatarManual !== 1) {
+    candidates.push(`${BILIBILI_AVATAR_API}/${uid}`)
+  }
+  const staticAvatar = row.avatar?.trim()
+  if (staticAvatar && isSafeExternalAvatarUrl(staticAvatar)) {
+    candidates.push(staticAvatar)
+  }
+
+  for (const url of new Set(candidates)) {
+    try {
+      const res = await fetch(url, {
+        redirect: 'follow',
+        signal: AbortSignal.timeout(5000),
+        headers: { Accept: 'image/*' }
+      })
+      if (!res.ok) continue
+      const contentType = (res.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
+      if (!contentType.startsWith('image/')) continue
+      const ab = await res.arrayBuffer()
+      if (ab.byteLength === 0 || ab.byteLength > AVATAR_PROXY_MAX_BYTES) continue
+      return { bytes: new Uint8Array(ab), contentType }
+    } catch {
+      /* 尝试下一个候选头像地址 */
+    }
+  }
+
+  return null
+}

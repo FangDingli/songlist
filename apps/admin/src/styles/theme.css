@@ -182,49 +182,6 @@ code {
   color: var(--ant-color-text-tertiary);
 }
 
-/* 筛选标签按钮（对齐 design.md Tag 4px 圆角与主色浅底选中态，继承统一无衬线字体栈） */
-.filter-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 4px;
-  border: 1px solid var(--ant-color-border);
-  background-color: var(--ant-color-bg-container);
-  color: var(--ant-color-text-secondary);
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    color var(--studio-motion-fast) ease,
-    border-color var(--studio-motion-fast) ease,
-    background-color var(--studio-motion-fast) ease;
-}
-
-.filter-chip:hover {
-  color: var(--ant-color-primary);
-  border-color: var(--ant-color-primary-border-hover);
-}
-
-.filter-chip-active {
-  color: var(--ant-color-primary);
-  background-color: var(--ant-color-primary-bg);
-  border-color: var(--ant-color-primary);
-  font-weight: 600;
-}
-
-.filter-chip-count {
-  font-size: 11px;
-  color: var(--ant-color-text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.filter-chip-active .filter-chip-count {
-  color: var(--ant-color-primary);
-}
-
 /* B 站歌切/直播间微标签 */
 .bili-chip {
   display: inline-flex;

@@ -6,6 +6,7 @@ import {
   InfoCircleOutlined,
   LinkOutlined,
   MoonOutlined,
+  QrcodeOutlined,
   SaveOutlined,
   SunOutlined
 } from '@antdv-next/icons'
@@ -24,6 +25,7 @@ import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'v
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ApiError, eden, unwrap } from '../api/client'
 import BackgroundUploader from '../components/BackgroundUploader.vue'
+import StreamerQrModal from '../components/StreamerQrModal.vue'
 import { isDark } from '../composables/useTheme'
 import { auth, loadStreamerDetail, syncStreamerRef, type StreamerDetail } from '../stores/auth'
 import { clearPreviewDraft, savePreviewDraft } from '../utils/preview-draft'
@@ -67,6 +69,7 @@ const streamerId = computed(() => String(route.params.id ?? '').toLowerCase())
 
 const loading = ref(false)
 const saving = ref(false)
+const qrOpen = ref(false)
 const detail = ref<StreamerDetail | null>(null)
 const snapshotJson = ref('')
 
@@ -324,6 +327,10 @@ onBeforeUnmount(() => {
 
         <ASpace :size="8" wrap>
           <ATag v-if="isFormDirty" color="warning" class="m-0!">表单存在未保存修改</ATag>
+          <AButton @click="qrOpen = true">
+            <template #icon><QrcodeOutlined /></template>
+            二维码
+          </AButton>
           <AButton @click="openFullPreviewTab">
             <template #icon><EyeOutlined /></template>
             新标签页预览
@@ -688,5 +695,16 @@ onBeforeUnmount(() => {
         </aside>
       </div>
     </div>
+
+    <StreamerQrModal
+      v-model:open="qrOpen"
+      :streamerId="streamerId"
+      :title="form.title.trim() || detail?.title || streamerId"
+      :theme="form.theme.trim() || detail?.theme"
+      :themeForced="form.themeForced"
+      :uid="detail?.account.uid"
+      :avatar="form.avatar.trim() || detail?.avatar"
+      :avatarManual="form.avatarManual"
+    />
   </ASpin>
 </template>

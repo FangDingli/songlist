@@ -350,11 +350,11 @@ const tagLayout = computed(() => {
   outline-offset: 2px;
 }
 
-/* 保留原版颇具辨识度的顶部微探出大号编号水印（卡片 overflow: visible，数字顶部自然轻探出卡片边缘） */
+/* 保留原版颇具辨识度的顶部大幅探出大号编号水印（卡片 overflow: visible） */
 .vsc-no {
   position: absolute;
   right: 16px;
-  top: -15px;
+  top: -30px;
   font-size: 52px;
   line-height: 1;
   font-weight: 900;
@@ -564,7 +564,7 @@ const tagLayout = computed(() => {
   word-break: break-word;
 }
 
-/* 居中柔光点歌磨砂遮罩 + 胶囊提示（轻度霜化底层文字避免视觉重影，歌切与备注角标浮于上方仍可直接点击） */
+/* 轻薄微模糊点歌提示层：仅 1.5px 柔雾 + 淡品牌染底，确保悬停时底层歌名与歌手依然清晰可读 */
 .vsc-hover-overlay {
   position: absolute;
   inset: 0;
@@ -573,17 +573,12 @@ const tagLayout = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgb(var(--v-bg-card, 255 255 255) / 0.74);
-  background-image: linear-gradient(
-    135deg,
-    rgb(var(--v-brand, 22 119 255) / 0.14) 0%,
-    rgb(var(--v-brand, 22 119 255) / 0.05) 100%
-  );
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background-color: rgb(var(--v-brand, 22 119 255) / 0.12);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s cubic-bezier(0.215, 0.61, 0.355, 1);
+  transition: opacity 0.18s cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 
 .vsc-hover-chip {
@@ -595,13 +590,16 @@ const tagLayout = computed(() => {
   font-size: 13px;
   font-weight: 700;
   line-height: 18px;
-  color: rgb(var(--v-on-brand, 255 255 255));
-  background-color: rgb(var(--v-on-brand-bg, 9 88 217));
-  box-shadow: 0 5px 16px rgb(var(--v-brand, 22 119 255) / 0.34);
-  transform: translateY(4px) scale(0.96);
+  color: rgb(var(--v-brand-strong, 9 88 217));
+  background-color: rgb(var(--v-bg-card, 255 255 255) / 0.92);
+  border: 1px solid rgb(var(--v-brand, 22 119 255) / 0.28);
+  box-shadow: 0 4px 14px rgb(var(--v-brand, 22 119 255) / 0.2);
+  transform: translateY(3px) scale(0.97);
   transition:
-    transform 0.2s cubic-bezier(0.215, 0.61, 0.355, 1),
-    background-color 0.2s ease;
+    transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1),
+    background-color 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .vsc-pill-ico {
@@ -621,8 +619,10 @@ const tagLayout = computed(() => {
 }
 
 .vsc-copied .vsc-hover-chip {
+  color: #ffffff;
+  border-color: #10b981;
   background-color: #10b981;
-  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.38);
 }
 
 .vsc-pulse-ring {

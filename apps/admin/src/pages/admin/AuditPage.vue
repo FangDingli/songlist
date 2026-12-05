@@ -161,17 +161,30 @@ onMounted(() => {
         class="px-4 py-3 a-bg-fill-quaternary border-b a-border-border-secondary flex flex-wrap items-center justify-between gap-3"
       >
         <div class="flex flex-wrap items-center gap-1.5">
-          <ACheckableTag :checked="!actionFilter" class="m-0!" @change="clearActionFilter">全部事件</ACheckableTag>
-          <ACheckableTag
+          <AButton
+            size="small"
+            :autoInsertSpace="false"
+            :color="!actionFilter ? 'primary' : 'default'"
+            :variant="!actionFilter ? 'solid' : 'outlined'"
+            @click="clearActionFilter"
+          >
+            全部事件
+          </AButton>
+          <AButton
             v-for="(meta, key) in ACTION_META"
             :key="key"
-            :checked="actionFilter === key"
-            class="m-0! inline-flex! items-center gap-1.5"
-            @change="() => selectAction(key as AuditAction)"
+            size="small"
+            :autoInsertSpace="false"
+            :color="actionFilter === key ? 'primary' : 'default'"
+            :variant="actionFilter === key ? 'solid' : 'outlined'"
+            @click="selectAction(key as AuditAction)"
           >
-            <span class="w-1.5 h-1.5 rounded-full shrink-0 inline-block" :style="{ backgroundColor: meta.dotColor }" />
+            <span
+              class="w-1.5 h-1.5 rounded-full shrink-0 inline-block mr-1.5"
+              :style="{ backgroundColor: actionFilter === key ? 'currentColor' : meta.dotColor }"
+            />
             <span>{{ meta.label }}</span>
-          </ACheckableTag>
+          </AButton>
         </div>
 
         <span class="text-xs a-color-text-tertiary tabular-nums shrink-0">共 {{ total }} 条</span>

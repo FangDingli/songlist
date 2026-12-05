@@ -7,6 +7,7 @@ import {
   EyeOutlined,
   PlayCircleOutlined,
   PlusOutlined,
+  QrcodeOutlined,
   ReloadOutlined,
   SearchOutlined,
   UndoOutlined,
@@ -22,6 +23,7 @@ import RelativeTime from '../components/RelativeTime.vue'
 import SimpleImportModal from '../components/SimpleImportModal.vue'
 import SongEditorModal, { type SongItem } from '../components/SongEditorModal.vue'
 import StreamerAvatar from '../components/StreamerAvatar.vue'
+import StreamerQrModal from '../components/StreamerQrModal.vue'
 import { useAutoHeightATable } from '../composables/useAutoHeightATable'
 import { auth, loadStreamerDetail, syncStreamerRef } from '../stores/auth'
 import { presetTagColor, toStreamerAccent } from '../utils/color'
@@ -61,6 +63,7 @@ const showAllGenres = ref(false)
 const editorOpen = ref(false)
 const editingSong = ref<SongItem | null>(null)
 const importOpen = ref(false)
+const qrOpen = ref(false)
 
 const currentDetail = computed(() => (auth.current?.id === streamerId.value ? auth.current : null))
 const streamerAccent = computed(() => toStreamerAccent(currentDetail.value?.theme))
@@ -346,6 +349,10 @@ onMounted(() => {
           <template #icon><EyeOutlined /></template>
           预览
         </AButton>
+        <AButton @click="qrOpen = true">
+          <template #icon><QrcodeOutlined /></template>
+          二维码
+        </AButton>
         <AButton :loading="exporting" :disabled="totalActiveSongs === 0" @click="handleExportExcel">
           <template #icon><DownloadOutlined /></template>
           导出 Excel
@@ -396,37 +403,41 @@ onMounted(() => {
         </span>
       </div>
 
-      <!-- 语种 / 曲风筛选条（统一使用 Antdv-Next CheckableTag） -->
+      <!-- 语种 / 曲风筛选条（使用 Antdv-Next 官方 AButton outlined/solid 变体，提供明确的可点击视觉引导） -->
       <div
         v-if="tagStats.languages.length > 0 || tagStats.genres.length > 0"
         class="px-4 py-2.5 a-bg-fill-quaternary border-b a-border-border-secondary space-y-2"
       >
         <div v-if="tagStats.languages.length > 0" class="flex flex-wrap items-center gap-1.5">
           <span class="text-xs font-600 a-color-text-tertiary w-10 shrink-0">语种</span>
-          <ACheckableTag
+          <AButton
             v-for="l in tagStats.languages"
             :key="`lang-${l.name}`"
-            :checked="selectedLang === l.name"
-            class="m-0! inline-flex! items-center gap-1"
-            @change="() => toggleLang(l.name)"
+            size="small"
+            :autoInsertSpace="false"
+            :color="selectedLang === l.name ? 'primary' : 'default'"
+            :variant="selectedLang === l.name ? 'solid' : 'outlined'"
+            @click="toggleLang(l.name)"
           >
             <span>{{ l.name }}</span>
-            <span class="text-[11px] opacity-65 tabular-nums">{{ l.count }}</span>
-          </ACheckableTag>
+            <span class="ml-1 text-[11px] opacity-70 tabular-nums">{{ l.count }}</span>
+          </AButton>
         </div>
 
         <div v-if="tagStats.genres.length > 0" class="flex flex-wrap items-center gap-1.5">
           <span class="text-xs font-600 a-color-text-tertiary w-10 shrink-0">曲风</span>
-          <ACheckableTag
+          <AButton
             v-for="g in visibleGenres"
             :key="`genre-${g.name}`"
-            :checked="selectedGenre === g.name"
-            class="m-0! inline-flex! items-center gap-1"
-            @change="() => toggleGenre(g.name)"
+            size="small"
+            :autoInsertSpace="false"
+            :color="selectedGenre === g.name ? 'primary' : 'default'"
+            :variant="selectedGenre === g.name ? 'solid' : 'outlined'"
+            @click="toggleGenre(g.name)"
           >
             <span>{{ g.name }}</span>
-            <span class="text-[11px] opacity-65 tabular-nums">{{ g.count }}</span>
-          </ACheckableTag>
+            <span class="ml-1 text-[11px] opacity-70 tabular-nums">{{ g.count }}</span>
+          </AButton>
 
           <AButton
             v-if="tagStats.genres.length > 14"
@@ -612,5 +623,16 @@ onMounted(() => {
     />
 
     <SimpleImportModal v-model:open="importOpen" :streamerId="streamerId" @imported="fetchAllSongs" />
+
+    <StreamerQrModal
+      v-model:open="qrOpen"
+      :streamerId="streamerId"
+      :title="currentDetail?.title || streamerId"
+      :theme="currentDetail?.theme"
+      :themeForced="currentDetail?.themeForced"
+      :uid="currentDetail?.account.uid"
+      :avatar="currentDetail?.avatar"
+      :avatarManual="currentDetail?.avatarManual"
+    />
   </div>
 </template>

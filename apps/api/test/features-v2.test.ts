@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import ExcelJS from 'exceljs'
 import { parseExcelBuffer } from '../src/importers/excel'
 import { createTestContext, seedDefaultAdmin, type TestContext } from './helpers'
 
@@ -56,12 +57,38 @@ describe('新增能力：全量拉取/导出、直播间权限、头像跳转、
     const exportRes = await ctx.req('/api/streamers/alpha/songs/export', { session: admin.session })
     expect(exportRes.status).toBe(200)
     const buf = await exportRes.arrayBuffer()
+
+    // 确认导出文件仅包含「歌曲列表」1 个工作表，不包含「站点配置」
+    const exportedWb = new ExcelJS.Workbook()
+    await exportedWb.xlsx.load(buf)
+    expect(exportedWb.worksheets).toHaveLength(1)
+    expect(exportedWb.worksheets[0]!.name).toBe('歌曲列表')
+
     const parsed = await parseExcelBuffer(buf, { maxBytes: 5 * 1024 * 1024, maxRows: 1000 })
     expect(parsed.rows).toHaveLength(2)
     expect(parsed.rows[0]!.title).toBe('晴天')
     expect(parsed.rows[0]!.paid).toBe('30SC')
     expect(parsed.rows[1]!.video).toBe('BV1xx411c7mD')
-    expect(parsed.configPatch?.liveroomId).toBe('888888')
+
+    // 确认 parseExcelBuffer 严格仅读取第一个工作表 Sheet1，忽略 Sheet2（即便 Sheet2 命名为「歌曲列表」）
+    const multiWb = new ExcelJS.Workbook()
+    const sheet1 = multiWb.addWorksheet('自定义Sheet1')
+    sheet1.addRow(['歌名', '歌手', '语种', '类型', '付费', '歌切', '备注'])
+    sheet1.addRow(['仅Sheet1歌曲', '歌手A', '国语', '流行', '', '', ''])
+    const sheet2 = multiWb.addWorksheet('歌曲列表')
+    sheet2.addRow(['歌名', '歌手', '语种', '类型', '付费', '歌切', '备注'])
+    sheet2.addRow(['不应读取的Sheet2歌曲', '歌手B', '日语', '日系', '', '', ''])
+    const multiBuf = (await multiWb.xlsx.writeBuffer()) as ArrayBuffer
+    const multiParsed = await parseExcelBuffer(multiBuf, { maxBytes: 5 * 1024 * 1024, maxRows: 1000 })
+    expect(multiParsed.rows).toHaveLength(1)
+    expect(multiParsed.rows[0]!.title).toBe('仅Sheet1歌曲')
+
+    // 确认标准模板下载接口返回合法 .xlsx
+    const tplRes = await ctx.req('/api/templates/songlist.xlsx', { session: admin.session })
+    expect(tplRes.status).toBe(200)
+    const tplBytes = new Uint8Array(await tplRes.arrayBuffer())
+    expect(tplBytes[0]).toBe(0x50)
+    expect(tplBytes[1]).toBe(0x4b)
   })
 
   test('非管理员禁止修改 liveroomId，管理员可改直播间，主播可配置 avatarLinkTarget', async () => {

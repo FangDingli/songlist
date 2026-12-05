@@ -9,7 +9,7 @@ import {
 import { and, asc, eq, isNull, like, max, ne, or } from 'drizzle-orm'
 import ExcelJS from 'exceljs'
 import type { AppDb } from '../../db/client'
-import { accounts, songs, streamers, type SongRow } from '../../db/schema'
+import { songs, streamers, type SongRow } from '../../db/schema'
 import type { AppDeps } from '../../deps'
 import { AppError } from '../../lib/errors'
 import { withStreamerLock } from '../../lib/lock'
@@ -145,22 +145,14 @@ export function listSongs(db: AppDb, streamerId: string, query: SongListQuery): 
   }
 }
 
-/** 导出当前主播全部有效歌曲与站点配置为模板兼容 .xlsx（便于 Excel 批量排序后重新导入） */
+/** 导出当前主播全部有效歌曲为模板兼容 .xlsx（仅包含「歌曲列表」工作表，便于修改后直接重新导入） */
 export async function exportStreamerSongsExcel(
   db: AppDb,
   streamerId: string
 ): Promise<{ buffer: Uint8Array; filename: string }> {
-  const metaRow = db
-    .select({
-      streamer: streamers,
-      accountUid: accounts.uid
-    })
-    .from(streamers)
-    .innerJoin(accounts, eq(streamers.accountId, accounts.id))
-    .where(eq(streamers.id, streamerId))
-    .get()
+  const streamer = db.select({ id: streamers.id }).from(streamers).where(eq(streamers.id, streamerId)).get()
 
-  if (!metaRow) {
+  if (!streamer) {
     throw new AppError('NOT_FOUND', 404, '主播不存在')
   }
 
@@ -198,24 +190,6 @@ export async function exportStreamerSongsExcel(
     { width: 18 },
     { width: 32 }
   ]
-
-  const cfgSheet = wb.addWorksheet('站点配置')
-  cfgSheet.addRow(['配置项', '值'])
-  cfgSheet.getRow(1).font = { bold: true }
-  const s = metaRow.streamer
-  const avatarVal = s.avatar ? (s.avatarManual === 1 ? `!${s.avatar}` : s.avatar) : ''
-  const themeVal = s.theme ? (s.themeForced === 1 ? `!${s.theme}` : s.theme) : ''
-  cfgSheet.addRows([
-    ['歌单标题', s.title],
-    ['副标题', s.subtitle ?? ''],
-    ['头像图片地址', avatarVal],
-    ['主题色', themeVal],
-    ['手机端列数', String(s.mobileCols === 2 ? 2 : 1)],
-    ['点歌口令模板', s.orderTemplate ?? ''],
-    ['主播UID', metaRow.accountUid],
-    ['直播间ID', s.liveroomId ?? '']
-  ])
-  cfgSheet.columns = [{ width: 18 }, { width: 42 }]
 
   const ab = await wb.xlsx.writeBuffer()
   return {

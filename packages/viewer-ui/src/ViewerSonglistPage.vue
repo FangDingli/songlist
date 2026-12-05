@@ -368,12 +368,76 @@ const visibleRows = computed(() => {
 
 const showBackTop = computed(() => scrollY.value > winH.value * 0.6)
 
-/* ---------- 窄屏标签折叠与吸顶紧凑条 ---------- */
+/* ---------- 窄屏标签折叠与吸顶紧凑条（含平滑 max-height 展开动画与吸顶向下箭头） ---------- */
+const MOBILE_COLLAPSED_H = 106 // 3 行标签(30px×3 + 间距 8px×2)
 const mobileTagsExpanded = ref(false)
+const mobileTagsOverflow = ref(false)
+const mobileTagsContentH = ref(MOBILE_COLLAPSED_H)
+const mobileTagListRef = ref<HTMLElement | null>(null)
+
+const stickyTagsExpanded = ref(false)
+const stickyTagsOverflow = ref(false)
+const stickyTagsRef = ref<HTMLElement | null>(null)
+const stickyRowH = ref(30)
+const stickyAnimTimers: ReturnType<typeof setTimeout>[] = []
+
 const mobilePanelRef = ref<HTMLElement | null>(null)
 const lastScrollY = ref(0)
 const scrollingUp = ref(false)
 const searchInputRef = ref<HTMLInputElement | null>(null)
+
+function checkMobileTagsOverflow() {
+  const el = mobileTagListRef.value
+  if (!el) return
+  mobileTagsContentH.value = el.scrollHeight
+  mobileTagsOverflow.value = mobileTagsContentH.value > MOBILE_COLLAPSED_H + 1
+}
+
+function checkStickyOverflow() {
+  const el = stickyTagsRef.value
+  if (!el || stickyTagsExpanded.value) return
+  const h = el.getBoundingClientRect().height
+  if (h > 0) stickyRowH.value = h
+  stickyTagsOverflow.value = el.scrollWidth > el.clientWidth + 1
+}
+
+async function toggleStickyExpand() {
+  const el = stickyTagsRef.value
+  if (!el) return
+  stickyAnimTimers.forEach(clearTimeout)
+  stickyAnimTimers.length = 0
+
+  if (!stickyTagsExpanded.value) {
+    // 展开：锁在单行高 → 切换换行布局 → 实测目标高度后平滑放开
+    stickyTagsExpanded.value = true
+    el.style.maxHeight = `${stickyRowH.value}px`
+    await nextTick()
+    const target = el.scrollHeight
+    requestAnimationFrame(() => {
+      el.style.maxHeight = `${target}px`
+    })
+    stickyAnimTimers.push(
+      setTimeout(() => {
+        el.style.maxHeight = ''
+      }, 340)
+    )
+  } else {
+    // 收起：从换行总高过渡回单行高，动画结束后恢复单行横向滚动
+    el.style.maxHeight = `${el.scrollHeight}px`
+    await nextTick()
+    requestAnimationFrame(() => {
+      el.style.maxHeight = `${stickyRowH.value}px`
+    })
+    stickyAnimTimers.push(
+      setTimeout(async () => {
+        stickyTagsExpanded.value = false
+        el.style.maxHeight = ''
+        await nextTick()
+        checkStickyOverflow()
+      }, 320)
+    )
+  }
+}
 
 watch(scrollY, y => {
   const delta = y - lastScrollY.value
@@ -393,6 +457,32 @@ const mobilePanelOutOfView = computed(() => {
 
 const showMobileBar = computed(() => mobilePanelOutOfView.value && scrollingUp.value)
 
+watch(showMobileBar, async visible => {
+  if (visible) {
+    await nextTick()
+    checkStickyOverflow()
+  } else {
+    stickyAnimTimers.forEach(clearTimeout)
+    stickyAnimTimers.length = 0
+    stickyTagsExpanded.value = false
+  }
+})
+
+watch(
+  [tags, () => props.forceMobilePreview],
+  async () => {
+    await nextTick()
+    checkMobileTagsOverflow()
+    checkStickyOverflow()
+  },
+  { deep: true }
+)
+
+function handleResizeOverflow() {
+  checkMobileTagsOverflow()
+  checkStickyOverflow()
+}
+
 function backToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
@@ -409,12 +499,19 @@ function handleKeydown(e: KeyboardEvent) {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('resize', handleResizeOverflow, { passive: true })
+  nextTick(() => {
+    checkMobileTagsOverflow()
+    checkStickyOverflow()
+  })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('resize', handleResizeOverflow)
   clearTimeout(shuffleTimer)
   clearTimeout(copiedTimer)
+  stickyAnimTimers.forEach(clearTimeout)
   colsMorphAnims.forEach(a => a.cancel())
 })
 </script>
@@ -510,16 +607,48 @@ onBeforeUnmount(() => {
           </svg>
           <input v-model="keyword" type="search" class="vp-search-input" placeholder="搜索歌名、歌手、编号..." />
         </div>
-        <div v-if="tags.length > 0" class="vp-sticky-tags">
+        <!-- 吸顶标签行：收起态横向滑动，溢出时右侧显示向下箭头，点击平滑换行展开全部 -->
+        <div v-if="tags.length > 0" class="vp-sticky-tags-row">
+          <div class="vp-sticky-tags-wrap">
+            <div
+              ref="stickyTagsRef"
+              class="vp-sticky-tags"
+              :class="stickyTagsExpanded ? 'vp-sticky-tags-expanded' : 'vp-sticky-tags-collapsed'"
+            >
+              <button
+                v-for="t in tags"
+                :key="`st-${t.kind}-${t.name}`"
+                type="button"
+                class="vp-pill vp-pill-sm"
+                :class="{ 'vp-pill-active': selectedTag?.kind === t.kind && selectedTag?.name === t.name }"
+                @click="toggleTag(t.kind, t.name)"
+              >
+                {{ t.name }}
+              </button>
+            </div>
+            <div v-if="!stickyTagsExpanded && stickyTagsOverflow" class="vp-sticky-fade" aria-hidden="true" />
+          </div>
+
           <button
-            v-for="t in tags"
-            :key="`st-${t.kind}-${t.name}`"
+            v-if="stickyTagsOverflow || stickyTagsExpanded"
             type="button"
-            class="vp-pill vp-pill-sm"
-            :class="{ 'vp-pill-active': selectedTag?.kind === t.kind && selectedTag?.name === t.name }"
-            @click="toggleTag(t.kind, t.name)"
+            class="vp-sticky-toggle"
+            :title="stickyTagsExpanded ? '收起标签' : '展开全部标签'"
+            :aria-label="stickyTagsExpanded ? '收起标签' : '展开全部标签'"
+            @click="toggleStickyExpand"
           >
-            {{ t.name }}
+            <svg
+              viewBox="0 0 24 24"
+              class="vp-chevron-ico"
+              :class="{ 'vp-chevron-rotated': stickyTagsExpanded }"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
           </button>
         </div>
       </div>
@@ -693,26 +822,50 @@ onBeforeUnmount(() => {
           </div>
 
           <div v-if="tags.length > 0" class="vp-mobile-tags-block">
-            <div class="vp-tag-list" :class="{ 'vp-tag-list-collapsed': !mobileTagsExpanded && tags.length > 10 }">
-              <button
-                v-for="t in tags"
-                :key="`m-${t.kind}-${t.name}`"
-                type="button"
-                class="vp-pill"
-                :class="{ 'vp-pill-active': selectedTag?.kind === t.kind && selectedTag?.name === t.name }"
-                @click="toggleTag(t.kind, t.name)"
+            <div class="vp-mobile-tags-stage">
+              <div
+                ref="mobileTagListRef"
+                class="vp-tag-list vp-mobile-tag-list"
+                :style="{
+                  maxHeight:
+                    mobileTagsExpanded || !mobileTagsOverflow ? `${mobileTagsContentH}px` : `${MOBILE_COLLAPSED_H}px`
+                }"
               >
-                <span>{{ t.name }}</span>
-                <span class="vp-pill-count">{{ t.count }}</span>
-              </button>
+                <button
+                  v-for="t in tags"
+                  :key="`m-${t.kind}-${t.name}`"
+                  type="button"
+                  class="vp-pill"
+                  :class="{ 'vp-pill-active': selectedTag?.kind === t.kind && selectedTag?.name === t.name }"
+                  @click="toggleTag(t.kind, t.name)"
+                >
+                  <span>{{ t.name }}</span>
+                  <span class="vp-pill-count">{{ t.count }}</span>
+                </button>
+              </div>
+              <Transition name="vp-fade">
+                <div v-if="!mobileTagsExpanded && mobileTagsOverflow" class="vp-mobile-tags-fade" aria-hidden="true" />
+              </Transition>
             </div>
             <button
-              v-if="tags.length > 10"
+              v-if="mobileTagsOverflow"
               type="button"
               class="vp-expand-btn"
               @click="mobileTagsExpanded = !mobileTagsExpanded"
             >
-              {{ mobileTagsExpanded ? '收起标签' : `展开全部标签 (${tags.length})` }}
+              <span>{{ mobileTagsExpanded ? '收起标签' : `展开全部标签 (${tags.length})` }}</span>
+              <svg
+                viewBox="0 0 24 24"
+                class="vp-chevron-ico"
+                :class="{ 'vp-chevron-rotated': mobileTagsExpanded }"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
             </button>
           </div>
         </section>
@@ -963,16 +1116,86 @@ onBeforeUnmount(() => {
   box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.14);
 }
 
+.vp-sticky-tags-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.vp-sticky-tags-wrap {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+
 .vp-sticky-tags {
   display: flex;
   gap: 6px;
-  margin-top: 8px;
-  overflow-x: auto;
+  padding-bottom: 1px;
   scrollbar-width: none;
+  transition: max-height 0.3s cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 
 .vp-sticky-tags::-webkit-scrollbar {
   display: none;
+}
+
+.vp-sticky-tags-collapsed {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.vp-sticky-tags-expanded {
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+
+.vp-sticky-fade {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  background: linear-gradient(to left, rgb(var(--v-bg-card) / 0.94), transparent);
+}
+
+.vp-sticky-toggle {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background-color: rgb(var(--v-brand) / 0.12);
+  color: rgb(var(--v-brand-strong));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.vp-sticky-toggle:hover {
+  background-color: rgb(var(--v-brand) / 0.2);
+}
+
+.vp-sticky-toggle:active {
+  transform: scale(0.92);
+}
+
+.vp-chevron-ico {
+  width: 13px;
+  height: 13px;
+  display: block;
+  transition: transform 0.24s cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+
+.vp-chevron-rotated {
+  transform: rotate(180deg);
 }
 
 /* 主体容器（对齐原版 1720px 最大宽与紧凑边距，大屏留白更克制、同屏容纳更多卡片） */
@@ -1010,7 +1233,7 @@ onBeforeUnmount(() => {
     display: block;
   }
   .vp-root:not(.vp-force-mobile) .vp-container {
-    padding: 24px;
+    padding: 32px 24px 28px;
   }
 }
 
@@ -1341,11 +1564,23 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-.vp-tag-list-collapsed {
-  max-height: 108px;
+.vp-mobile-tags-stage {
+  position: relative;
+}
+
+.vp-mobile-tag-list {
   overflow: hidden;
-  mask-image: linear-gradient(180deg, #000 68%, transparent 100%);
-  -webkit-mask-image: linear-gradient(180deg, #000 68%, transparent 100%);
+  transition: max-height 0.32s cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+
+.vp-mobile-tags-fade {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  background: linear-gradient(to top, rgb(var(--v-bg-card) / 0.96), transparent);
 }
 
 /* 圆润胶囊筛选标签：未选中 font-weight 500 保证 Windows 清晰不伪加粗，选中 700 原生加粗 */
@@ -1413,15 +1648,23 @@ onBeforeUnmount(() => {
 
 .vp-expand-btn {
   align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 4px 12px;
   border: 0;
   border-radius: 9999px;
   background-color: rgb(var(--v-brand) / 0.1);
   color: rgb(var(--v-brand-strong));
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   font-family: inherit;
   cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.vp-expand-btn:hover {
+  background-color: rgb(var(--v-brand) / 0.18);
 }
 
 /* 歌曲主网格 */
@@ -1432,6 +1675,13 @@ onBeforeUnmount(() => {
 
 .vp-grid-outer {
   position: relative;
+  margin-top: 8px;
+}
+
+@media (min-width: 1024px) {
+  .vp-root:not(.vp-force-mobile) .vp-grid-outer {
+    margin-top: 0;
+  }
 }
 
 .vp-grid-inner {

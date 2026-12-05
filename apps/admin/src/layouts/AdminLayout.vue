@@ -11,6 +11,7 @@ import {
   MenuOutlined,
   MenuUnfoldOutlined,
   OrderedListOutlined,
+  QrcodeOutlined,
   SearchOutlined,
   SettingOutlined,
   SwapOutlined,
@@ -25,6 +26,7 @@ import ChangePasswordModal from '../components/ChangePasswordModal.vue'
 import DirtyBadge from '../components/DirtyBadge.vue'
 import PublishButton from '../components/PublishButton.vue'
 import StreamerAvatar from '../components/StreamerAvatar.vue'
+import StreamerQrModal from '../components/StreamerQrModal.vue'
 import ThemeColorPicker from '../components/ThemeColorPicker.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import { isDark } from '../composables/useTheme'
@@ -38,6 +40,7 @@ const siderCollapsed = ref(false)
 const drawerOpen = ref(false)
 const switcherOpen = ref(false)
 const switcherQuery = ref('')
+const qrOpen = ref(false)
 
 const isAdmin = computed(() => auth.account?.role === 'admin')
 
@@ -533,6 +536,12 @@ function handlePasswordChanged() {
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+          <ATooltip v-if="currentStreamerId && !auth.account?.mustChangePassword" title="歌单二维码">
+            <AButton type="text" size="small" @click="qrOpen = true">
+              <template #icon><QrcodeOutlined /></template>
+            </AButton>
+          </ATooltip>
+
           <PublishButton
             v-if="currentStreamerId && !auth.account?.mustChangePassword"
             :streamerId="currentStreamerId"
@@ -583,5 +592,17 @@ function handlePasswordChanged() {
     </ALayout>
 
     <ChangePasswordModal @changed="handlePasswordChanged" />
+
+    <StreamerQrModal
+      v-if="currentStreamerId"
+      v-model:open="qrOpen"
+      :streamerId="currentStreamerId"
+      :title="currentStreamerTitle"
+      :theme="auth.current?.id === currentStreamerId ? auth.current.theme : null"
+      :themeForced="auth.current?.id === currentStreamerId ? auth.current.themeForced : false"
+      :uid="auth.current?.id === currentStreamerId ? auth.current.account.uid : auth.account?.uid"
+      :avatar="auth.current?.id === currentStreamerId ? auth.current.avatar : null"
+      :avatarManual="auth.current?.id === currentStreamerId ? auth.current.avatarManual : false"
+    />
   </ALayout>
 </template>

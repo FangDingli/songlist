@@ -222,33 +222,37 @@ async function handleOk() {
           </AFormItem>
           <AFormItem label="语种" class="mb-3">
             <AInput v-model:value="form.lang" placeholder="如 国语、日语、国语/英语" :maxlength="100" />
-            <div class="flex flex-wrap gap-1 mt-1.5">
-              <ACheckableTag
+            <div class="flex flex-wrap gap-1.5 mt-1.5">
+              <AButton
                 v-for="l in quickLangs"
                 :key="l"
-                :checked="hasToken('lang', l)"
-                class="m-0! text-[11px]!"
-                @change="() => appendToken('lang', l)"
+                size="small"
+                :autoInsertSpace="false"
+                :color="hasToken('lang', l) ? 'primary' : 'default'"
+                :variant="hasToken('lang', l) ? 'solid' : 'outlined'"
+                @click="appendToken('lang', l)"
               >
                 {{ l }}
-              </ACheckableTag>
+              </AButton>
             </div>
           </AFormItem>
         </div>
 
         <AFormItem label="曲风标签（多标签可用斜杠 / 顿号 / 逗号分隔）" class="mb-3">
           <AInput v-model:value="form.genre" placeholder="如 流行/怀旧/摇滚" :maxlength="200" />
-          <div v-if="quickGenres.length > 0" class="flex flex-wrap items-center gap-1 mt-1.5">
-            <span class="text-[11px] a-color-text-tertiary mr-0.5">常用：</span>
-            <ACheckableTag
+          <div v-if="quickGenres.length > 0" class="flex flex-wrap items-center gap-1.5 mt-1.5">
+            <span class="text-xs a-color-text-tertiary mr-0.5">常用：</span>
+            <AButton
               v-for="g in quickGenres"
               :key="g"
-              :checked="hasToken('genre', g)"
-              class="m-0! text-[11px]!"
-              @change="() => appendToken('genre', g)"
+              size="small"
+              :autoInsertSpace="false"
+              :color="hasToken('genre', g) ? 'primary' : 'default'"
+              :variant="hasToken('genre', g) ? 'solid' : 'outlined'"
+              @click="appendToken('genre', g)"
             >
               {{ g }}
-            </ACheckableTag>
+            </AButton>
           </div>
         </AFormItem>
 
