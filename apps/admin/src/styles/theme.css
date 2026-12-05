@@ -241,6 +241,12 @@ relative-time {
   font-variant-numeric: tabular-nums;
 }
 
+/* 修复 Antdv-Next ColorPicker 预设色块内部 <span class="ant-color-picker-color-block-inner">
+ * 在默认 inline 盒模型下宽高塌陷为 0、只露出底层透明棋盘格的上游样式缺陷 */
+.ant-color-picker-color-block-inner {
+  display: block;
+}
+
 /* 轻量化细滚动条 */
 ::-webkit-scrollbar {
   width: 6px;
