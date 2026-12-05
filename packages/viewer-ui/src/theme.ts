@@ -115,9 +115,9 @@ export function computeViewerTheme(
     : mixUntilContrast(adjusted, BLACK, [cardBg, softBg], 4.5)
 
   const onBrandBg = mixUntilContrast(brand, BLACK, [WHITE], 4.5)
-  // 亮色底保留柔和梦幻的主题染色（与纯白玻璃卡片拉开清透层次）；暗色底取深邃微染夜空蓝黑
-  const bgBase = dark ? mix(adjusted, [10, 14, 24], 0.9) : mix(adjusted, [242, 246, 254], 0.87)
-  const bgScrim = dark ? mix(adjusted, [8, 12, 22], 0.92) : mix(adjusted, [244, 247, 255], 0.88)
+  // 页面底色与原版保持同样克制的淡雅色调（默认蓝 #1677FF → #E8F1FF，暗色深邃沉稳不过饱和）
+  const bgBase = dark ? mix(adjusted, BLACK, 0.9) : mix(adjusted, WHITE, 0.9)
+  const bgScrim = dark ? mix(adjusted, BLACK, 0.94) : mix(adjusted, WHITE, 0.92)
 
   const brandTriplet = triplet(brand)
   const strongTriplet = triplet(strong)
@@ -137,15 +137,15 @@ export function computeViewerTheme(
     '--v-bg-card': bgCardTriplet,
     '--v-bg-subtle': dark ? '30 37 56' : '241 245 251',
     '--v-bg-scrim': bgScrimTriplet,
-    '--v-bg-scrim-a': dark ? '0.52' : '0.40',
-    '--v-panel-alpha': dark ? '0.84' : '0.88',
-    '--v-card-alpha': dark ? '0.86' : '0.92',
-    '--v-glass-border': dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.82)',
-    '--v-glass-highlight': dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.92)',
-    '--v-card-border': dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.88)',
-    '--v-text-primary': dark ? '236 240 248' : '26 32 44',
-    '--v-text-secondary': dark ? '164 174 192' : '90 100 118',
-    '--v-text-tertiary': dark ? '118 129 148' : '136 146 164',
+    '--v-bg-scrim-a': dark ? '0.52' : '0.42',
+    '--v-panel-alpha': dark ? '0.86' : '0.94',
+    '--v-card-alpha': dark ? '0.88' : '0.95',
+    '--v-glass-border': dark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(255, 255, 255, 0.86)',
+    '--v-glass-highlight': dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(255, 255, 255, 0.95)',
+    '--v-card-border': dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.90)',
+    '--v-text-primary': dark ? '226 230 235' : '31 31 31',
+    '--v-text-secondary': dark ? '166 173 180' : '89 89 89',
+    '--v-text-tertiary': dark ? '122 132 148' : '140 148 162',
     '--v-border': dark ? '54 63 86' : '220 227 238',
     '--v-paid-ring': dark ? '251 146 60' : '244 63 94',
     '--v-paid-fg': dark ? '#FDE68A' : '#E11D48',

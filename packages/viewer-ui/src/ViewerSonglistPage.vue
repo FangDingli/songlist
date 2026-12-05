@@ -42,11 +42,11 @@ const emit = defineEmits<{
   openImageModal: []
 }>()
 
-/* ---------- 虚拟滚动常量（严格同步 ViewerSongCard 高度 96px + 间距 16px） ---------- */
-const CARD_H = 96
+/* ---------- 虚拟滚动常量（严格同步 ViewerSongCard 高度 90px + 间距 16px，宽屏紧凑排布 4~5 列） ---------- */
+const CARD_H = 90
 const GAP = 16
 const ROW_H = CARD_H + GAP
-const CARD_MIN_W = 268
+const CARD_MIN_W = 240
 const MOBILE_MAX_W = 640
 const DEFAULT_MOBILE_COLS = 1
 const MOBILE_COLS_KEY = 'songlist:mobileCols:'
@@ -788,9 +788,9 @@ onBeforeUnmount(() => {
   position: relative;
   min-height: 100vh;
   color: rgb(var(--v-text-primary));
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
-    'Helvetica Neue', Arial, sans-serif;
+  /* 与原版保持一致的系统字体栈，避免显式声明 Microsoft YaHei 后在部分字重下触发伪加粗 */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .vp-bg-layer {
@@ -837,14 +837,13 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(2px);
 }
 
-/* 无壁纸时的柔和氛围主题光晕，避免干涩平板底色 */
+/* 无壁纸时的克制柔和氛围光晕，保持原版淡雅底色不过度压深 */
 .vp-ambient-glow {
   position: absolute;
   inset: 0;
   background-image:
-    radial-gradient(680px circle at 8% 6%, rgb(var(--v-brand) / 0.16), transparent 68%),
-    radial-gradient(600px circle at 92% 90%, rgb(var(--v-brand) / 0.12), transparent 68%),
-    radial-gradient(460px circle at 58% 24%, rgb(var(--v-brand) / 0.06), transparent 70%);
+    radial-gradient(640px circle at 10% 8%, rgb(var(--v-brand) / 0.055), transparent 68%),
+    radial-gradient(560px circle at 92% 90%, rgb(var(--v-brand) / 0.04), transparent 68%);
 }
 
 /* 通透大圆角玻璃表面 */
@@ -932,7 +931,7 @@ onBeforeUnmount(() => {
 
 .vp-mobile-count {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   padding: 2px 8px;
   border-radius: 9999px;
   color: rgb(var(--v-brand-strong));
@@ -976,11 +975,11 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-/* 主体容器 */
+/* 主体容器（对齐原版 1720px 最大宽与紧凑边距，大屏留白更克制、同屏容纳更多卡片） */
 .vp-container {
   position: relative;
   z-index: 1;
-  max-width: 1680px;
+  max-width: 1720px;
   margin: 0 auto;
   display: flex;
   gap: 24px;
@@ -989,7 +988,7 @@ onBeforeUnmount(() => {
 
 .vp-sidebar {
   display: none;
-  width: 312px;
+  width: 300px;
   flex-shrink: 0;
 }
 
@@ -1011,17 +1010,17 @@ onBeforeUnmount(() => {
     display: block;
   }
   .vp-root:not(.vp-force-mobile) .vp-container {
-    padding: 28px 28px 36px;
+    padding: 24px;
   }
 }
 
 .vp-sidebar-sticky {
   position: sticky;
-  top: 28px;
+  top: 24px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  max-height: calc(100vh - 56px);
+  gap: 20px;
+  max-height: calc(100vh - 48px);
 }
 
 /* 主播名片：大圆角玻璃卡 + 旋转唱片机 */
@@ -1144,11 +1143,10 @@ onBeforeUnmount(() => {
 }
 
 .vp-profile-title {
-  margin: 14px 0 0;
-  font-size: 20px;
+  margin: 12px 0 0;
+  font-size: 18px;
   line-height: 28px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: 700;
   color: rgb(var(--v-text-primary));
   text-align: center;
   text-wrap: balance;
@@ -1164,18 +1162,18 @@ onBeforeUnmount(() => {
 }
 
 .vp-link-chip {
-  margin-top: 12px;
+  margin-top: 10px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 14px;
+  height: 28px;
+  padding: 0 13px;
   border-radius: 9999px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   text-decoration: none;
   color: rgb(var(--v-brand-strong));
-  background-color: rgb(var(--v-brand) / 0.13);
+  background-color: rgb(var(--v-brand) / 0.12);
   transition:
     transform 0.18s ease,
     background-color 0.18s ease,
@@ -1350,7 +1348,7 @@ onBeforeUnmount(() => {
   -webkit-mask-image: linear-gradient(180deg, #000 68%, transparent 100%);
 }
 
-/* 圆润胶囊筛选标签 */
+/* 圆润胶囊筛选标签：未选中 font-weight 500 保证 Windows 清晰不伪加粗，选中 700 原生加粗 */
 .vp-pill {
   display: inline-flex;
   align-items: center;
@@ -1361,8 +1359,8 @@ onBeforeUnmount(() => {
   border: 0;
   background-color: rgb(var(--v-text-primary) / 0.06);
   color: rgb(var(--v-text-secondary));
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -1392,7 +1390,7 @@ onBeforeUnmount(() => {
   background-color: rgb(var(--v-on-brand-bg));
   color: rgb(var(--v-on-brand));
   font-weight: 700;
-  box-shadow: 0 4px 14px -2px rgb(var(--v-brand) / 0.42);
+  box-shadow: 0 4px 14px -2px rgb(var(--v-brand) / 0.38);
 }
 
 .vp-pill-active:hover {
@@ -1475,8 +1473,8 @@ onBeforeUnmount(() => {
 
 .vp-empty-title {
   margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   color: rgb(var(--v-text-secondary));
 }
 
@@ -1526,7 +1524,7 @@ onBeforeUnmount(() => {
   padding: 10px 18px;
   border-radius: 9999px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: #fff;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);

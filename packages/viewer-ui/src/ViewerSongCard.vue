@@ -104,15 +104,15 @@ const allTags = computed(() => {
 })
 
 const MAX_TAGS = 8
-const CARD_INSET = 40
+const CARD_INSET = 38
 const ROW_GAP = 8
 const TAG_GAP = 6
-const TAG_PAD = 18
+const TAG_PAD = 16
 const MORE_W = 34
 
 function tagWidth(tag: string) {
   let w = 0
-  for (const ch of tag) w += (ch.codePointAt(0) ?? 0) > 0xff ? 12.2 : 7.4
+  for (const ch of tag) w += (ch.codePointAt(0) ?? 0) > 0xff ? 12.5 : 7.5
   return Math.ceil(w + TAG_PAD + 2)
 }
 
@@ -181,12 +181,12 @@ const tagLayout = computed(() => {
             rel="noopener noreferrer"
             class="vsc-video"
             title="观看 B 站歌曲切片"
+            aria-label="观看 B 站歌曲切片"
             @click.stop
           >
             <svg viewBox="0 0 24 24" class="vsc-ico" fill="currentColor" aria-hidden="true">
               <path d="M8 5.5v13l11-6.5-11-6.5z" />
             </svg>
-            <span>歌切</span>
           </a>
           <button
             v-if="remark && !inlineRemark"
@@ -285,18 +285,18 @@ const tagLayout = computed(() => {
 .vsc-card {
   position: relative;
   width: 100%;
-  height: 96px;
+  height: 90px;
   box-sizing: border-box;
-  padding: 16px 18px;
-  border-radius: 18px;
-  background-color: rgb(var(--v-bg-card, 255 255 255) / var(--v-card-alpha, 0.92));
-  backdrop-filter: blur(14px) saturate(155%);
-  -webkit-backdrop-filter: blur(14px) saturate(155%);
-  border: 1px solid var(--v-card-border, rgba(255, 255, 255, 0.88));
+  padding: 15px 18px;
+  border-radius: 16px;
+  background-color: rgb(var(--v-bg-card, 255 255 255) / var(--v-card-alpha, 0.95));
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid var(--v-card-border, rgba(255, 255, 255, 0.9));
   box-shadow:
-    0 4px 18px -4px rgb(var(--v-brand, 22 119 255) / 0.1),
-    0 1px 3px rgba(15, 23, 42, 0.04),
-    inset 0 1px 0 var(--v-glass-highlight, rgba(255, 255, 255, 0.9));
+    0 3px 14px -4px rgb(var(--v-brand, 22 119 255) / 0.08),
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    inset 0 1px 0 var(--v-glass-highlight, rgba(255, 255, 255, 0.94));
   text-align: left;
   cursor: pointer;
   user-select: none;
@@ -304,15 +304,15 @@ const tagLayout = computed(() => {
   flex-direction: column;
   justify-content: center;
   transition:
-    transform 0.22s cubic-bezier(0.215, 0.61, 0.355, 1),
-    box-shadow 0.22s cubic-bezier(0.215, 0.61, 0.355, 1),
+    transform 0.2s cubic-bezier(0.215, 0.61, 0.355, 1),
+    box-shadow 0.2s cubic-bezier(0.215, 0.61, 0.355, 1),
     border-color 0.2s ease,
     background-color 0.2s ease;
 }
 
 .vsc-auto-height {
   height: auto;
-  min-height: 96px;
+  min-height: 90px;
 }
 
 /* 付费曲目：柔美暖玫瑰金边缘光晕 + 极淡右上暖光渐变 */
@@ -350,17 +350,17 @@ const tagLayout = computed(() => {
   outline-offset: 2px;
 }
 
-/* 柔和空气感编号水印：低对比静置，避免与右上角徽标互相干扰 */
+/* 保留原版颇具辨识度的顶部微探出大号编号水印（卡片 overflow: visible，数字顶部自然轻探出卡片边缘） */
 .vsc-no {
   position: absolute;
   right: 16px;
-  top: 4px;
-  font-size: 44px;
+  top: -15px;
+  font-size: 52px;
   line-height: 1;
   font-weight: 900;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  color: rgb(var(--v-text-primary, 26 32 44) / 0.045);
+  color: rgb(var(--v-text-primary, 31 31 31) / 0.06);
   pointer-events: none;
   user-select: none;
   transition: color 0.22s ease;
@@ -368,7 +368,7 @@ const tagLayout = computed(() => {
 
 .vsc-card:hover .vsc-no,
 .vsc-selected .vsc-no {
-  color: rgb(var(--v-brand, 22 119 255) / 0.1);
+  color: rgb(var(--v-brand, 22 119 255) / 0.13);
 }
 
 .vsc-body {
@@ -376,7 +376,7 @@ const tagLayout = computed(() => {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -393,9 +393,9 @@ const tagLayout = computed(() => {
   min-width: 0;
   flex: 1;
   font-size: 16px;
-  line-height: 23px;
+  line-height: 24px;
   font-weight: 700;
-  color: rgb(var(--v-text-primary, 26 32 44));
+  color: rgb(var(--v-text-primary, 31 31 31));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -409,8 +409,8 @@ const tagLayout = computed(() => {
 }
 
 .vsc-lang {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 20px;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: rgb(var(--v-brand-strong, 9 88 217));
@@ -421,22 +421,22 @@ const tagLayout = computed(() => {
   align-items: center;
   gap: 4px;
   height: 20px;
-  padding: 0 8px;
+  padding: 0 7px;
   border-radius: 9999px;
   font-size: 11px;
   font-weight: 700;
   color: var(--v-paid-fg, #e11d48);
   background-color: var(--v-paid-bg, rgba(244, 63, 94, 0.1));
   border: 1px solid var(--v-paid-border, rgba(244, 63, 94, 0.24));
-  max-width: 96px;
+  max-width: 88px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .vsc-paid-dot {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
   border-radius: 9999px;
   background-color: currentColor;
   flex-shrink: 0;
@@ -447,15 +447,14 @@ const tagLayout = computed(() => {
   z-index: 6;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
+  width: 20px;
   height: 20px;
-  padding: 0 8px 0 6px;
+  padding: 0;
   border-radius: 9999px;
-  font-size: 11px;
-  font-weight: 600;
   text-decoration: none;
   color: var(--v-bili-fg, #ec4899);
-  background-color: var(--v-bili-bg, rgba(251, 114, 153, 0.12));
+  background-color: var(--v-bili-bg, rgba(251, 114, 153, 0.13));
   border: 1px solid var(--v-bili-border, rgba(251, 114, 153, 0.24));
   transition:
     transform 0.15s ease,
@@ -531,19 +530,20 @@ const tagLayout = computed(() => {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 6px;
-  height: 22px;
+  height: 20px;
   overflow: hidden;
 }
 
+/* 使用 font-weight: 500 避免 Windows 微软雅黑在 600 字重下触发小字号强行伪加粗 */
 .vsc-tag {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 9px;
+  height: 20px;
+  padding: 0 8px;
   border-radius: 9999px;
-  font-size: 11px;
-  line-height: 1;
-  font-weight: 600;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -569,15 +569,15 @@ const tagLayout = computed(() => {
   position: absolute;
   inset: 0;
   z-index: 4;
-  border-radius: 17px;
+  border-radius: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgb(var(--v-bg-card, 255 255 255) / 0.72);
+  background-color: rgb(var(--v-bg-card, 255 255 255) / 0.74);
   background-image: linear-gradient(
     135deg,
-    rgb(var(--v-brand, 22 119 255) / 0.15) 0%,
-    rgb(var(--v-brand, 22 119 255) / 0.06) 100%
+    rgb(var(--v-brand, 22 119 255) / 0.14) 0%,
+    rgb(var(--v-brand, 22 119 255) / 0.05) 100%
   );
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
@@ -590,14 +590,14 @@ const tagLayout = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 14px;
+  padding: 5px 13px;
   border-radius: 9999px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 18px;
   color: rgb(var(--v-on-brand, 255 255 255));
   background-color: rgb(var(--v-on-brand-bg, 9 88 217));
-  box-shadow: 0 6px 18px rgb(var(--v-brand, 22 119 255) / 0.38);
+  box-shadow: 0 5px 16px rgb(var(--v-brand, 22 119 255) / 0.34);
   transform: translateY(4px) scale(0.96);
   transition:
     transform 0.2s cubic-bezier(0.215, 0.61, 0.355, 1),
@@ -628,7 +628,7 @@ const tagLayout = computed(() => {
 .vsc-pulse-ring {
   position: absolute;
   inset: -2px;
-  border-radius: 20px;
+  border-radius: 18px;
   border: 2px solid rgb(var(--v-brand, 22 119 255));
   pointer-events: none;
   animation: vsc-pulse 1.25s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;

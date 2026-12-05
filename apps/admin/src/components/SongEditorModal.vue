@@ -200,7 +200,7 @@ async function handleOk() {
           ...previewTheme.vars,
           backgroundColor: previewTheme.bgBase,
           backgroundImage:
-            'radial-gradient(240px circle at 12% 12%, rgb(var(--v-brand) / 0.16), transparent 72%), radial-gradient(220px circle at 92% 92%, rgb(var(--v-brand) / 0.12), transparent 72%)'
+            'radial-gradient(240px circle at 12% 12%, rgb(var(--v-brand) / 0.06), transparent 72%), radial-gradient(220px circle at 92% 92%, rgb(var(--v-brand) / 0.04), transparent 72%)'
         }"
       >
         <div class="flex items-center justify-between text-[11px] mb-2.5" style="color: rgb(var(--v-text-tertiary))">

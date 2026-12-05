@@ -564,7 +564,7 @@ onBeforeUnmount(() => {
                 class="pointer-events-none absolute inset-0"
                 :style="{
                   backgroundImage:
-                    'radial-gradient(280px circle at 10% 10%, rgb(var(--v-brand) / 0.18), transparent 70%), radial-gradient(240px circle at 92% 92%, rgb(var(--v-brand) / 0.14), transparent 70%)'
+                    'radial-gradient(280px circle at 10% 10%, rgb(var(--v-brand) / 0.06), transparent 70%), radial-gradient(240px circle at 92% 92%, rgb(var(--v-brand) / 0.04), transparent 70%)'
                 }"
               />
 
