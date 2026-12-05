@@ -106,23 +106,23 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <a-modal
+  <AModal
     :open="open"
     title="导入 Excel 歌单"
-    ok-text="开始导入"
-    cancel-text="关闭"
-    :confirm-loading="uploading"
+    okText="开始导入"
+    cancelText="关闭"
+    :confirmLoading="uploading"
     :width="520"
-    :ok-button-props="{
+    :okButtonProps="{
       disabled: !selectedFile || (mode === 'replace' && confirmText.trim().toLowerCase() !== streamerId)
     }"
     @update:open="(v: boolean) => emit('update:open', v)"
     @ok="handleSubmit"
   >
     <div class="space-y-4 pt-2">
-      <a-alert
+      <AAlert
         type="info"
-        show-icon
+        showIcon
         title="请使用标准模板（含「歌曲列表」工作表，列：歌名、歌手、语种、类型、付费、歌切、备注；≤ 5MB / ≤ 10,000 行）。导入只写库，不会自动发布。"
       />
 
@@ -137,32 +137,33 @@ async function handleSubmit() {
             <div class="text-xs a-color-text-secondary tabular-nums">{{ formatBytes(selectedFile.size) }}</div>
           </div>
         </div>
-        <a-button size="small" type="text" danger @click="handleRemove">
+        <AButton size="small" type="text" danger @click="handleRemove">
           <template #icon><DeleteOutlined /></template>
           移除
-        </a-button>
+        </AButton>
       </div>
 
-      <a-upload-dragger
+      <AUploadDragger
         v-else
-        :file-list="fileList"
+        :fileList="fileList"
         accept=".xlsx"
-        :max-count="1"
-        :show-upload-list="false"
-        :before-upload="beforeUpload"
+        :maxCount="1"
+        :showUploadList="false"
+        :beforeUpload="beforeUpload"
       >
         <div class="py-3 space-y-1.5">
           <div class="text-2xl a-color-primary"><InboxOutlined /></div>
           <div class="text-sm font-600 a-color-text">点击或拖拽 .xlsx 文件到此区域</div>
           <div class="text-xs a-color-text-tertiary">仅支持标准模板 · 单文件 ≤ 5MB</div>
         </div>
-      </a-upload-dragger>
+      </AUploadDragger>
 
       <div>
         <div class="text-xs font-600 a-color-text-secondary mb-2">导入模式</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            type="button"
+          <div
+            role="button"
+            tabindex="0"
             class="text-left p-3 rounded-[6px] border cursor-pointer transition-colors"
             :class="
               mode === 'append'
@@ -170,6 +171,7 @@ async function handleSubmit() {
                 : 'a-bg-container a-border-border-secondary hover:a-border-border'
             "
             @click="mode = 'append'"
+            @keydown.enter.prevent="mode = 'append'"
           >
             <div class="flex items-center justify-between gap-2">
               <span class="text-sm font-600 a-color-text">追加导入（默认）</span>
@@ -178,10 +180,11 @@ async function handleSubmit() {
             <p class="text-xs a-color-text-secondary mt-1 mb-0 leading-relaxed">
               保留当前曲库，将表格中的歌曲追加到歌单末尾。
             </p>
-          </button>
+          </div>
 
-          <button
-            type="button"
+          <div
+            role="button"
+            tabindex="0"
             class="text-left p-3 rounded-[6px] border cursor-pointer transition-colors"
             :class="
               mode === 'replace'
@@ -189,6 +192,7 @@ async function handleSubmit() {
                 : 'a-bg-container a-border-border-secondary hover:a-border-border'
             "
             @click="mode = 'replace'"
+            @keydown.enter.prevent="mode = 'replace'"
           >
             <div class="flex items-center justify-between gap-2">
               <span class="text-sm font-600 a-color-text">全量覆盖</span>
@@ -197,14 +201,14 @@ async function handleSubmit() {
             <p class="text-xs a-color-text-secondary mt-1 mb-0 leading-relaxed">
               软删当前全部旧歌后写入新曲目，并记录审计日志。
             </p>
-          </button>
+          </div>
         </div>
       </div>
 
       <template v-if="mode === 'replace'">
-        <a-alert
+        <AAlert
           type="warning"
-          show-icon
+          showIcon
           title="全量覆盖会将当前全部旧歌标记为软删除（可在「显示已删除」或「歌曲快照备份」中找回）。"
         />
         <div>
@@ -213,17 +217,17 @@ async function handleSubmit() {
             <code>{{ streamerId }}</code>
             以确认全量覆盖：
           </p>
-          <a-input v-model:value="confirmText" :placeholder="`输入 ${streamerId}`" />
+          <AInput v-model:value="confirmText" :placeholder="`输入 ${streamerId}`" />
         </div>
       </template>
 
-      <a-alert v-if="warnings.length > 0" type="warning" show-icon title="导入已完成，以下行存在提示：">
+      <AAlert v-if="warnings.length > 0" type="warning" showIcon title="导入已完成，以下行存在提示：">
         <template #description>
           <ul class="pl-4 m-0 text-xs space-y-1">
             <li v-for="(w, idx) in warnings" :key="idx">{{ w }}</li>
           </ul>
         </template>
-      </a-alert>
+      </AAlert>
     </div>
-  </a-modal>
+  </AModal>
 </template>

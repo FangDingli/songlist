@@ -113,6 +113,7 @@ describe('共享纯函数与工具单元测试', () => {
       subtitle: null,
       avatar: null,
       avatarManual: 0,
+      avatarLinkTarget: 'live',
       mobileCols: 1,
       orderTemplate: '点歌 {title}',
       liveroomId: '32408436',

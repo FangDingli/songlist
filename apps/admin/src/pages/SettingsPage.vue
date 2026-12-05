@@ -2,22 +2,31 @@
 import {
   CheckOutlined,
   CopyOutlined,
+  EyeOutlined,
+  InfoCircleOutlined,
   LinkOutlined,
   MoonOutlined,
-  PlusOutlined,
   SaveOutlined,
   SunOutlined
 } from '@antdv-next/icons'
-import { HEX_COLOR_RE } from '@songlist/shared'
+import { HEX_COLOR_RE, type AvatarLinkTarget } from '@songlist/shared'
+import {
+  computeViewerTheme,
+  formatViewerOrder,
+  resolveAvatarLink,
+  ViewerAvatar,
+  ViewerSongCard,
+  type ViewerMeta,
+  type ViewerSong
+} from '@songlist/viewer-ui'
 import { App, type Color, type SegmentedProps } from 'antdv-next'
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ApiError, eden, unwrap } from '../api/client'
 import BackgroundUploader from '../components/BackgroundUploader.vue'
-import StreamerAvatar from '../components/StreamerAvatar.vue'
 import { isDark } from '../composables/useTheme'
 import { auth, loadStreamerDetail, syncStreamerRef, type StreamerDetail } from '../stores/auth'
-import { alpha, previewSeed, viewerBgTint, viewerOnBrandBg, viewerStrongText } from '../utils/color'
+import { clearPreviewDraft, savePreviewDraft } from '../utils/preview-draft'
 
 const PRESET_THEMES = [
   { name: '拂晓蓝（默认）', hex: '#1677FF' },
@@ -46,13 +55,14 @@ const PLACEHOLDERS = [
   { token: '{tags}', label: '曲风' }
 ]
 
-const PREVIEW_SONGS = [
-  { no: '01', title: '晴天', singer: '周杰伦', lang: '国语', tags: '流行', paid: '' },
-  { no: '02', title: 'Lemon', singer: '米津玄师', lang: '日语', tags: '日系', paid: '30SC' }
+const PREVIEW_SONGS: ViewerSong[] = [
+  { id: 1, title: '晴天', singer: '周杰伦', lang: '国语', genre: '流行/怀旧' },
+  { id: 2, title: 'Lemon', singer: '米津玄师', lang: '日语', genre: '日系', paid: '30SC', video: 'BV1xx411c7mD' }
 ]
 
 const { message } = App.useApp()
 const route = useRoute()
+const router = useRouter()
 const streamerId = computed(() => String(route.params.id ?? '').toLowerCase())
 
 const loading = ref(false)
@@ -65,25 +75,34 @@ const form = reactive({
   subtitle: '',
   avatar: '',
   avatarManual: false,
+  avatarLinkTarget: 'live' as AvatarLinkTarget,
   theme: '',
   themeForced: false,
   orderTemplate: '',
-  liveroomId: '',
   favicon: '',
-  mobileCols: 1 as 1 | 2,
-  aliases: [] as string[]
+  mobileCols: 1 as 1 | 2
 })
 
-const aliasInput = ref('')
 const previewMode = ref<'light' | 'dark'>(isDark.value ? 'dark' : 'light')
 const previewSelectedIdx = ref(0)
 const previewToastVisible = ref(false)
 let previewToastTimer: ReturnType<typeof setTimeout> | null = null
 
 const previewDark = computed(() => previewMode.value === 'dark')
+
 const previewModeOptions: SegmentedProps['options'] = [
   { value: 'light', label: '亮色', icon: h(SunOutlined) },
   { value: 'dark', label: '暗黑', icon: h(MoonOutlined) }
+]
+
+const avatarTargetOptions: SegmentedProps['options'] = [
+  { value: 'live', label: '直播间页面' },
+  { value: 'profile', label: '主播主页' }
+]
+
+const mobileColsOptions: SegmentedProps['options'] = [
+  { value: 1, label: '单列展示（推荐 · 适合多标签）' },
+  { value: 2, label: '双列紧凑（一屏看更多）' }
 ]
 
 const saveLabel = computed(() => (auth.account?.role === 'admin' ? '以管理员身份保存配置' : '保存站点配置'))
@@ -93,36 +112,80 @@ const isFormDirty = computed(() => {
   return JSON.stringify(form) !== snapshotJson.value
 })
 
-const previewColor = computed(() => previewSeed(form.theme, form.themeForced))
-const previewBtnBg = computed(() => viewerOnBrandBg(form.theme, form.themeForced))
-const previewStrong = computed(() => viewerStrongText(form.theme, previewDark.value, form.themeForced))
+const viewerTheme = computed(() => computeViewerTheme(form.theme, previewDark.value, form.themeForced))
 
 const colorPickerValue = computed(() => {
   const raw = form.theme.trim()
   if (/^#[0-9a-f]{6}$/i.test(raw)) return raw
-  return previewColor.value.length === 7 ? previewColor.value : '#1677FF'
+  return viewerTheme.value.brand.length === 7 ? viewerTheme.value.brand : '#1677FF'
 })
+
+const liveRoomId = computed(() => detail.value?.liveroomId?.trim() ?? '')
+const liveRoomUrl = computed(() => (liveRoomId.value ? `https://live.bilibili.com/${liveRoomId.value}` : ''))
+const profileUrl = computed(() => {
+  const uid = detail.value?.account.uid?.trim() ?? ''
+  return uid && /^\d+$/.test(uid) ? `https://space.bilibili.com/${uid}` : ''
+})
+
+/** 与观众端完全一致的 ViewerMeta 映射，用于驱动实时内嵌预览 */
+const previewMeta = computed<ViewerMeta>(() => ({
+  title: form.title.trim() || streamerId.value || '主播歌单',
+  subtitle: form.subtitle.trim() || '点击卡片复制点歌口令',
+  avatar: form.avatar.trim() || undefined,
+  avatarManual: form.avatarManual,
+  avatarLinkTarget: form.avatarLinkTarget,
+  uid: detail.value?.account.uid,
+  userProfileUrl: profileUrl.value || undefined,
+  liveroomId: liveRoomId.value || undefined,
+  liveUrl: liveRoomUrl.value || undefined,
+  theme: form.theme.trim() || undefined,
+  themeForced: form.themeForced,
+  orderTemplate: form.orderTemplate.trim() || undefined,
+  mobileCols: form.mobileCols,
+  bg: {
+    desktop: detail.value?.backgrounds?.desktop?.previewUrl,
+    mobile: detail.value?.backgrounds?.mobile?.previewUrl
+  }
+}))
+
+const resolvedAvatarTarget = computed(() => resolveAvatarLink(previewMeta.value))
+const previewBgUrl = computed(
+  () => detail.value?.backgrounds?.desktop?.previewUrl || detail.value?.backgrounds?.mobile?.previewUrl || ''
+)
 
 const activePreviewSong = computed(() => PREVIEW_SONGS[previewSelectedIdx.value] ?? PREVIEW_SONGS[0]!)
+const previewCommand = computed(() => formatViewerOrder(activePreviewSong.value, previewMeta.value))
 
-const previewCommand = computed(() => {
-  const tpl = form.orderTemplate.trim() || '点歌 {title} {singer}'
-  const s = activePreviewSong.value
-  return tpl
-    .replaceAll('{title}', s.title)
-    .replaceAll('{singer}', s.singer)
-    .replaceAll('{lang}', s.lang)
-    .replaceAll('{tags}', s.tags)
-})
-
-const liveRoomUrl = computed(() => {
-  const id = form.liveroomId.trim()
-  return id ? `https://live.bilibili.com/${id}` : ''
+const bgSummaryText = computed(() => {
+  const d = Boolean(detail.value?.backgrounds?.desktop)
+  const m = Boolean(detail.value?.backgrounds?.mobile)
+  if (d && m) return '宽屏 + 窄屏'
+  if (d) return '仅宽屏'
+  if (m) return '仅窄屏'
+  return '未设置'
 })
 
 function handleColorChange(value: Color) {
   const hex = value.toHexString?.()
   if (hex) form.theme = hex.toUpperCase()
+}
+
+function handlePreviewModeChange(val: string | number) {
+  if (val === 'light' || val === 'dark') {
+    previewMode.value = val
+  }
+}
+
+function handleAvatarTargetChange(val: string | number) {
+  if (val === 'live' || val === 'profile') {
+    form.avatarLinkTarget = val
+  }
+}
+
+function handleMobileColsChange(val: string | number) {
+  if (val === 1 || val === 2) {
+    form.mobileCols = val
+  }
 }
 
 function insertPlaceholder(token: string) {
@@ -139,19 +202,40 @@ function triggerPreviewSong(idx: number) {
   }, 1600)
 }
 
+function openFullPreviewTab() {
+  if (!streamerId.value) return
+  savePreviewDraft(streamerId.value, {
+    title: form.title.trim() || detail.value?.title || streamerId.value,
+    subtitle: form.subtitle.trim() || undefined,
+    avatar: form.avatar.trim() || undefined,
+    avatarManual: form.avatarManual,
+    avatarLinkTarget: form.avatarLinkTarget,
+    theme: form.theme.trim() || undefined,
+    themeForced: form.themeForced,
+    orderTemplate: form.orderTemplate.trim() || undefined,
+    favicon: form.favicon.trim() || undefined,
+    mobileCols: form.mobileCols
+  })
+  const resolved = router.resolve({
+    name: 'streamer-preview',
+    params: { id: streamerId.value },
+    query: { draft: '1' }
+  })
+  window.open(resolved.href, '_blank', 'noopener')
+}
+
 function fillForm(d: StreamerDetail) {
   detail.value = d
   form.title = d.title
   form.subtitle = d.subtitle ?? ''
   form.avatar = d.avatar ?? ''
   form.avatarManual = d.avatarManual
+  form.avatarLinkTarget = d.avatarLinkTarget ?? 'live'
   form.theme = d.theme ?? ''
   form.themeForced = d.themeForced
   form.orderTemplate = d.orderTemplate ?? ''
-  form.liveroomId = d.liveroomId ?? ''
   form.favicon = d.favicon ?? ''
   form.mobileCols = d.mobileCols
-  form.aliases = [...d.aliases]
   snapshotJson.value = JSON.stringify(form)
 }
 
@@ -166,29 +250,6 @@ async function fetchDetail() {
   } finally {
     loading.value = false
   }
-}
-
-function addAlias() {
-  const val = aliasInput.value.trim()
-  if (!val) return
-  if (val.length > 32) {
-    message.warning('单个别名不能超过 32 个字符')
-    return
-  }
-  if (form.aliases.some(a => a.toLowerCase() === val.toLowerCase())) {
-    message.warning('该别名已在列表中')
-    return
-  }
-  if (form.aliases.length >= 20) {
-    message.warning('最多设置 20 个别名')
-    return
-  }
-  form.aliases = [...form.aliases, val]
-  aliasInput.value = ''
-}
-
-function removeAlias(target: string) {
-  form.aliases = form.aliases.filter(a => a !== target)
 }
 
 async function handleSave() {
@@ -210,16 +271,16 @@ async function handleSave() {
         subtitle: form.subtitle.trim() || null,
         avatar: form.avatar.trim() || null,
         avatarManual: form.avatarManual,
+        avatarLinkTarget: form.avatarLinkTarget,
         theme: form.theme.trim() || null,
         themeForced: form.themeForced,
         orderTemplate: form.orderTemplate.trim() || null,
-        liveroomId: form.liveroomId.trim() || null,
         favicon: form.favicon.trim() || null,
-        mobileCols: form.mobileCols,
-        aliases: form.aliases
+        mobileCols: form.mobileCols
       })
     )
     fillForm(updated)
+    clearPreviewDraft(streamerId.value)
     auth.current = updated
     syncStreamerRef(updated.id, { title: updated.title, dirty: updated.dirty })
     message.success('站点配置已保存，请记得点击顶部「发布」同步线上')
@@ -249,40 +310,46 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <a-spin :spinning="loading">
+  <ASpin :spinning="loading">
     <div class="space-y-5">
       <!-- 页面标头 -->
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div class="console-eyebrow">SITE & THEME · /{{ streamerId }}</div>
+          <div class="console-eyebrow">SITE &amp; THEME · /{{ streamerId }}</div>
           <h1 class="text-xl font-600 a-color-text mt-1 mb-0">站点配置</h1>
           <p class="text-xs a-color-text-secondary mt-1 mb-0">
-            修改标题、头像、主题配色、点歌口令与页面背景图；保存后需点击顶部「发布」更新观众端静态文件。
+            修改标题、头像跳转、主题配色、点歌口令与双端页面背景图；保存后需点击顶部「发布」更新观众端静态文件。
           </p>
         </div>
 
-        <a-tag v-if="isFormDirty" color="warning" class="m-0!">表单存在未保存修改</a-tag>
+        <ASpace :size="8" wrap>
+          <ATag v-if="isFormDirty" color="warning" class="m-0!">表单存在未保存修改</ATag>
+          <AButton @click="openFullPreviewTab">
+            <template #icon><EyeOutlined /></template>
+            新标签页预览
+          </AButton>
+        </ASpace>
       </div>
 
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <!-- 左侧：三组逻辑清晰的配置卡片 -->
         <div class="xl:col-span-7 space-y-4">
-          <a-form layout="vertical">
-            <!-- 1. 站点名片、头像与别名 -->
-            <a-card title="站点名片与访问身份" size="small" class="mb-4!">
+          <AForm layout="vertical">
+            <!-- 1. 站点名片、头像与跳转行为 -->
+            <ACard title="站点名片与头像跳转" size="small" class="mb-4!">
               <div class="space-y-4 p-1">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-                  <a-form-item label="歌单标题" required class="mb-3">
-                    <a-input v-model:value="form.title" placeholder="如：溪璐Shiro的歌单" :maxlength="100" />
-                  </a-form-item>
-                  <a-form-item label="副标题（可选）" class="mb-3">
-                    <a-input v-model:value="form.subtitle" placeholder="如：点击卡片复制点歌口令" :maxlength="200" />
-                  </a-form-item>
+                  <AFormItem label="歌单标题" required class="mb-3">
+                    <AInput v-model:value="form.title" placeholder="如：溪璐Shiro的歌单" :maxlength="100" />
+                  </AFormItem>
+                  <AFormItem label="副标题（可选）" class="mb-3">
+                    <AInput v-model:value="form.subtitle" placeholder="如：点击卡片复制点歌口令" :maxlength="200" />
+                  </AFormItem>
                 </div>
 
-                <a-form-item label="静态头像 URL（动态头像加载失败时的兜底图）" class="mb-3">
-                  <a-input v-model:value="form.avatar" placeholder="https://..." :maxlength="1000" />
-                </a-form-item>
+                <AFormItem label="静态头像 URL（动态头像加载失败时的兜底图）" class="mb-3">
+                  <AInput v-model:value="form.avatar" placeholder="https://..." :maxlength="1000" />
+                </AFormItem>
 
                 <div
                   class="rounded-[6px] border a-border-border-secondary a-bg-fill-quaternary px-3.5 py-2.5 flex items-center justify-between gap-4 mb-3"
@@ -293,80 +360,118 @@ onBeforeUnmount(() => {
                       开启后仅使用上方静态地址，不通过 UID 动态同步（遇 B 站默认无头图时启用）
                     </div>
                   </div>
-                  <a-switch v-model:checked="form.avatarManual" />
+                  <ASwitch :checked="form.avatarManual" @change="(v: unknown) => (form.avatarManual = Boolean(v))" />
                 </div>
 
-                <a-form-item label="站点 Favicon URL（可选，留空跟随头像）" class="mb-3">
-                  <a-input v-model:value="form.favicon" placeholder="https://..." :maxlength="1000" />
-                </a-form-item>
+                <AFormItem label="站点 Favicon URL（可选，留空跟随头像）" class="mb-3">
+                  <AInput v-model:value="form.favicon" placeholder="https://..." :maxlength="1000" />
+                </AFormItem>
 
-                <a-divider class="my-3!" />
+                <ADivider class="my-3!" />
 
-                <div>
-                  <div class="text-sm font-600 a-color-text mb-1">中文访问别名（全局唯一）</div>
-                  <p class="text-xs a-color-text-tertiary mb-2.5">
-                    观众访问
-                    <code>/别名</code>
-                    时直接进入本歌单并保持地址栏不变。
-                  </p>
+                <!-- 直播间 ID（只读展示）与点击头像跳转目标 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <AFormItem label="B 站直播间 ID（只读）" class="mb-0">
+                    <AInput :value="liveRoomId || '暂未配置'" disabled class="font-mono" />
+                    <div class="mt-1.5 flex items-center justify-between gap-2 flex-wrap text-xs a-color-text-tertiary">
+                      <span>由管理员在「账号管理」中统一维护</span>
+                      <a
+                        v-if="liveRoomUrl"
+                        :href="liveRoomUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1 a-color-primary hover:underline"
+                      >
+                        <LinkOutlined />
+                        <span>打开直播间</span>
+                      </a>
+                    </div>
+                  </AFormItem>
 
-                  <div class="flex flex-wrap gap-1.5 mb-2.5">
-                    <a-tag v-for="alias in form.aliases" :key="alias" closable class="m-0!" @close="removeAlias(alias)">
-                      /{{ alias }}
-                    </a-tag>
-                    <span v-if="form.aliases.length === 0" class="text-xs a-color-text-tertiary">暂未配置中文别名</span>
-                  </div>
-
-                  <div class="flex gap-2 max-w-360px">
-                    <a-input v-model:value="aliasInput" placeholder="输入中文或短别名后回车" @press-enter="addAlias" />
-                    <a-button @click="addAlias">
-                      <template #icon><PlusOutlined /></template>
-                      添加
-                    </a-button>
-                  </div>
+                  <AFormItem label="观众点击头像跳转至" class="mb-0">
+                    <ASegmented
+                      :value="form.avatarLinkTarget"
+                      :options="avatarTargetOptions"
+                      block
+                      @change="handleAvatarTargetChange"
+                    />
+                    <div class="mt-1.5 text-xs a-color-text-tertiary">
+                      <template v-if="form.avatarLinkTarget === 'live' && !liveRoomUrl">
+                        <span class="a-color-warning">尚未配置直播间 ID，观众点击头像将自动回退跳转到主播主页</span>
+                      </template>
+                      <template v-else-if="resolvedAvatarTarget">
+                        <span>当前跳转：</span>
+                        <a
+                          :href="resolvedAvatarTarget.href"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="font-mono a-color-primary hover:underline break-all"
+                        >
+                          {{ resolvedAvatarTarget.href }}
+                        </a>
+                      </template>
+                      <template v-else>
+                        <span>未检测到可用的 B 站 UID 或直播间 ID</span>
+                      </template>
+                    </div>
+                  </AFormItem>
                 </div>
               </div>
-            </a-card>
+            </ACard>
 
             <!-- 2. 主题配色、移动端排版与点歌口令 -->
-            <a-card title="主题配色、排版与点歌口令" size="small" class="mb-4!">
+            <ACard title="主题配色、排版与点歌口令" size="small" class="mb-4!">
               <div class="space-y-4 p-1">
                 <div>
-                  <label class="block text-sm font-600 a-color-text mb-2">观众端主题种子色</label>
+                  <label class="block text-sm font-600 a-color-text mb-1.5">观众端主题种子色</label>
                   <div class="flex flex-wrap items-center gap-2.5">
-                    <a-color-picker
+                    <AColorPicker
                       :value="colorPickerValue"
-                      disabled-alpha
+                      disabledAlpha
                       :presets="COLOR_PRESETS"
                       @change="handleColorChange"
                     />
-                    <a-input
+                    <AInput
                       v-model:value="form.theme"
                       placeholder="#1677FF（留空使用默认）"
                       :maxlength="16"
                       class="w-56 font-mono"
                     />
-                    <a-tag class="m-0! font-mono">实际生效：{{ previewColor }}</a-tag>
+                    <ATag class="m-0! font-mono">实际主色：{{ viewerTheme.brand }}</ATag>
+                  </div>
+
+                  <!-- 明示颜色自动调整与强制原色开关的含义 -->
+                  <div
+                    class="mt-2.5 rounded-[6px] border a-border-border-secondary a-bg-fill-quaternary px-3 py-2 flex items-start gap-2 text-xs a-color-text-secondary"
+                  >
+                    <InfoCircleOutlined class="a-color-primary mt-0.5 shrink-0" />
+                    <span>
+                      系统会对过浅、过亮或饱和度偏低的自定义颜色进行可读性自动微调，以保证按钮与文字在亮/暗模式下清晰可读；
+                      如不希望系统自动调整主色，可打开下方的「强制保留原色作主色」开关。
+                    </span>
                   </div>
 
                   <div class="flex items-center gap-1.5 mt-2.5 flex-wrap">
                     <span class="text-xs a-color-text-tertiary mr-1">快捷预设：</span>
-                    <button
-                      v-for="preset in PRESET_THEMES"
-                      :key="preset.hex"
-                      type="button"
-                      class="w-5.5 h-5.5 rounded-[4px] border cursor-pointer inline-flex items-center justify-center transition-opacity"
-                      :class="
-                        previewColor.toUpperCase() === preset.hex
-                          ? 'a-border-text opacity-100'
-                          : 'a-border-border-secondary opacity-85 hover:opacity-100'
-                      "
-                      :style="{ backgroundColor: preset.hex }"
-                      :title="`${preset.name} ${preset.hex}`"
-                      @click="form.theme = preset.hex"
-                    >
-                      <CheckOutlined v-if="previewColor.toUpperCase() === preset.hex" class="text-[10px] text-white" />
-                    </button>
+                    <ATooltip v-for="preset in PRESET_THEMES" :key="preset.hex" :title="`${preset.name} ${preset.hex}`">
+                      <AButton
+                        size="small"
+                        class="w-6! h-6! min-w-0! p-0! rounded-[4px]! inline-flex! items-center justify-center"
+                        :style="{
+                          backgroundColor: preset.hex,
+                          borderColor:
+                            viewerTheme.brand.toUpperCase() === preset.hex
+                              ? 'var(--ant-color-text)'
+                              : 'rgba(0,0,0,0.12)'
+                        }"
+                        @click="form.theme = preset.hex"
+                      >
+                        <CheckOutlined
+                          v-if="viewerTheme.brand.toUpperCase() === preset.hex"
+                          class="text-[10px] text-white"
+                        />
+                      </AButton>
+                    </ATooltip>
                   </div>
                 </div>
 
@@ -376,114 +481,51 @@ onBeforeUnmount(() => {
                   <div>
                     <div class="text-sm font-600 a-color-text">强制保留原色作主色</div>
                     <div class="text-xs a-color-text-tertiary mt-0.5">
-                      开启后不对浅淡色做压深调整，品牌主色按原样呈现（文字对比度仍由观众端自动保障）
+                      开启后不对浅淡色做压深调整，品牌主色按原样呈现（正文与按钮白字对比度仍由观众端自动保障）
                     </div>
                   </div>
-                  <a-switch v-model:checked="form.themeForced" />
+                  <ASwitch :checked="form.themeForced" @change="(v: unknown) => (form.themeForced = Boolean(v))" />
                 </div>
 
                 <div>
                   <label class="block text-sm font-600 a-color-text mb-2">手机端默认卡片列数</label>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      class="text-left p-3 rounded-[6px] border cursor-pointer transition-colors"
-                      :class="
-                        form.mobileCols === 1
-                          ? 'a-bg-primary-bg a-border-primary'
-                          : 'a-bg-container a-border-border-secondary hover:a-border-border'
-                      "
-                      @click="form.mobileCols = 1"
-                    >
-                      <div class="flex items-center justify-between mb-2">
-                        <span class="text-sm font-600 a-color-text">单列展示（推荐）</span>
-                        <span class="text-[11px] a-color-text-tertiary">适合多标签</span>
-                      </div>
-                      <div class="space-y-1.5">
-                        <div class="h-3 rounded-[2px] a-bg-container border a-border-border-secondary" />
-                        <div class="h-3 rounded-[2px] a-bg-container border a-border-border-secondary" />
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      class="text-left p-3 rounded-[6px] border cursor-pointer transition-colors"
-                      :class="
-                        form.mobileCols === 2
-                          ? 'a-bg-primary-bg a-border-primary'
-                          : 'a-bg-container a-border-border-secondary hover:a-border-border'
-                      "
-                      @click="form.mobileCols = 2"
-                    >
-                      <div class="flex items-center justify-between mb-2">
-                        <span class="text-sm font-600 a-color-text">双列紧凑</span>
-                        <span class="text-[11px] a-color-text-tertiary">一屏看更多</span>
-                      </div>
-                      <div class="grid grid-cols-2 gap-1.5">
-                        <div class="h-3 rounded-[2px] a-bg-container border a-border-border-secondary" />
-                        <div class="h-3 rounded-[2px] a-bg-container border a-border-border-secondary" />
-                        <div class="h-3 rounded-[2px] a-bg-container border a-border-border-secondary" />
-                        <div class="h-3 rounded-[2px] a-bg-container border a-border-border-secondary" />
-                      </div>
-                    </button>
-                  </div>
+                  <ASegmented
+                    :value="form.mobileCols"
+                    :options="mobileColsOptions"
+                    block
+                    @change="handleMobileColsChange"
+                  />
                 </div>
 
-                <a-divider class="my-3!" />
+                <ADivider class="my-3!" />
 
-                <a-form-item label="点歌口令模板" class="mb-3">
-                  <a-input v-model:value="form.orderTemplate" placeholder="点歌 {title} {singer}" :maxlength="200" />
+                <AFormItem label="点歌口令模板" class="mb-0">
+                  <AInput v-model:value="form.orderTemplate" placeholder="点歌 {title} {singer}" :maxlength="200" />
                   <div class="flex flex-wrap items-center gap-1.5 mt-2">
                     <span class="text-xs a-color-text-tertiary">插入占位符：</span>
-                    <button
-                      v-for="p in PLACEHOLDERS"
-                      :key="p.token"
-                      type="button"
-                      class="filter-chip h-24px! px-2!"
-                      @click="insertPlaceholder(p.token)"
-                    >
+                    <AButton v-for="p in PLACEHOLDERS" :key="p.token" size="small" @click="insertPlaceholder(p.token)">
                       <span>+ {{ p.label }}</span>
-                      <span class="font-mono text-[11px] opacity-75">{{ p.token }}</span>
-                    </button>
+                      <span class="font-mono text-[11px] opacity-70 ml-1">{{ p.token }}</span>
+                    </AButton>
                   </div>
-                </a-form-item>
-
-                <a-form-item label="B 站直播间 ID（发布时自动派生 liveUrl）" class="mb-0">
-                  <a-input
-                    v-model:value="form.liveroomId"
-                    inputmode="numeric"
-                    placeholder="如 32408436"
-                    :maxlength="32"
-                  />
-                  <div v-if="liveRoomUrl" class="mt-2">
-                    <a
-                      :href="liveRoomUrl"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="bili-chip font-mono text-xs!"
-                    >
-                      <LinkOutlined />
-                      <span>{{ liveRoomUrl }}</span>
-                    </a>
-                  </div>
-                </a-form-item>
+                </AFormItem>
               </div>
-            </a-card>
-          </a-form>
+            </ACard>
+          </AForm>
 
-          <!-- 3. 页面背景图 -->
-          <a-card title="页面背景图（独立上传生效）" size="small">
+          <!-- 3. 页面背景图（支持宽屏 / 窄屏独立上传与在线裁剪） -->
+          <ACard title="页面背景图（宽屏 / 窄屏独立配置）" size="small">
             <div class="p-1">
               <BackgroundUploader
-                :streamer-id="streamerId"
-                :background="detail?.background ?? null"
+                :streamerId="streamerId"
+                :backgrounds="detail?.backgrounds ?? { desktop: null, mobile: null }"
                 @updated="fetchDetail"
               />
             </div>
-          </a-card>
+          </ACard>
         </div>
 
-        <!-- 右侧：真实观众端预览模拟器 + 保存操作卡 -->
+        <!-- 右侧：与观众端同源的实时预览模拟器 + 保存操作卡 -->
         <aside class="xl:col-span-5 xl:sticky xl:top-20 space-y-4">
           <div class="console-panel overflow-hidden">
             <!-- 预览顶栏 -->
@@ -494,135 +536,92 @@ onBeforeUnmount(() => {
                 <span class="text-xs font-600 a-color-text shrink-0">观众端实时预览</span>
                 <code class="truncate">/{{ streamerId }}</code>
               </div>
-              <a-segmented v-model:value="previewMode" :options="previewModeOptions" size="small" />
+              <ASegmented
+                :value="previewMode"
+                :options="previewModeOptions"
+                size="small"
+                @change="handlePreviewModeChange"
+              />
             </div>
 
-            <!-- 真实观众端配色模拟视口（复用观众站 --bg-base / --on-brand-bg / --brand-strong 派生公式） -->
+            <!-- 复用 @songlist/viewer-ui 组件与派生色板，确保与真实观众页视觉 100% 同步 -->
             <div
-              class="p-4 space-y-3.5 transition-colors duration-200"
+              class="relative overflow-hidden p-4 space-y-3.5 transition-colors duration-200"
               :style="{
-                backgroundColor: viewerBgTint(form.theme, previewDark, form.themeForced),
-                color: previewDark ? '#E2E6EB' : '#1F1F1F'
+                ...viewerTheme.vars,
+                backgroundColor: viewerTheme.bgBase,
+                color: previewDark ? '#E8ECF2' : '#181C24'
               }"
             >
-              <!-- 主播头卡 -->
+              <!-- 如已上传背景图，呈现与观众页一致的柔化背景层 -->
               <div
-                class="rounded-[8px] p-3.5 flex items-center gap-3"
+                v-if="previewBgUrl"
+                class="pointer-events-none absolute inset-0 bg-cover bg-center opacity-22"
+                :style="{ backgroundImage: `url(&quot;${previewBgUrl}&quot;)` }"
+              />
+
+              <!-- 主播头卡（同步 ViewerSonglistPage 唱片环头像 + 跳转徽章） -->
+              <div
+                class="relative z-10 rounded-[12px] p-3.5 flex items-center gap-3 backdrop-blur-md"
                 :style="{
-                  backgroundColor: previewDark ? '#161B28' : '#FFFFFF',
-                  border: `1px solid ${previewDark ? '#424242' : alpha(previewColor, 0.25)}`
+                  backgroundColor: 'rgb(var(--v-bg-card) / 0.94)',
+                  border: '1px solid rgb(var(--v-border))'
                 }"
               >
-                <StreamerAvatar
-                  :uid="detail?.account.uid"
-                  :avatar="form.avatar"
-                  :avatar-manual="form.avatarManual"
-                  :title="form.title || streamerId"
-                  :theme="previewColor"
-                  :size="44"
-                />
+                <div class="rounded-full p-2px shrink-0" :style="{ border: '2px solid rgb(var(--v-brand))' }">
+                  <ViewerAvatar
+                    :uid="previewMeta.uid"
+                    :avatar="previewMeta.avatar"
+                    :avatarManual="previewMeta.avatarManual"
+                    :size="44"
+                  />
+                </div>
                 <div class="min-w-0 flex-1">
-                  <div class="font-600 text-sm truncate" :style="{ color: previewDark ? '#E2E6EB' : '#1F1F1F' }">
-                    {{ form.title || streamerId }}
+                  <div class="font-600 text-sm truncate" style="color: rgb(var(--v-text-primary))">
+                    {{ previewMeta.title }}
                   </div>
-                  <div class="text-xs truncate mt-0.5" :style="{ color: previewDark ? '#A6ADB4' : '#595959' }">
-                    {{ form.subtitle || '点击卡片复制点歌口令' }}
+                  <div class="text-xs truncate mt-0.5" style="color: rgb(var(--v-text-secondary))">
+                    {{ previewMeta.subtitle }}
                   </div>
-                  <div v-if="form.liveroomId.trim()" class="mt-1.5">
+                  <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
                     <span
-                      class="inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-600 text-white"
-                      :style="{ backgroundColor: previewBtnBg }"
+                      v-if="resolvedAvatarTarget"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10px] font-600 text-white"
+                      :style="{ backgroundColor: viewerTheme.onBrandBg }"
                     >
-                      直播间 {{ form.liveroomId.trim() }}
+                      <span>点击头像 → {{ resolvedAvatarTarget.label }}</span>
+                    </span>
+                    <span
+                      class="text-[10px] px-1.5 py-0.5 rounded-[4px] font-600"
+                      style="background: rgb(var(--v-brand) / 0.12); color: rgb(var(--v-brand-strong))"
+                    >
+                      手机 {{ form.mobileCols }} 列
                     </span>
                   </div>
                 </div>
               </div>
 
-              <!-- 模拟筛选条 -->
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span
-                  class="px-2 py-0.5 rounded-[4px] text-[11px] font-600 text-white"
-                  :style="{ backgroundColor: previewBtnBg }"
-                >
-                  全部歌曲
-                </span>
-                <span
-                  class="px-2 py-0.5 rounded-[4px] text-[11px]"
-                  :style="{
-                    backgroundColor: previewDark ? '#161B28' : '#FFFFFF',
-                    color: previewDark ? '#A6ADB4' : '#595959'
-                  }"
-                >
-                  国语
-                </span>
-                <span
-                  class="px-2 py-0.5 rounded-[4px] text-[11px]"
-                  :style="{
-                    backgroundColor: previewDark ? '#161B28' : '#FFFFFF',
-                    color: previewDark ? '#A6ADB4' : '#595959'
-                  }"
-                >
-                  流行
-                </span>
-                <span class="ml-auto text-[11px] opacity-65">手机端 {{ form.mobileCols }} 列</span>
-              </div>
-
-              <!-- 歌卡预览网格（随 mobileCols 切换 1/2 列） -->
-              <div class="grid gap-2.5" :class="form.mobileCols === 2 ? 'grid-cols-2' : 'grid-cols-1'">
-                <button
+              <!-- 真实 ViewerSongCard 预览网格 -->
+              <div class="relative z-10 grid gap-2.5" :class="form.mobileCols === 2 ? 'grid-cols-2' : 'grid-cols-1'">
+                <ViewerSongCard
                   v-for="(s, idx) in PREVIEW_SONGS"
-                  :key="s.title"
-                  type="button"
-                  class="relative overflow-hidden text-left rounded-[8px] p-3 border cursor-pointer transition-colors"
-                  :style="{
-                    backgroundColor: previewDark ? '#161B28' : '#FFFFFF',
-                    borderColor: previewSelectedIdx === idx ? previewColor : previewDark ? '#424242' : '#D9D9D9'
-                  }"
-                  @click="triggerPreviewSong(idx)"
-                >
-                  <span
-                    class="pointer-events-none select-none absolute right-2.5 bottom-1 text-26px leading-none font-600 tabular-nums opacity-[0.07]"
-                    :style="{ color: previewDark ? '#E2E6EB' : '#1F1F1F' }"
-                  >
-                    {{ s.no }}
-                  </span>
-
-                  <div class="relative z-10 flex items-center justify-between gap-1.5">
-                    <span class="font-600 text-xs truncate" :style="{ color: previewDark ? '#E2E6EB' : '#1F1F1F' }">
-                      {{ s.title }}
-                    </span>
-                    <div class="flex items-center gap-1 shrink-0">
-                      <span class="text-[11px] font-600" :style="{ color: previewStrong }">{{ s.lang }}</span>
-                      <span v-if="s.paid" class="text-[10px] font-600" style="color: #ff4d4f">{{ s.paid }}</span>
-                    </div>
-                  </div>
-                  <div
-                    class="relative z-10 text-[11px] truncate mt-1"
-                    :style="{ color: previewDark ? '#A6ADB4' : '#595959' }"
-                  >
-                    {{ s.singer }}
-                  </div>
-                  <div class="relative z-10 mt-2">
-                    <span
-                      class="text-[10px] px-1.5 py-0.5 rounded-[4px] font-600"
-                      :style="{
-                        backgroundColor: alpha(previewColor, previewDark ? 0.2 : 0.12),
-                        color: previewStrong
-                      }"
-                    >
-                      {{ s.tags }}
-                    </span>
-                  </div>
-                </button>
+                  :key="s.id"
+                  :song="s"
+                  :no="idx + 1"
+                  :dark="previewDark"
+                  :cardWidth="form.mobileCols === 2 ? 190 : 380"
+                  :selected="previewSelectedIdx === idx"
+                  :copied="previewSelectedIdx === idx && previewToastVisible"
+                  @order="triggerPreviewSong(idx)"
+                />
               </div>
 
               <!-- 实时口令展示条 -->
               <div
-                class="rounded-[6px] px-3 py-2 text-xs flex items-center justify-between gap-2 border border-dashed"
+                class="relative z-10 rounded-[8px] px-3 py-2 text-xs flex items-center justify-between gap-2 border border-dashed"
                 :style="{
-                  backgroundColor: previewDark ? '#161B28' : '#FFFFFF',
-                  borderColor: alpha(previewColor, 0.5)
+                  backgroundColor: 'rgb(var(--v-bg-card) / 0.94)',
+                  borderColor: 'rgb(var(--v-brand) / 0.5)'
                 }"
               >
                 <div class="flex items-center gap-1.5 min-w-0">
@@ -631,39 +630,45 @@ onBeforeUnmount(() => {
                 </div>
                 <span
                   class="text-[11px] font-600 shrink-0"
-                  :style="{ color: previewToastVisible ? '#52C41A' : previewStrong }"
+                  :style="{ color: previewToastVisible ? '#52C41A' : viewerTheme.brandStrong }"
                 >
                   {{ previewToastVisible ? '已模拟复制' : '实时口令' }}
                 </span>
               </div>
             </div>
 
-            <!-- 底部信息与保存按钮 -->
+            <!-- 底部信息与保存/完整预览操作 -->
             <div class="p-4 border-t a-border-border-secondary space-y-3.5 a-bg-container">
-              <a-descriptions size="small" :column="3" :colon="false" layout="vertical">
-                <a-descriptions-item label="绑定 UID">
+              <ADescriptions size="small" :column="3" :colon="false" layout="vertical">
+                <ADescriptionsItem label="绑定 UID">
                   <span class="font-mono text-xs tabular-nums">{{ detail?.account.uid ?? '—' }}</span>
-                </a-descriptions-item>
-                <a-descriptions-item label="背景图">
-                  <span class="text-xs">{{ detail?.background ? '已配置' : '未设置' }}</span>
-                </a-descriptions-item>
-                <a-descriptions-item label="中文别名">
-                  <span class="text-xs tabular-nums">{{ form.aliases.length }} 个</span>
-                </a-descriptions-item>
-              </a-descriptions>
+                </ADescriptionsItem>
+                <ADescriptionsItem label="直播间 ID">
+                  <span class="font-mono text-xs tabular-nums">{{ liveRoomId || '未配置' }}</span>
+                </ADescriptionsItem>
+                <ADescriptionsItem label="背景图">
+                  <span class="text-xs">{{ bgSummaryText }}</span>
+                </ADescriptionsItem>
+              </ADescriptions>
 
-              <a-button type="primary" block size="large" :loading="saving" @click="handleSave">
-                <template #icon><SaveOutlined /></template>
-                {{ saveLabel }}
-              </a-button>
+              <div class="flex items-center gap-2">
+                <AButton block size="large" @click="openFullPreviewTab">
+                  <template #icon><EyeOutlined /></template>
+                  全屏预览
+                </AButton>
+                <AButton type="primary" block size="large" :loading="saving" @click="handleSave">
+                  <template #icon><SaveOutlined /></template>
+                  {{ saveLabel }}
+                </AButton>
+              </div>
 
               <p class="text-[11px] a-color-text-tertiary text-center m-0">
-                UID 归属由管理员在账号管理中维护 · 保存后请点击顶部「发布」生效
+                UID 与直播间 ID 由管理员在账号管理中维护 · 保存后请点击顶部「发布」生效
               </p>
             </div>
           </div>
         </aside>
       </div>
     </div>
-  </a-spin>
+  </ASpin>
 </template>

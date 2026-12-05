@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ManifestEntry, PublishedConfig, PublishedSong } from '@songlist/shared'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
-import { accounts, backgroundImages, songs, streamerAliases, streamers, type AccountRow } from '../../db/schema'
+import { asc, eq, inArray, sql } from 'drizzle-orm'
+import { accounts, songs, streamerAliases, streamers, type AccountRow } from '../../db/schema'
 import type { AppDeps } from '../../deps'
 import { AppError, isAppError } from '../../lib/errors'
 import { tryGlobalPublishLock, tryStreamerLock } from '../../lib/lock'
@@ -10,6 +10,7 @@ import { nowIso } from '../../lib/time'
 import type { PublishFile } from '../../publish/targets'
 import { insertAudit } from '../audit/service'
 import { createSongBackupIfChanged } from '../backups/service'
+import { resolveActiveBackgrounds } from '../streamers/service'
 import { buildManifestForPublish } from './manifest'
 import { buildPublishedConfig, projectSong } from './projection'
 
@@ -104,38 +105,34 @@ export async function publishStreamer(
       throw new AppError('VALIDATION_ERROR', 422, '歌单标题不能为空，请先完善站点配置')
     }
 
-    const activeBg =
-      deps.db
-        .select()
-        .from(backgroundImages)
-        .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
-        .get() ?? null
+    const { desktop: activeDesktopBg, mobile: activeMobileBg } = resolveActiveBackgrounds(deps.db, streamerId)
 
-    let bgFiles: PublishFile[] = []
-    if (activeBg) {
-      const mobileFullPath = join(deps.env.UPLOAD_DIR, activeBg.mobilePath)
-      const desktopFullPath = join(deps.env.UPLOAD_DIR, activeBg.desktopPath)
-      if (!existsSync(mobileFullPath) || !existsSync(desktopFullPath)) {
-        throw new AppError('CONFLICT', 409, '当前背景图优化文件缺失，请重新上传背景图')
+    const bgFiles: PublishFile[] = []
+    if (activeMobileBg) {
+      const mobileFullPath = join(deps.env.UPLOAD_DIR, activeMobileBg.mobilePath)
+      if (!activeMobileBg.mobilePath || !existsSync(mobileFullPath)) {
+        throw new AppError('CONFLICT', 409, '当前窄屏背景图优化文件缺失，请重新上传背景图')
       }
-      const [mobileBytes, desktopBytes] = await Promise.all([
-        Bun.file(mobileFullPath).arrayBuffer(),
-        Bun.file(desktopFullPath).arrayBuffer()
-      ])
-      bgFiles = [
-        {
-          path: `bg/${streamerId}/${activeBg.hash}-mobile.webp`,
-          content: new Uint8Array(mobileBytes),
-          contentType: 'image/webp',
-          cacheControl: IMMUTABLE
-        },
-        {
-          path: `bg/${streamerId}/${activeBg.hash}-desktop.webp`,
-          content: new Uint8Array(desktopBytes),
-          contentType: 'image/webp',
-          cacheControl: IMMUTABLE
-        }
-      ]
+      const mobileBytes = await Bun.file(mobileFullPath).arrayBuffer()
+      bgFiles.push({
+        path: `bg/${streamerId}/${activeMobileBg.hash}-mobile.webp`,
+        content: new Uint8Array(mobileBytes),
+        contentType: 'image/webp',
+        cacheControl: IMMUTABLE
+      })
+    }
+    if (activeDesktopBg) {
+      const desktopFullPath = join(deps.env.UPLOAD_DIR, activeDesktopBg.desktopPath)
+      if (!activeDesktopBg.desktopPath || !existsSync(desktopFullPath)) {
+        throw new AppError('CONFLICT', 409, '当前宽屏背景图优化文件缺失，请重新上传背景图')
+      }
+      const desktopBytes = await Bun.file(desktopFullPath).arrayBuffer()
+      bgFiles.push({
+        path: `bg/${streamerId}/${activeDesktopBg.hash}-desktop.webp`,
+        content: new Uint8Array(desktopBytes),
+        contentType: 'image/webp',
+        cacheControl: IMMUTABLE
+      })
     }
 
     // 发布前自动备份歌曲表行（每主播最多 2 条，hash 去重）
@@ -154,7 +151,8 @@ export async function publishStreamer(
       streamer,
       accountUid,
       aliases,
-      activeBg,
+      activeDesktopBg,
+      activeMobileBg,
       publicBaseUrl
     })
     const songsJson = activeSongs.map(projectSong)

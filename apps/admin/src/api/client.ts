@@ -211,3 +211,44 @@ export async function uploadFormData<T>(path: string, formData: FormData): Promi
 
   return parsed as T
 }
+
+/** 鉴权文件下载封装（用于导出 Excel 等二进制响应），错误时复用统一 ApiError 流程 */
+export async function downloadAuthenticatedFile(path: string, fallbackFilename: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(path, {
+      method: 'GET',
+      credentials: 'include'
+    })
+  } catch {
+    throw new ApiError('NETWORK_ERROR', 0, '网络异常，请重试')
+  }
+
+  if (!res.ok) {
+    let parsed: unknown = null
+    try {
+      parsed = await res.json()
+    } catch {
+      parsed = null
+    }
+    const err = normalizeError(res.status, parsed)
+    handleErrorAndThrow(err)
+  }
+
+  const blob = await res.blob()
+  const disp = res.headers.get('content-disposition') ?? ''
+  const match = disp.match(/filename="?([^";]+)"?/i)
+  const filename = match?.[1] ? decodeURIComponent(match[1]) : fallbackFilename
+
+  const url = URL.createObjectURL(blob)
+  try {
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+}

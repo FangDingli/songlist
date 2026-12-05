@@ -32,12 +32,26 @@ export interface StreamerSummary {
   updatedAt: string
 }
 
+export interface BackgroundSlot {
+  id: number
+  slot: 'desktop' | 'mobile'
+  hash: string
+  width: number
+  height: number
+  bytes: number
+  url: string
+  previewUrl: string
+  originalPreviewUrl: string
+  createdAt: string
+}
+
 export interface StreamerDetail {
   id: string
   title: string
   subtitle: string | null
   avatar: string | null
   avatarManual: boolean
+  avatarLinkTarget: 'live' | 'profile'
   mobileCols: 1 | 2
   orderTemplate: string | null
   liveroomId: string | null
@@ -57,6 +71,10 @@ export interface StreamerDetail {
     desktopUrl: string
     createdAt: string
   } | null
+  backgrounds: {
+    desktop: BackgroundSlot | null
+    mobile: BackgroundSlot | null
+  }
   songCount: number
   dataRev: number
   publishedRev: number

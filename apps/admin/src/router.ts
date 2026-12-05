@@ -42,6 +42,12 @@ export const router = createRouter({
           meta: { title: '歌曲管理' }
         },
         {
+          path: 'streamers/:id/reorder',
+          name: 'streamer-reorder',
+          component: () => import('./pages/SongReorderPage.vue'),
+          meta: { title: '调整顺序' }
+        },
+        {
           path: 'streamers/:id/settings',
           name: 'streamer-settings',
           component: () => import('./pages/SettingsPage.vue'),
@@ -66,6 +72,12 @@ export const router = createRouter({
           meta: { requiresAdmin: true, title: '审计日志' }
         }
       ]
+    },
+    {
+      path: '/preview/streamers/:id',
+      name: 'streamer-preview',
+      component: () => import('./pages/PreviewPage.vue'),
+      meta: { title: '观众端实时预览' }
     },
     {
       path: '/:pathMatch(.*)*',

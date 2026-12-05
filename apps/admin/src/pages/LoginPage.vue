@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <a-tag color="processing" class="m-0! font-mono text-[11px]!">STATIC PUBLISH ARCHITECTURE</a-tag>
+        <ATag color="processing" class="m-0! font-mono text-[11px]!">STATIC PUBLISH ARCHITECTURE</ATag>
       </div>
 
       <!-- 中部主叙事与真实观众端歌卡体验 -->
@@ -173,9 +173,9 @@ onBeforeUnmount(() => {
               </div>
 
               <div class="relative z-10 flex items-center gap-1.5 mt-2">
-                <a-tag :color="presetTagColor(song.tag)" class="m-0! text-[10px]! leading-16px! px-1.5!">
+                <ATag :color="presetTagColor(song.tag)" class="m-0! text-[10px]! leading-16px! px-1.5!">
                   {{ song.tag }}
-                </a-tag>
+                </ATag>
                 <span class="text-[11px] a-color-text-tertiary">{{ song.lang }}</span>
               </div>
             </button>
@@ -257,38 +257,38 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <a-alert v-if="errorMsg" type="error" show-icon :title="errorMsg" class="mb-4" />
+        <AAlert v-if="errorMsg" type="error" showIcon :title="errorMsg" class="mb-4" />
 
-        <a-form layout="vertical" :model="form" @finish="handleSubmit">
-          <a-form-item label="登录账号" name="identifier" required>
-            <a-input
+        <AForm layout="vertical" :model="form" @finish="handleSubmit">
+          <AFormItem label="登录账号" name="identifier" required>
+            <AInput
               v-model:value="form.identifier"
               placeholder="输入主播 ID、B 站 UID 或 admin"
               autocomplete="username"
               size="large"
-              allow-clear
+              allowClear
             >
               <template #prefix><UserOutlined class="a-color-text-tertiary" /></template>
-            </a-input>
-          </a-form-item>
+            </AInput>
+          </AFormItem>
 
-          <a-form-item label="登录密码" name="password" required>
-            <a-input-password
+          <AFormItem label="登录密码" name="password" required>
+            <AInputPassword
               v-model:value="form.password"
               placeholder="请输入登录密码"
               autocomplete="current-password"
               size="large"
             >
               <template #prefix><LockOutlined class="a-color-text-tertiary" /></template>
-            </a-input-password>
-          </a-form-item>
+            </AInputPassword>
+          </AFormItem>
 
-          <a-button type="primary" html-type="submit" block size="large" class="mt-2" :loading="loading">
+          <AButton type="primary" htmlType="submit" block size="large" class="mt-2" :loading="loading">
             登录进入工作台
-          </a-button>
-        </a-form>
+          </AButton>
+        </AForm>
 
-        <a-divider class="my-6!" />
+        <ADivider class="my-6!" />
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs a-color-text-tertiary">
           <span>不开放自助注册，账号由管理员开通</span>

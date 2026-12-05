@@ -19,13 +19,9 @@ const router = useRouter()
         ，关键操作将记入审计日志
       </span>
     </div>
-    <button
-      type="button"
-      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-xs font-600 text-inherit cursor-pointer hover:underline shrink-0"
-      @click="router.push('/')"
-    >
-      <ArrowLeftOutlined class="text-[11px]" />
-      <span>返回全部主播</span>
-    </button>
+    <AButton type="text" size="small" class="px-2! text-xs! font-600 text-inherit! shrink-0" @click="router.push('/')">
+      <template #icon><ArrowLeftOutlined class="text-[11px]" /></template>
+      返回全部主播
+    </AButton>
   </div>
 </template>

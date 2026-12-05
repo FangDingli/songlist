@@ -10,6 +10,7 @@ import {
   MenuFoldOutlined,
   MenuOutlined,
   MenuUnfoldOutlined,
+  OrderedListOutlined,
   SearchOutlined,
   SettingOutlined,
   SwapOutlined,
@@ -101,6 +102,7 @@ const dirtyTotalCount = computed(() => auth.streamers.filter(s => s.dirty).lengt
 const selectedMenuKeys = computed(() => {
   if (routeName.value === 'dashboard') return ['dashboard']
   if (routeName.value === 'streamer-songs') return ['songs']
+  if (routeName.value === 'streamer-reorder') return ['reorder']
   if (routeName.value === 'streamer-settings') return ['settings']
   if (routeName.value === 'streamer-backups') return ['backups']
   if (routeName.value === 'admin-accounts') return ['accounts']
@@ -145,6 +147,11 @@ const navMenuItems = computed<NonNullable<MenuProps['items']>>(() => {
             currentSongCount.value !== null
               ? h('span', { class: 'text-xs tabular-nums a-color-text-tertiary' }, String(currentSongCount.value))
               : undefined
+        },
+        {
+          key: 'reorder',
+          icon: () => h(OrderedListOutlined),
+          label: '调整顺序'
         },
         {
           key: 'settings',
@@ -238,6 +245,7 @@ function handleMenuClick(info: { key: string | number }) {
   const key = String(info.key)
   if (key === 'dashboard') go('/')
   else if (key === 'songs' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/songs`)
+  else if (key === 'reorder' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/reorder`)
   else if (key === 'settings' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/settings`)
   else if (key === 'backups' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/backups`)
   else if (key === 'accounts') go('/admin/accounts')
@@ -246,7 +254,13 @@ function handleMenuClick(info: { key: string | number }) {
 
 function switchStreamer(targetId: string) {
   const suffix =
-    route.name === 'streamer-settings' ? 'settings' : route.name === 'streamer-backups' ? 'backups' : 'songs'
+    route.name === 'streamer-reorder'
+      ? 'reorder'
+      : route.name === 'streamer-settings'
+        ? 'settings'
+        : route.name === 'streamer-backups'
+          ? 'backups'
+          : 'songs'
   switcherOpen.value = false
   switcherQuery.value = ''
   drawerOpen.value = false
@@ -268,14 +282,14 @@ function handlePasswordChanged() {
 </script>
 
 <template>
-  <a-layout has-sider class="min-h-screen a-bg-layout">
+  <ALayout hasSider class="min-h-screen a-bg-layout">
     <!-- 桌面端可折叠侧边导航（#FAFAFA 浅轨道 / #141414 深轨道，与主画布形成清晰三层层次） -->
-    <a-layout-sider
+    <ALayoutSider
       v-model:collapsed="siderCollapsed"
       collapsible
       :trigger="null"
       :width="240"
-      :collapsed-width="64"
+      :collapsedWidth="64"
       :theme="isDark ? 'dark' : 'light'"
       class="hidden lg:block sticky! top-0 h-screen border-r a-border-border-secondary shrink-0"
     >
@@ -285,10 +299,10 @@ function handlePasswordChanged() {
           class="h-14 px-4 flex items-center justify-between gap-2 border-b a-border-border-secondary shrink-0"
           :class="{ 'justify-center px-2': siderCollapsed }"
         >
-          <button
-            type="button"
-            class="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
-            @click="go(isAdmin ? '/' : `/streamers/${currentStreamerId}/songs`)"
+          <a
+            href="#"
+            class="flex items-center gap-2.5 min-w-0 cursor-pointer text-left no-underline"
+            @click.prevent="go(isAdmin ? '/' : `/streamers/${currentStreamerId}/songs`)"
           >
             <span
               class="w-7 h-7 rounded-[6px] inline-flex items-center justify-center shrink-0"
@@ -303,7 +317,7 @@ function handlePasswordChanged() {
               <div class="text-sm font-600 a-color-text leading-tight truncate">歌单管理台</div>
               <div class="text-[10px] font-mono a-color-text-tertiary leading-tight tracking-wider">SONGLIST</div>
             </div>
-          </button>
+          </a>
         </div>
 
         <!-- 当前主播上下文身份卡（以 3px 主播主题色左侧细条区分身份，克制而鲜明） -->
@@ -317,7 +331,7 @@ function handlePasswordChanged() {
               <StreamerAvatar
                 :uid="auth.current?.id === currentStreamerId ? auth.current.account.uid : auth.account?.uid"
                 :avatar="auth.current?.id === currentStreamerId ? auth.current.avatar : null"
-                :avatar-manual="auth.current?.id === currentStreamerId ? auth.current.avatarManual : false"
+                :avatarManual="auth.current?.id === currentStreamerId ? auth.current.avatarManual : false"
                 :title="currentStreamerTitle || currentStreamerId"
                 :theme="currentStreamerTheme"
                 :size="34"
@@ -329,7 +343,7 @@ function handlePasswordChanged() {
                 <div class="text-[11px] font-mono a-color-text-tertiary truncate">/{{ currentStreamerId }}</div>
               </div>
 
-              <a-popover
+              <APopover
                 v-if="isAdmin && auth.streamers.length > 1"
                 v-model:open="switcherOpen"
                 trigger="click"
@@ -337,14 +351,15 @@ function handlePasswordChanged() {
               >
                 <template #content>
                   <div class="w-60 space-y-2">
-                    <a-input v-model:value="switcherQuery" size="small" placeholder="搜索主播名称或 ID..." allow-clear>
+                    <AInput v-model:value="switcherQuery" size="small" placeholder="搜索主播名称或 ID..." allowClear>
                       <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>
-                    </a-input>
+                    </AInput>
                     <div class="max-h-64 overflow-y-auto space-y-0.5">
-                      <button
+                      <div
                         v-for="s in filteredSwitchStreamers"
                         :key="s.id"
-                        type="button"
+                        role="button"
+                        tabindex="0"
                         class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] text-left cursor-pointer transition-colors"
                         :class="
                           s.id === currentStreamerId
@@ -352,13 +367,14 @@ function handlePasswordChanged() {
                             : 'a-color-text hover:a-bg-fill-tertiary'
                         "
                         @click="switchStreamer(s.id)"
+                        @keydown.enter.prevent="switchStreamer(s.id)"
                       >
                         <div class="min-w-0">
                           <div class="text-xs truncate">{{ s.title || s.id }}</div>
                           <div class="text-[11px] font-mono a-color-text-tertiary truncate">/{{ s.id }}</div>
                         </div>
-                        <a-badge v-if="s.dirty" status="warning" />
-                      </button>
+                        <ABadge v-if="s.dirty" status="warning" />
+                      </div>
                       <div
                         v-if="filteredSwitchStreamers.length === 0"
                         class="py-4 text-center text-xs a-color-text-tertiary"
@@ -369,35 +385,35 @@ function handlePasswordChanged() {
                   </div>
                 </template>
 
-                <a-tooltip title="切换主播">
-                  <a-button size="small" type="text" aria-label="切换主播" class="shrink-0">
+                <ATooltip title="切换主播">
+                  <AButton size="small" type="text" class="shrink-0">
                     <template #icon><SwapOutlined /></template>
-                  </a-button>
-                </a-tooltip>
-              </a-popover>
+                  </AButton>
+                </ATooltip>
+              </APopover>
             </div>
           </div>
 
           <div v-else class="flex justify-center py-1">
-            <a-tooltip :title="`${currentStreamerTitle} (/${currentStreamerId})`" placement="right">
+            <ATooltip :title="`${currentStreamerTitle} (/${currentStreamerId})`" placement="right">
               <StreamerAvatar
                 :uid="auth.current?.id === currentStreamerId ? auth.current.account.uid : auth.account?.uid"
                 :avatar="auth.current?.id === currentStreamerId ? auth.current.avatar : null"
-                :avatar-manual="auth.current?.id === currentStreamerId ? auth.current.avatarManual : false"
+                :avatarManual="auth.current?.id === currentStreamerId ? auth.current.avatarManual : false"
                 :title="currentStreamerTitle || currentStreamerId"
                 :theme="currentStreamerTheme"
                 :size="32"
               />
-            </a-tooltip>
+            </ATooltip>
           </div>
         </div>
 
         <!-- 原生 Antdv-Next 内嵌导航菜单 -->
         <div class="flex-1 overflow-y-auto py-2">
-          <a-menu
+          <AMenu
             mode="inline"
-            :inline-collapsed="siderCollapsed"
-            :selected-keys="selectedMenuKeys"
+            :inlineCollapsed="siderCollapsed"
+            :selectedKeys="selectedMenuKeys"
             :items="navMenuItems"
             class="border-e-0! bg-transparent!"
             @click="handleMenuClick"
@@ -412,26 +428,20 @@ function handlePasswordChanged() {
           <ThemeToggle v-if="!siderCollapsed" variant="segmented" block class="flex-1" />
           <ThemeToggle v-else variant="icon" />
 
-          <a-tooltip :title="siderCollapsed ? '展开侧栏' : '收起侧栏'" placement="right">
-            <a-button
-              type="text"
-              size="small"
-              :aria-label="siderCollapsed ? '展开侧栏' : '收起侧栏'"
-              class="shrink-0"
-              @click="siderCollapsed = !siderCollapsed"
-            >
+          <ATooltip :title="siderCollapsed ? '展开侧栏' : '收起侧栏'" placement="right">
+            <AButton type="text" size="small" class="shrink-0" @click="siderCollapsed = !siderCollapsed">
               <template #icon>
                 <MenuUnfoldOutlined v-if="siderCollapsed" />
                 <MenuFoldOutlined v-else />
               </template>
-            </a-button>
-          </a-tooltip>
+            </AButton>
+          </ATooltip>
         </div>
       </div>
-    </a-layout-sider>
+    </ALayoutSider>
 
     <!-- 移动端抽屉导航 -->
-    <a-drawer
+    <ADrawer
       v-model:open="drawerOpen"
       placement="left"
       :size="260"
@@ -448,7 +458,7 @@ function handlePasswordChanged() {
               <StreamerAvatar
                 :uid="auth.current?.id === currentStreamerId ? auth.current.account.uid : auth.account?.uid"
                 :avatar="auth.current?.id === currentStreamerId ? auth.current.avatar : null"
-                :avatar-manual="auth.current?.id === currentStreamerId ? auth.current.avatarManual : false"
+                :avatarManual="auth.current?.id === currentStreamerId ? auth.current.avatarManual : false"
                 :title="currentStreamerTitle || currentStreamerId"
                 :theme="currentStreamerTheme"
                 :size="34"
@@ -460,9 +470,9 @@ function handlePasswordChanged() {
             </div>
           </div>
 
-          <a-menu
+          <AMenu
             mode="inline"
-            :selected-keys="selectedMenuKeys"
+            :selectedKeys="selectedMenuKeys"
             :items="navMenuItems"
             class="border-e-0! bg-transparent!"
             @click="handleMenuClick"
@@ -473,28 +483,30 @@ function handlePasswordChanged() {
           <ThemeToggle variant="segmented" block />
         </div>
       </div>
-    </a-drawer>
+    </ADrawer>
 
     <!-- 右侧主工作区 -->
-    <a-layout class="min-w-0 a-bg-layout">
+    <ALayout class="min-w-0 a-bg-layout">
       <AdminBanner
         v-if="isAdmin && currentStreamerId"
-        :streamer-label="`${currentStreamerTitle} (${currentStreamerId})`"
+        :streamerLabel="`${currentStreamerTitle} (${currentStreamerId})`"
       />
 
-      <a-layout-header
+      <ALayoutHeader
         class="sticky top-0 z-20 h-14! leading-normal! px-4! lg:px-6! flex items-center justify-between gap-3 border-b a-border-border-secondary a-bg-container"
       >
         <div class="flex items-center gap-3 min-w-0">
-          <a-button type="text" aria-label="打开导航菜单" class="lg:hidden! shrink-0" @click="drawerOpen = true">
-            <template #icon><MenuOutlined /></template>
-          </a-button>
+          <ATooltip title="打开导航菜单">
+            <AButton type="text" class="lg:hidden! shrink-0" @click="drawerOpen = true">
+              <template #icon><MenuOutlined /></template>
+            </AButton>
+          </ATooltip>
 
-          <a-breadcrumb class="min-w-0 truncate">
-            <a-breadcrumb-item v-if="isAdmin && currentStreamerId">
+          <ABreadcrumb class="min-w-0 truncate">
+            <ABreadcrumbItem v-if="isAdmin && currentStreamerId">
               <a class="cursor-pointer" @click.prevent="go('/')">全部主播</a>
-            </a-breadcrumb-item>
-            <a-breadcrumb-item v-if="currentStreamerId">
+            </ABreadcrumbItem>
+            <ABreadcrumbItem v-if="currentStreamerId">
               <span class="inline-flex items-center gap-1.5">
                 <span
                   class="w-2 h-2 rounded-full inline-block shrink-0"
@@ -502,20 +514,20 @@ function handlePasswordChanged() {
                 />
                 <span class="font-600 a-color-text">{{ currentStreamerTitle }}</span>
               </span>
-            </a-breadcrumb-item>
-            <a-breadcrumb-item>
+            </ABreadcrumbItem>
+            <ABreadcrumbItem>
               <span :class="currentStreamerId ? 'a-color-text-secondary' : 'font-600 a-color-text'">
                 {{ pageTitle }}
               </span>
-            </a-breadcrumb-item>
-          </a-breadcrumb>
+            </ABreadcrumbItem>
+          </ABreadcrumb>
 
           <DirtyBadge
             v-if="currentStreamerId"
             :dirty="currentDirty"
             :published="currentPublished"
-            :data-rev="currentDataRev"
-            :published-rev="currentPublishedRev"
+            :dataRev="currentDataRev"
+            :publishedRev="currentPublishedRev"
             class="shrink-0"
           />
         </div>
@@ -523,7 +535,7 @@ function handlePasswordChanged() {
         <div class="flex items-center gap-2 shrink-0">
           <PublishButton
             v-if="currentStreamerId && !auth.account?.mustChangePassword"
-            :streamer-id="currentStreamerId"
+            :streamerId="currentStreamerId"
             :dirty="currentDirty"
             size="small"
           />
@@ -534,28 +546,28 @@ function handlePasswordChanged() {
             <ThemeToggle variant="icon" />
           </div>
 
-          <a-divider type="vertical" class="m-0! hidden sm:inline-block" />
+          <ADivider type="vertical" class="m-0! hidden sm:inline-block" />
 
-          <a-dropdown placement="bottomRight" :menu="userDropdownMenu" @menu-click="handleUserMenuClick">
-            <a-button type="text" class="px-2! h-8! inline-flex items-center gap-2">
+          <ADropdown placement="bottomRight" :menu="userDropdownMenu" @menuClick="handleUserMenuClick">
+            <AButton type="text" class="px-2! h-8! inline-flex items-center gap-2">
               <UserOutlined class="a-color-text-secondary" />
               <span class="hidden sm:inline text-[13px] font-600 a-color-text max-w-120px truncate">
                 {{ accountDisplayName }}
               </span>
-              <a-tag
+              <ATag
                 v-if="isAdmin"
                 color="processing"
                 class="hidden! sm:inline-flex! m-0! text-[10px]! leading-16px! px-1.5!"
               >
                 ADMIN
-              </a-tag>
+              </ATag>
               <DownOutlined class="text-[10px] a-color-text-tertiary" />
-            </a-button>
-          </a-dropdown>
+            </AButton>
+          </ADropdown>
         </div>
-      </a-layout-header>
+      </ALayoutHeader>
 
-      <a-layout-content class="flex-1 px-4 py-5 lg:px-6 lg:py-6">
+      <ALayoutContent class="flex-1 px-4 py-5 lg:px-6 lg:py-6">
         <div class="max-w-1360px w-full mx-auto">
           <router-view v-if="!auth.account?.mustChangePassword" v-slot="{ Component }">
             <Transition name="route-fade" mode="out-in">
@@ -567,9 +579,9 @@ function handlePasswordChanged() {
             请先在弹窗中完成首次密码修改，完成后即可进入歌单工作台。
           </div>
         </div>
-      </a-layout-content>
-    </a-layout>
+      </ALayoutContent>
+    </ALayout>
 
     <ChangePasswordModal @changed="handlePasswordChanged" />
-  </a-layout>
+  </ALayout>
 </template>

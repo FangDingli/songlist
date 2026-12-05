@@ -3,7 +3,15 @@ import type { AppDeps } from '../../deps'
 import { AppError } from '../../lib/errors'
 import { requireStreamerAccess } from '../../plugins/auth'
 import { reorderSchema, songCreateSchema, songListQuerySchema, songPatchSchema } from './schemas'
-import { createSong, listSongs, reorderSongs, restoreSong, softDeleteSong, updateSong } from './service'
+import {
+  createSong,
+  exportStreamerSongsExcel,
+  listSongs,
+  reorderSongs,
+  restoreSong,
+  softDeleteSong,
+  updateSong
+} from './service'
 
 function parseSongId(raw: string): number {
   const id = Number(raw)
@@ -23,6 +31,17 @@ export function createSongRoutes(deps: AppDeps) {
       },
       { query: songListQuerySchema }
     )
+    .get('/export', async ({ params, request }) => {
+      const ctx = requireStreamerAccess(deps, request, params.id)
+      const { buffer, filename } = await exportStreamerSongsExcel(deps.db, ctx.streamer.id)
+      return new Response(new Blob([new Uint8Array(buffer)]), {
+        headers: {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+          'Cache-Control': 'no-store'
+        }
+      })
+    })
     .post(
       '/',
       async ({ params, body, request, set }) => {

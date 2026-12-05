@@ -81,18 +81,18 @@ async function handleConfirmPublish() {
 </script>
 
 <template>
-  <a-button :type="effectiveDirty ? 'primary' : 'default'" :size="size" :loading="publishing" @click.stop="openConfirm">
+  <AButton :type="effectiveDirty ? 'primary' : 'default'" :size="size" :loading="publishing" @click.stop="openConfirm">
     <template #icon><CloudUploadOutlined /></template>
     {{ buttonText }}
-  </a-button>
+  </AButton>
 
-  <a-modal
+  <AModal
     v-model:open="open"
     title="确认发布静态歌单"
-    ok-text="立即发布"
-    cancel-text="取消"
-    :confirm-loading="publishing"
-    :ok-button-props="{ disabled: effectiveSongCount === 0 }"
+    okText="立即发布"
+    cancelText="取消"
+    :confirmLoading="publishing"
+    :okButtonProps="{ disabled: effectiveSongCount === 0 }"
     :width="480"
     @ok="handleConfirmPublish"
   >
@@ -101,7 +101,7 @@ async function handleConfirmPublish() {
         <StreamerAvatar
           :uid="detailMatches?.account.uid"
           :avatar="detailMatches?.avatar"
-          :avatar-manual="detailMatches?.avatarManual"
+          :avatarManual="detailMatches?.avatarManual"
           :title="effectiveTitle"
           :theme="detailMatches?.theme"
           :size="40"
@@ -112,43 +112,43 @@ async function handleConfirmPublish() {
         </div>
       </div>
 
-      <a-alert
+      <AAlert
         v-if="effectiveSongCount === 0"
         type="error"
-        show-icon
+        showIcon
         title="歌单为空，禁止发布"
         description="观众页要求至少包含 1 首有效歌曲，请先新增或导入歌曲后再发布。"
       />
 
       <template v-else>
-        <a-descriptions bordered size="small" :column="2">
-          <a-descriptions-item label="有效曲目">
+        <ADescriptions bordered size="small" :column="2">
+          <ADescriptionsItem label="有效曲目">
             <span class="font-600 tabular-nums">
               {{ effectiveSongCount !== undefined ? `${formatNumber(effectiveSongCount)} 首` : '—' }}
             </span>
-          </a-descriptions-item>
-          <a-descriptions-item label="变更状态">
-            <a-badge
+          </ADescriptionsItem>
+          <ADescriptionsItem label="变更状态">
+            <ABadge
               :status="effectiveDirty ? 'warning' : 'success'"
               :text="effectiveDirty ? '有未发布改动' : '与线上一致'"
             />
-          </a-descriptions-item>
-          <a-descriptions-item v-if="detailMatches" label="版本进度">
+          </ADescriptionsItem>
+          <ADescriptionsItem v-if="detailMatches" label="版本进度">
             <span class="font-mono text-xs tabular-nums">
               rev {{ detailMatches.publishedRev }} → rev {{ detailMatches.dataRev }}
             </span>
-          </a-descriptions-item>
-          <a-descriptions-item v-if="detailMatches" label="上次发布">
+          </ADescriptionsItem>
+          <ADescriptionsItem v-if="detailMatches" label="上次发布">
             <RelativeTime :datetime="detailMatches.lastPublishedAt" fallback="从未发布" />
-          </a-descriptions-item>
-        </a-descriptions>
+          </ADescriptionsItem>
+        </ADescriptions>
 
-        <a-alert
+        <AAlert
           type="info"
-          show-icon
+          showIcon
           title="发布前会自动留存一份歌曲快照（每主播保留最近 2 份），随后原子更新静态 JSON 与首页入驻清单。"
         />
       </template>
     </div>
-  </a-modal>
+  </AModal>
 </template>

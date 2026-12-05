@@ -28,6 +28,9 @@ import { auth, type StreamerSummary } from '../stores/auth'
 import { toStreamerAccent } from '../utils/color'
 import { formatNumber, greeting } from '../utils/format'
 
+type StatusFilter = 'all' | 'dirty' | 'synced' | 'unpublished'
+type ViewMode = 'grid' | 'table'
+
 const { message } = App.useApp()
 const router = useRouter()
 const isAdmin = computed(() => auth.account?.role === 'admin')
@@ -35,8 +38,8 @@ const isAdmin = computed(() => auth.account?.role === 'admin')
 const loading = ref(false)
 const list = ref<StreamerSummary[]>([])
 const keyword = ref('')
-const statusFilter = ref<'all' | 'dirty' | 'synced' | 'unpublished'>('all')
-const viewMode = ref<'grid' | 'table'>('grid')
+const statusFilter = ref<StatusFilter>('all')
+const viewMode = ref<ViewMode>('grid')
 
 const orderModalOpen = ref(false)
 const orderDraft = ref<StreamerSummary[]>([])
@@ -93,7 +96,7 @@ const tableColumns: TableColumnsType<StreamerSummary> = [
   { title: '有效曲目', key: 'songCount', width: 108, align: 'right' },
   { title: '发布状态', key: 'status', width: 168 },
   { title: '最近发布', key: 'lastPublishedAt', width: 140 },
-  { title: '操作', key: 'actions', width: 256, fixed: 'right' }
+  { title: '操作', key: 'actions', width: 260, fixed: 'end' }
 ]
 
 const filteredList = computed(() => {
@@ -111,6 +114,18 @@ const filteredList = computed(() => {
     )
   })
 })
+
+function handleStatusFilterChange(val: string | number) {
+  if (val === 'all' || val === 'dirty' || val === 'synced' || val === 'unpublished') {
+    statusFilter.value = val
+  }
+}
+
+function handleViewModeChange(val: string | number) {
+  if (val === 'grid' || val === 'table') {
+    viewMode.value = val
+  }
+}
 
 async function fetchStreamers() {
   loading.value = true
@@ -234,28 +249,28 @@ onMounted(() => {
         <p class="text-xs a-color-text-secondary mt-1 mb-0">集中查看全部入驻主播的曲库规模、展示顺序与静态发布状态。</p>
       </div>
 
-      <a-space wrap :size="8">
-        <a-button :loading="loading" @click="fetchStreamers">
+      <ASpace wrap :size="8">
+        <AButton :loading="loading" @click="fetchStreamers">
           <template #icon><ReloadOutlined /></template>
           刷新
-        </a-button>
+        </AButton>
 
         <template v-if="isAdmin">
-          <a-button @click="router.push('/admin/accounts')">
+          <AButton @click="router.push('/admin/accounts')">
             <template #icon><PlusOutlined /></template>
             新建主播
-          </a-button>
-          <a-button :disabled="list.length < 2" @click="openOrderModal">
+          </AButton>
+          <AButton :disabled="list.length < 2" @click="openOrderModal">
             <template #icon><OrderedListOutlined /></template>
             调整首页顺序
-          </a-button>
-          <a-button type="primary" :disabled="list.length === 0" @click="openPublishAll">
+          </AButton>
+          <AButton type="primary" :disabled="list.length === 0" @click="openPublishAll">
             <template #icon><CloudUploadOutlined /></template>
             发布全部
             <span v-if="stats.dirtyCount > 0" class="ml-1 font-mono text-xs opacity-90">({{ stats.dirtyCount }})</span>
-          </a-button>
+          </AButton>
         </template>
-      </a-space>
+      </ASpace>
     </div>
 
     <!-- 一体化四栏指标带（清晰 1px 隔断，替代松散卡片堆砌） -->
@@ -312,11 +327,13 @@ onMounted(() => {
         </div>
       </div>
 
-      <button
-        type="button"
+      <div
+        role="button"
+        tabindex="0"
         class="p-4 flex flex-col justify-between gap-2.5 text-left cursor-pointer transition-colors hover:a-bg-fill-quaternary"
         :class="statusFilter === 'synced' ? 'a-bg-success-bg' : ''"
         @click="statusFilter = statusFilter === 'synced' ? 'all' : 'synced'"
+        @keydown.enter.prevent="statusFilter = statusFilter === 'synced' ? 'all' : 'synced'"
       >
         <div class="flex items-center justify-between w-full text-xs a-color-text-secondary">
           <span>已同步线上</span>
@@ -330,13 +347,15 @@ onMounted(() => {
             占比 {{ stats.totalStreamers > 0 ? Math.round(healthPct.synced) : 0 }}%
           </div>
         </div>
-      </button>
+      </div>
 
-      <button
-        type="button"
+      <div
+        role="button"
+        tabindex="0"
         class="p-4 flex flex-col justify-between gap-2.5 text-left cursor-pointer transition-colors border-l lg:border-l-0 a-border-border-secondary hover:a-bg-fill-quaternary"
         :class="statusFilter === 'dirty' ? 'a-bg-warning-bg' : ''"
         @click="statusFilter = statusFilter === 'dirty' ? 'all' : 'dirty'"
+        @keydown.enter.prevent="statusFilter = statusFilter === 'dirty' ? 'all' : 'dirty'"
       >
         <div class="flex items-center justify-between w-full text-xs a-color-text-secondary">
           <span>待发布改动</span>
@@ -353,29 +372,29 @@ onMounted(() => {
             {{ stats.dirtyCount > 0 ? '存在未发布变更' : '线上均已最新' }}
           </div>
         </div>
-      </button>
+      </div>
     </section>
 
     <!-- 检索、状态分段筛选与视图切换条 -->
     <div class="console-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-3 flex-1 min-w-0">
-        <a-input v-model:value="keyword" placeholder="搜索主播名、ID 或 UID" class="w-full sm:w-64" allow-clear>
+        <AInput v-model:value="keyword" placeholder="搜索主播名、ID 或 UID" class="w-full sm:w-64" allowClear>
           <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>
-        </a-input>
+        </AInput>
 
-        <a-segmented v-model:value="statusFilter" :options="statusSegmentedOptions" />
+        <ASegmented :value="statusFilter" :options="statusSegmentedOptions" @change="handleStatusFilterChange" />
       </div>
 
       <div class="flex items-center gap-3 shrink-0">
         <span class="text-xs a-color-text-tertiary tabular-nums hidden md:inline">
           显示 {{ filteredList.length }} / {{ list.length }}
         </span>
-        <a-segmented v-model:value="viewMode" :options="viewModeOptions" />
+        <ASegmented :value="viewMode" :options="viewModeOptions" @change="handleViewModeChange" />
       </div>
     </div>
 
     <!-- 主播展示区域 -->
-    <a-spin :spinning="loading">
+    <ASpin :spinning="loading">
       <div v-if="!loading && filteredList.length === 0" class="console-panel">
         <EmptyState
           :title="list.length === 0 ? '还没有入驻主播' : '没有匹配的主播'"
@@ -385,10 +404,10 @@ onMounted(() => {
               : '试试清空搜索关键词或切换发布状态筛选。'
           "
         >
-          <a-button v-if="list.length === 0 && isAdmin" type="primary" @click="router.push('/admin/accounts')">
+          <AButton v-if="list.length === 0 && isAdmin" type="primary" @click="router.push('/admin/accounts')">
             前往账号管理新建主播
-          </a-button>
-          <a-button
+          </AButton>
+          <AButton
             v-else
             @click="
               () => {
@@ -398,7 +417,7 @@ onMounted(() => {
             "
           >
             重置筛选
-          </a-button>
+          </AButton>
         </EmptyState>
       </div>
 
@@ -417,7 +436,7 @@ onMounted(() => {
                 <StreamerAvatar
                   :uid="item.accountUid"
                   :avatar="item.avatar"
-                  :avatar-manual="item.avatarManual"
+                  :avatarManual="item.avatarManual"
                   :title="item.title || item.id"
                   :theme="item.theme"
                   :size="42"
@@ -442,12 +461,12 @@ onMounted(() => {
                 <DirtyBadge
                   :dirty="item.dirty"
                   :published="item.publishedRev > 0"
-                  :data-rev="item.dataRev"
-                  :published-rev="item.publishedRev"
+                  :dataRev="item.dataRev"
+                  :publishedRev="item.publishedRev"
                 />
-                <a-tag v-if="isAdmin && item.accountStatus === 'disabled'" color="error" class="m-0! text-[11px]!">
+                <ATag v-if="isAdmin && item.accountStatus === 'disabled'" color="error" class="m-0! text-[11px]!">
                   账号已禁用
-                </a-tag>
+                </ATag>
               </div>
             </div>
 
@@ -492,24 +511,24 @@ onMounted(() => {
             class="px-3 py-2 a-bg-fill-quaternary border-t a-border-border-secondary flex items-center justify-between gap-2"
           >
             <div class="flex items-center gap-0.5">
-              <a-button size="small" type="text" @click="router.push(`/streamers/${item.id}/songs`)">
+              <AButton size="small" type="text" @click="router.push(`/streamers/${item.id}/songs`)">
                 <template #icon><CustomerServiceOutlined /></template>
                 歌曲
-              </a-button>
-              <a-button size="small" type="text" @click="router.push(`/streamers/${item.id}/settings`)">
+              </AButton>
+              <AButton size="small" type="text" @click="router.push(`/streamers/${item.id}/settings`)">
                 <template #icon><SettingOutlined /></template>
                 配置
-              </a-button>
-              <a-button size="small" type="text" @click="router.push(`/streamers/${item.id}/backups`)">
+              </AButton>
+              <AButton size="small" type="text" @click="router.push(`/streamers/${item.id}/backups`)">
                 <template #icon><HistoryOutlined /></template>
                 备份
-              </a-button>
+              </AButton>
             </div>
 
             <PublishButton
-              :streamer-id="item.id"
+              :streamerId="item.id"
               :dirty="item.dirty"
-              :song-count="item.songCount"
+              :songCount="item.songCount"
               size="small"
               @published="fetchStreamers"
             />
@@ -519,13 +538,13 @@ onMounted(() => {
 
       <!-- 表格视图（原生 Antdv-Next Table，适合 20+ 主播高效巡检） -->
       <div v-else class="console-panel overflow-hidden">
-        <a-table
+        <ATable
           :columns="tableColumns"
-          :data-source="filteredList"
-          row-key="id"
+          :dataSource="filteredList"
+          rowKey="id"
           size="middle"
           :pagination="false"
-          :scroll="{ x: 960 }"
+          :scroll="{ x: 1128 }"
         >
           <template #bodyCell="{ column, record, index }">
             <template v-if="column.key === 'index'">
@@ -542,7 +561,7 @@ onMounted(() => {
                 <StreamerAvatar
                   :uid="record.accountUid"
                   :avatar="record.avatar"
-                  :avatar-manual="record.avatarManual"
+                  :avatarManual="record.avatarManual"
                   :title="record.title || record.id"
                   :theme="record.theme"
                   :size="34"
@@ -553,13 +572,9 @@ onMounted(() => {
                       {{ record.title || record.id }}
                     </span>
                     <code>/{{ record.id }}</code>
-                    <a-tag
-                      v-if="isAdmin && record.accountStatus === 'disabled'"
-                      color="error"
-                      class="m-0! text-[11px]!"
-                    >
+                    <ATag v-if="isAdmin && record.accountStatus === 'disabled'" color="error" class="m-0! text-[11px]!">
                       已禁用
-                    </a-tag>
+                    </ATag>
                   </div>
                   <div class="text-xs a-color-text-tertiary font-mono tabular-nums mt-0.5">
                     UID {{ record.accountUid }}
@@ -589,8 +604,8 @@ onMounted(() => {
                 <DirtyBadge
                   :dirty="record.dirty"
                   :published="record.publishedRev > 0"
-                  :data-rev="record.dataRev"
-                  :published-rev="record.publishedRev"
+                  :dataRev="record.dataRev"
+                  :publishedRev="record.publishedRev"
                 />
                 <span class="font-mono text-[11px] a-color-text-tertiary tabular-nums">
                   r{{ record.publishedRev }}/{{ record.dataRev }}
@@ -605,42 +620,40 @@ onMounted(() => {
             </template>
 
             <template v-else-if="column.key === 'actions'">
-              <a-space :size="4">
-                <a-button size="small" type="text" @click="router.push(`/streamers/${record.id}/songs`)">歌曲</a-button>
-                <a-button size="small" type="text" @click="router.push(`/streamers/${record.id}/settings`)">
+              <ASpace :size="4">
+                <AButton size="small" type="text" @click="router.push(`/streamers/${record.id}/songs`)">歌曲</AButton>
+                <AButton size="small" type="text" @click="router.push(`/streamers/${record.id}/settings`)">
                   配置
-                </a-button>
-                <a-button size="small" type="text" @click="router.push(`/streamers/${record.id}/backups`)">
-                  备份
-                </a-button>
+                </AButton>
+                <AButton size="small" type="text" @click="router.push(`/streamers/${record.id}/backups`)">备份</AButton>
                 <PublishButton
-                  :streamer-id="record.id"
+                  :streamerId="record.id"
                   :dirty="record.dirty"
-                  :song-count="record.songCount"
+                  :songCount="record.songCount"
                   size="small"
                   @published="fetchStreamers"
                 />
-              </a-space>
+              </ASpace>
             </template>
           </template>
-        </a-table>
+        </ATable>
       </div>
-    </a-spin>
+    </ASpin>
 
     <!-- 调整首页展示顺序弹窗 -->
-    <a-modal
+    <AModal
       v-model:open="orderModalOpen"
       title="调整首页「入驻主播」展示顺序"
-      ok-text="保存顺序"
-      cancel-text="取消"
-      :confirm-loading="savingOrder"
+      okText="保存顺序"
+      cancelText="取消"
+      :confirmLoading="savingOrder"
       :width="520"
       @ok="handleSaveOrder"
     >
       <div class="space-y-3 pt-2">
-        <a-alert
+        <AAlert
           type="info"
-          show-icon
+          showIcon
           title="支持拖拽行排序或点击右侧按钮微调。保存后会标记全部主播待发布，请随后执行「发布全部」。"
         />
 
@@ -667,7 +680,7 @@ onMounted(() => {
               <StreamerAvatar
                 :uid="item.accountUid"
                 :avatar="item.avatar"
-                :avatar-manual="item.avatarManual"
+                :avatarManual="item.avatarManual"
                 :title="item.title || item.id"
                 :theme="item.theme"
                 :size="26"
@@ -677,48 +690,47 @@ onMounted(() => {
             </div>
 
             <div class="flex items-center gap-0.5 shrink-0">
-              <a-button size="small" type="text" :disabled="index === 0" title="置顶" @click="moveOrder(index, 0)">
-                <template #icon><VerticalAlignTopOutlined /></template>
-              </a-button>
-              <a-button
-                size="small"
-                type="text"
-                :disabled="index === 0"
-                title="上移"
-                @click="moveOrder(index, index - 1)"
-              >
-                <template #icon><ArrowUpOutlined /></template>
-              </a-button>
-              <a-button
-                size="small"
-                type="text"
-                :disabled="index === orderDraft.length - 1"
-                title="下移"
-                @click="moveOrder(index, index + 1)"
-              >
-                <template #icon><ArrowDownOutlined /></template>
-              </a-button>
+              <ATooltip title="置顶">
+                <AButton size="small" type="text" :disabled="index === 0" @click="moveOrder(index, 0)">
+                  <template #icon><VerticalAlignTopOutlined /></template>
+                </AButton>
+              </ATooltip>
+              <ATooltip title="上移">
+                <AButton size="small" type="text" :disabled="index === 0" @click="moveOrder(index, index - 1)">
+                  <template #icon><ArrowUpOutlined /></template>
+                </AButton>
+              </ATooltip>
+              <ATooltip title="下移">
+                <AButton
+                  size="small"
+                  type="text"
+                  :disabled="index === orderDraft.length - 1"
+                  @click="moveOrder(index, index + 1)"
+                >
+                  <template #icon><ArrowDownOutlined /></template>
+                </AButton>
+              </ATooltip>
             </div>
           </div>
         </div>
       </div>
-    </a-modal>
+    </AModal>
 
     <!-- 发布全部二次确认弹窗 -->
-    <a-modal
+    <AModal
       v-model:open="publishAllOpen"
       title="批量发布全部主播"
-      ok-text="执行批量发布"
-      cancel-text="关闭"
-      :confirm-loading="publishingAll"
-      :ok-button-props="{ disabled: publishAllConfirm.trim() !== '发布全部' }"
+      okText="执行批量发布"
+      cancelText="关闭"
+      :confirmLoading="publishingAll"
+      :okButtonProps="{ disabled: publishAllConfirm.trim() !== '发布全部' }"
       :width="480"
       @ok="handlePublishAll"
     >
       <div class="space-y-4 pt-2">
-        <a-alert
+        <AAlert
           type="warning"
-          show-icon
+          showIcon
           title="将按首页展示顺序依次发布全部主播（空歌单主播会被跳过并在下方汇总失败原因）。"
         />
 
@@ -728,7 +740,7 @@ onMounted(() => {
             <code>发布全部</code>
             以确认本次批量发布：
           </p>
-          <a-input v-model:value="publishAllConfirm" placeholder="输入 发布全部" />
+          <AInput v-model:value="publishAllConfirm" placeholder="输入 发布全部" />
         </div>
 
         <div
@@ -741,11 +753,11 @@ onMounted(() => {
             class="flex items-center justify-between gap-2 px-3 py-2 a-bg-container"
           >
             <code>{{ r.streamerId }}</code>
-            <a-tag v-if="r.ok" color="success" class="m-0! tabular-nums">成功 · rev {{ r.publishedRev }}</a-tag>
-            <a-tag v-else color="error" class="m-0! max-w-280px truncate">失败 · {{ r.error }}</a-tag>
+            <ATag v-if="r.ok" color="success" class="m-0! tabular-nums">成功 · rev {{ r.publishedRev }}</ATag>
+            <ATag v-else color="error" class="m-0! max-w-280px truncate">失败 · {{ r.error }}</ATag>
           </div>
         </div>
       </div>
-    </a-modal>
+    </AModal>
   </div>
 </template>

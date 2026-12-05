@@ -4,6 +4,8 @@ export type Role = 'user' | 'admin'
 export type AccountStatus = 'active' | 'disabled'
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 export type SongSource = (typeof SONG_SOURCES)[number]
+export type AvatarLinkTarget = 'live' | 'profile'
+export type BackgroundSlot = 'both' | 'desktop' | 'mobile'
 
 /** 发布产物 streamers/<id>/config.json（v1 契约，与观众侧 StreamerMeta 对齐） */
 export interface PublishedConfig {
@@ -11,10 +13,12 @@ export interface PublishedConfig {
   subtitle?: string
   avatar?: string
   avatarManual?: boolean
+  /** 观众端点击头像跳转目标：live = 直播间（默认），profile = 主播 B 站主页 */
+  avatarLinkTarget?: AvatarLinkTarget
   mobileCols?: 1 | 2
   bg?: {
-    mobile: string
-    desktop: string
+    mobile?: string
+    desktop?: string
   }
   orderTemplate?: string
   uid: string

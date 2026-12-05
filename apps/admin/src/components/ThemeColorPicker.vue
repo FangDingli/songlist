@@ -64,7 +64,7 @@ function commitHexDraft() {
 </script>
 
 <template>
-  <a-popover v-model:open="open" trigger="click" :placement="placement">
+  <APopover v-model:open="open" trigger="click" :placement="placement">
     <template #content>
       <div class="w-284px space-y-3">
         <!-- 头部：标题与重置 -->
@@ -73,7 +73,7 @@ function commitHexDraft() {
             <span class="text-xs font-600 a-color-text">后台主题色</span>
             <span class="text-[11px] a-color-text-tertiary truncate">{{ currentPresetName }}</span>
           </div>
-          <a-button
+          <AButton
             v-if="!isDefaultPrimary"
             type="link"
             size="small"
@@ -81,7 +81,7 @@ function commitHexDraft() {
             @click="resetThemePrimary"
           >
             恢复默认
-          </a-button>
+          </AButton>
           <span v-else class="text-[11px] a-color-text-tertiary">默认</span>
         </div>
 
@@ -91,17 +91,13 @@ function commitHexDraft() {
 
         <!-- 预设色板（Antdv-Next 色系，4×2 紧凑布局） -->
         <div class="grid grid-cols-2 gap-1.5">
-          <button
+          <AButton
             v-for="preset in ADMIN_THEME_PRESETS"
             :key="preset.hex"
-            type="button"
-            :aria-pressed="isPresetActive(preset.hex)"
-            class="px-2.5 py-1.5 rounded-[6px] border text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
-            :class="
-              isPresetActive(preset.hex)
-                ? 'a-border-primary a-bg-primary-bg a-color-primary font-600'
-                : 'a-border-border-secondary a-bg-container a-color-text-secondary hover:a-border-border'
-            "
+            size="small"
+            :type="isPresetActive(preset.hex) ? 'primary' : 'default'"
+            :ghost="isPresetActive(preset.hex)"
+            class="px-2.5! h-30px! flex! items-center justify-between gap-2"
             @click="setThemePrimary(preset.hex)"
           >
             <span class="inline-flex items-center gap-2 min-w-0">
@@ -115,7 +111,7 @@ function commitHexDraft() {
               <span class="text-xs truncate">{{ preset.name }}</span>
             </span>
             <CheckOutlined v-if="isPresetActive(preset.hex)" class="text-[11px] shrink-0" />
-          </button>
+          </AButton>
         </div>
 
         <!-- 自定义色值 -->
@@ -126,21 +122,21 @@ function commitHexDraft() {
           </div>
 
           <div class="flex items-center gap-2">
-            <a-color-picker
+            <AColorPicker
               size="small"
-              disabled-alpha
+              disabledAlpha
               :value="themePrimary"
-              :get-popup-container="getPickerContainer"
+              :getPopupContainer="getPickerContainer"
               @change="handlePickerChange"
             />
-            <a-input
+            <AInput
               :value="hexDraft"
               size="small"
               :maxlength="7"
               placeholder="#1677FF"
               class="font-mono flex-1"
               @update:value="handleHexInput"
-              @press-enter="commitHexDraft"
+              @pressEnter="commitHexDraft"
               @blur="commitHexDraft"
             />
           </div>
@@ -152,13 +148,8 @@ function commitHexDraft() {
       </div>
     </template>
 
-    <a-tooltip :title="open ? '' : '后台主题色'">
-      <a-button
-        type="text"
-        size="small"
-        aria-label="切换后台主题色"
-        class="h-8! px-2! inline-flex items-center gap-1.5"
-      >
+    <ATooltip :title="open ? '' : '后台主题色'">
+      <AButton type="text" size="small" class="h-8! px-2! inline-flex items-center gap-1.5">
         <span
           class="w-3.5 h-3.5 rounded-[3px] shrink-0"
           :style="{
@@ -167,7 +158,7 @@ function commitHexDraft() {
           }"
         />
         <BgColorsOutlined class="text-xs a-color-text-secondary" />
-      </a-button>
-    </a-tooltip>
-  </a-popover>
+      </AButton>
+    </ATooltip>
+  </APopover>
 </template>

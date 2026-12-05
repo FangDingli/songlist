@@ -46,10 +46,10 @@ const stateMeta = computed(() => {
 </script>
 
 <template>
-  <a-tooltip :title="tooltipText || undefined">
-    <a-tag :color="stateMeta.color" class="m-0! inline-flex items-center gap-1.5 select-none">
-      <a-badge :status="stateMeta.dotStatus" />
+  <ATooltip :title="tooltipText || undefined">
+    <ATag :color="stateMeta.color" class="m-0! inline-flex items-center gap-1.5 select-none">
+      <ABadge :status="stateMeta.dotStatus" />
       <span>{{ stateMeta.label }}</span>
-    </a-tag>
-  </a-tooltip>
+    </ATag>
+  </ATooltip>
 </template>

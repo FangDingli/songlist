@@ -111,37 +111,37 @@ async function handleLogout() {
 </script>
 
 <template>
-  <a-modal
+  <AModal
     v-model:open="open"
     :title="isForced ? '首次登录请修改初始密码' : '修改登录密码'"
     :closable="!isForced"
-    :mask-closable="!isForced"
+    :maskClosable="!isForced"
     :keyboard="!isForced"
     :footer="null"
     :width="440"
-    destroy-on-hidden
+    destroyOnHidden
   >
     <div class="pt-2 space-y-4">
-      <a-alert
+      <AAlert
         v-if="isForced"
         type="warning"
-        show-icon
+        showIcon
         title="管理员为你开通账号或重置密码后，需先设置为个人密码方可进入后台。"
       />
 
-      <a-alert v-if="errorMsg" type="error" show-icon :title="errorMsg" />
+      <AAlert v-if="errorMsg" type="error" showIcon :title="errorMsg" />
 
-      <a-form layout="vertical" :model="form" @finish="handleSubmit">
-        <a-form-item label="当前密码" name="currentPassword" required>
-          <a-input-password
+      <AForm layout="vertical" :model="form" @finish="handleSubmit">
+        <AFormItem label="当前密码" name="currentPassword" required>
+          <AInputPassword
             v-model:value="form.currentPassword"
             placeholder="请输入当前密码或初始密码"
             autocomplete="current-password"
           />
-        </a-form-item>
+        </AFormItem>
 
-        <a-form-item label="新密码" name="newPassword" required class="mb-3">
-          <a-input-password
+        <AFormItem label="新密码" name="newPassword" required class="mb-3">
+          <AInputPassword
             v-model:value="form.newPassword"
             placeholder="8–128 位，建议字母 + 数字组合"
             autocomplete="new-password"
@@ -161,15 +161,15 @@ async function handleLogout() {
               {{ strength.label }}
             </span>
           </div>
-        </a-form-item>
+        </AFormItem>
 
-        <a-form-item label="确认新密码" name="confirmPassword" required class="mb-3">
-          <a-input-password
+        <AFormItem label="确认新密码" name="confirmPassword" required class="mb-3">
+          <AInputPassword
             v-model:value="form.confirmPassword"
             placeholder="请再次输入新密码"
             autocomplete="new-password"
           />
-        </a-form-item>
+        </AFormItem>
 
         <div
           class="rounded-[6px] border a-border-border-secondary a-bg-fill-quaternary p-3 mb-4 grid grid-cols-2 gap-1.5 text-xs"
@@ -193,15 +193,15 @@ async function handleLogout() {
         </div>
 
         <div class="flex items-center justify-between pt-1">
-          <a-button v-if="isForced" danger type="text" @click="handleLogout">
+          <AButton v-if="isForced" danger type="text" @click="handleLogout">
             <template #icon><LogoutOutlined /></template>
             退出登录
-          </a-button>
-          <a-button v-else @click="open = false">取消</a-button>
+          </AButton>
+          <AButton v-else @click="open = false">取消</AButton>
 
-          <a-button type="primary" html-type="submit" :loading="loading">确认更新密码</a-button>
+          <AButton type="primary" htmlType="submit" :loading="loading">确认更新密码</AButton>
         </div>
-      </a-form>
+      </AForm>
     </div>
-  </a-modal>
+  </AModal>
 </template>

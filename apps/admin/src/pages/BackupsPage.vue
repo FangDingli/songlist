@@ -99,40 +99,40 @@ onMounted(() => {
         <div class="console-eyebrow">SNAPSHOTS · /{{ streamerId }}</div>
         <div class="flex items-center gap-2.5 mt-1">
           <h1 class="text-xl font-600 a-color-text m-0">歌曲备份</h1>
-          <a-tag class="m-0! font-mono tabular-nums">{{ items.length }} / 2 槽位</a-tag>
+          <ATag class="m-0! font-mono tabular-nums">{{ items.length }} / 2 槽位</ATag>
         </div>
         <p class="text-xs a-color-text-secondary mt-1 mb-0">
-          每次发布前自动留存最近 2 份歌曲快照（按内容哈希去重），仅包含歌曲表行，不影响站点配置、别名与背景图。
+          每次发布前自动留存最近 2 份歌曲快照（按内容哈希去重），仅包含歌曲表行，不影响站点配置与背景图。
         </p>
       </div>
 
-      <a-button :loading="loading" @click="fetchBackups">
+      <AButton :loading="loading" @click="fetchBackups">
         <template #icon><ReloadOutlined /></template>
         刷新
-      </a-button>
+      </AButton>
     </div>
 
     <!-- 恢复成功后引导发布 -->
-    <a-alert
+    <AAlert
       v-if="justRestored"
       type="success"
-      show-icon
+      showIcon
       title="歌曲快照已恢复到数据库（尚未自动发布上线）"
       description="建议先前往「歌曲管理」核对曲目无误，再点击右侧按钮发布静态产物。"
     >
       <template #action>
         <PublishButton
-          :streamer-id="streamerId"
+          :streamerId="streamerId"
           dirty
           size="small"
           label="立即发布上线"
           @published="justRestored = false"
         />
       </template>
-    </a-alert>
+    </AAlert>
 
     <!-- 双槽位状态卡 -->
-    <a-spin :spinning="loading">
+    <ASpin :spinning="loading">
       <div v-if="!loading && items.length === 0" class="console-panel">
         <EmptyState
           title="还没有歌曲快照"
@@ -159,9 +159,9 @@ onMounted(() => {
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <span class="font-mono text-xs font-600 a-color-text-tertiary">SLOT 0{{ slotIdx + 1 }}</span>
-                  <a-tag :color="slotIdx === 0 ? 'blue' : 'cyan'" class="m-0!">
+                  <ATag :color="slotIdx === 0 ? 'blue' : 'cyan'" class="m-0!">
                     {{ slotIdx === 0 ? '最近一次发布快照' : '较早发布快照' }}
-                  </a-tag>
+                  </ATag>
                 </div>
                 <code>#{{ items[slotIdx]!.id }}</code>
               </div>
@@ -181,21 +181,21 @@ onMounted(() => {
                   <CustomerServiceOutlined class="a-color-text-tertiary" />
                   {{ formatNumber(items[slotIdx]!.songCount) }} 首歌曲
                 </span>
-                <a-tag
+                <ATag
                   v-if="songDeltaMeta(items[slotIdx]!.songCount)"
                   :color="songDeltaMeta(items[slotIdx]!.songCount)!.color"
                   class="m-0!"
                 >
                   {{ songDeltaMeta(items[slotIdx]!.songCount)!.text }}
-                </a-tag>
+                </ATag>
               </div>
             </div>
 
             <div class="pt-2 flex justify-end">
-              <a-button @click="openRestore(items[slotIdx]!)">
+              <AButton @click="openRestore(items[slotIdx]!)">
                 <template #icon><RollbackOutlined /></template>
                 恢复此快照
-              </a-button>
+              </AButton>
             </div>
           </template>
 
@@ -208,23 +208,23 @@ onMounted(() => {
           </template>
         </article>
       </div>
-    </a-spin>
+    </ASpin>
 
-    <a-alert
+    <AAlert
       type="info"
-      show-icon
+      showIcon
       title="恢复机制说明：恢复操作只替换数据库中的歌曲列表，不会自动发布。确认无误后需手动点击顶部「发布」按钮同步到观众端。"
     />
 
     <!-- 恢复二次确认弹窗 -->
-    <a-modal
+    <AModal
       :open="Boolean(restoreTarget)"
       title="确认恢复歌曲快照"
-      ok-text="确认恢复至数据库"
-      cancel-text="取消"
-      :confirm-loading="restoring"
+      okText="确认恢复至数据库"
+      cancelText="取消"
+      :confirmLoading="restoring"
       :width="460"
-      :ok-button-props="{ disabled: confirmText.trim().toLowerCase() !== streamerId }"
+      :okButtonProps="{ disabled: confirmText.trim().toLowerCase() !== streamerId }"
       @update:open="
         (v: boolean) => {
           if (!v) restoreTarget = null
@@ -233,23 +233,23 @@ onMounted(() => {
       @ok="handleRestore"
     >
       <div v-if="restoreTarget" class="space-y-4 pt-2">
-        <a-alert
+        <AAlert
           type="warning"
-          show-icon
+          showIcon
           title="恢复将用该快照替换当前数据库里的全部歌曲，并丢弃尚未发布的歌曲改动（不会自动发布上线）。"
         />
 
-        <a-descriptions bordered size="small" :column="1">
-          <a-descriptions-item label="快照编号">
+        <ADescriptions bordered size="small" :column="1">
+          <ADescriptionsItem label="快照编号">
             <code>#{{ restoreTarget.id }}</code>
-          </a-descriptions-item>
-          <a-descriptions-item label="备份时间">
+          </ADescriptionsItem>
+          <ADescriptionsItem label="备份时间">
             <span class="tabular-nums">{{ formatDateTime(restoreTarget.createdAt) }}</span>
-          </a-descriptions-item>
-          <a-descriptions-item label="包含曲目">
+          </ADescriptionsItem>
+          <ADescriptionsItem label="包含曲目">
             <span class="font-600 tabular-nums">{{ formatNumber(restoreTarget.songCount) }} 首</span>
-          </a-descriptions-item>
-        </a-descriptions>
+          </ADescriptionsItem>
+        </ADescriptions>
 
         <div>
           <p class="mb-1.5 text-xs a-color-text">
@@ -257,9 +257,9 @@ onMounted(() => {
             <code>{{ streamerId }}</code>
             以确认恢复：
           </p>
-          <a-input v-model:value="confirmText" :placeholder="`输入 ${streamerId}`" />
+          <AInput v-model:value="confirmText" :placeholder="`输入 ${streamerId}`" />
         </div>
       </div>
-    </a-modal>
+    </AModal>
   </div>
 </template>

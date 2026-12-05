@@ -1,4 +1,15 @@
-import { deriveSeed, isPaidSong, normalizeAlias, normalizeHexColor, songLangs, songTags } from '@songlist/shared'
+import {
+  deriveSeed,
+  isPaidSong,
+  normalizeAlias,
+  normalizeHexColor,
+  songLangs,
+  songTags,
+  type AvatarLinkTarget,
+  type PublishedConfig,
+  type PublishedSong,
+  type Role
+} from '@songlist/shared'
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { AppDb } from '../../db/client'
 import {
@@ -15,7 +26,10 @@ import { AppError } from '../../lib/errors'
 import { withStreamerLock } from '../../lib/lock'
 import { bumpDataRev } from '../../lib/rev'
 import { nowIso } from '../../lib/time'
+import { buildPublishedConfig, formatBgUrl, projectSong } from '../publish/projection'
 import type { StreamerPatchInput } from './schemas'
+
+export { formatBgUrl }
 
 export interface BackgroundDto {
   id: number
@@ -26,6 +40,27 @@ export interface BackgroundDto {
   mobileUrl: string
   desktopUrl: string
   createdAt: string
+}
+
+export interface BackgroundSlotDto {
+  id: number
+  slot: 'desktop' | 'mobile'
+  hash: string
+  width: number
+  height: number
+  bytes: number
+  /** 发布后的公开路径 */
+  url: string
+  /** 后台鉴权缩略图 / 预览地址（未发布亦可访问） */
+  previewUrl: string
+  /** 后台鉴权原图地址（供在线裁剪使用） */
+  originalPreviewUrl: string
+  createdAt: string
+}
+
+export interface BackgroundSlotsDto {
+  desktop: BackgroundSlotDto | null
+  mobile: BackgroundSlotDto | null
 }
 
 export interface StreamerSummaryDto {
@@ -52,6 +87,7 @@ export interface StreamerDetailDto {
   subtitle: string | null
   avatar: string | null
   avatarManual: boolean
+  avatarLinkTarget: AvatarLinkTarget
   mobileCols: 1 | 2
   orderTemplate: string | null
   liveroomId: string | null
@@ -61,7 +97,10 @@ export interface StreamerDetailDto {
   aliases: string[]
   songsUpdatedAt: string | null
   account: { id: number; uid: string }
+  /** 兼容旧版单图结构（优先展示桌面槽位，否则移动槽位） */
   background: BackgroundDto | null
+  /** 双端独立背景图槽位 */
+  backgrounds: BackgroundSlotsDto
   songCount: number
   dataRev: number
   publishedRev: number
@@ -71,20 +110,78 @@ export interface StreamerDetailDto {
   updatedAt: string
 }
 
-export function formatBgUrl(baseUrl: string, streamerId: string, hash: string, variant: 'mobile' | 'desktop'): string {
-  const base = baseUrl.replace(/\/+$/, '')
-  return `${base}/bg/${streamerId}/${hash}-${variant}.webp`
+export interface StreamerPreviewDto {
+  id: string
+  config: PublishedConfig
+  songs: PublishedSong[]
+  dirty: boolean
+  dataRev: number
+  publishedRev: number
 }
 
-export function toBackgroundDto(bg: BackgroundImageRow, baseUrl: string): BackgroundDto {
+export function resolveActiveBackgrounds(
+  db: AppDb,
+  streamerId: string
+): { desktop: BackgroundImageRow | null; mobile: BackgroundImageRow | null; all: BackgroundImageRow[] } {
+  const activeRows = db
+    .select()
+    .from(backgroundImages)
+    .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
+    .all()
+
+  const bothRow = activeRows.find(r => r.slot === 'both') ?? null
+  const desktopRow = activeRows.find(r => r.slot === 'desktop') ?? bothRow
+  const mobileRow = activeRows.find(r => r.slot === 'mobile') ?? bothRow
+  return { desktop: desktopRow, mobile: mobileRow, all: activeRows }
+}
+
+export function toBackgroundSlotDto(
+  bg: BackgroundImageRow,
+  variant: 'desktop' | 'mobile',
+  baseUrl: string
+): BackgroundSlotDto {
+  const sid = encodeURIComponent(bg.streamerId)
+  const v = encodeURIComponent(bg.hash.slice(0, 16))
+  return {
+    id: bg.id,
+    slot: variant,
+    hash: bg.hash,
+    width: bg.width,
+    height: bg.height,
+    bytes: bg.bytes,
+    url: formatBgUrl(baseUrl, bg.streamerId, bg.hash, variant),
+    previewUrl: `/api/streamers/${sid}/backgrounds/file/${variant}?v=${v}`,
+    originalPreviewUrl: `/api/streamers/${sid}/backgrounds/file/${variant}-original?v=${v}`,
+    createdAt: bg.createdAt
+  }
+}
+
+export function toBackgroundSlotsDto(
+  desktop: BackgroundImageRow | null,
+  mobile: BackgroundImageRow | null,
+  baseUrl: string
+): BackgroundSlotsDto {
+  return {
+    desktop: desktop ? toBackgroundSlotDto(desktop, 'desktop', baseUrl) : null,
+    mobile: mobile ? toBackgroundSlotDto(mobile, 'mobile', baseUrl) : null
+  }
+}
+
+export function toBackgroundDto(
+  bg: BackgroundImageRow,
+  baseUrl: string,
+  pair?: { desktop: BackgroundImageRow | null; mobile: BackgroundImageRow | null }
+): BackgroundDto {
+  const desktopRow = pair ? pair.desktop : bg
+  const mobileRow = pair ? pair.mobile : bg
   return {
     id: bg.id,
     hash: bg.hash,
     width: bg.width,
     height: bg.height,
     bytes: bg.bytes,
-    mobileUrl: formatBgUrl(baseUrl, bg.streamerId, bg.hash, 'mobile'),
-    desktopUrl: formatBgUrl(baseUrl, bg.streamerId, bg.hash, 'desktop'),
+    mobileUrl: mobileRow ? formatBgUrl(baseUrl, mobileRow.streamerId, mobileRow.hash, 'mobile') : '',
+    desktopUrl: desktopRow ? formatBgUrl(baseUrl, desktopRow.streamerId, desktopRow.hash, 'desktop') : '',
     createdAt: bg.createdAt
   }
 }
@@ -177,11 +274,8 @@ export function getStreamerDetail(db: AppDb, streamerId: string, publicBaseUrl: 
     .orderBy(sql`rowid ASC`)
     .all()
 
-  const activeBg = db
-    .select()
-    .from(backgroundImages)
-    .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
-    .get()
+  const { desktop: activeDesktop, mobile: activeMobile } = resolveActiveBackgrounds(db, streamerId)
+  const primaryBg = activeDesktop ?? activeMobile
 
   const songCountRow = db
     .select({ count: sql<number>`count(*)` })
@@ -196,6 +290,7 @@ export function getStreamerDetail(db: AppDb, streamerId: string, publicBaseUrl: 
     subtitle: s.subtitle,
     avatar: s.avatar,
     avatarManual: s.avatarManual === 1,
+    avatarLinkTarget: s.avatarLinkTarget === 'profile' ? 'profile' : 'live',
     mobileCols: (s.mobileCols === 2 ? 2 : 1) as 1 | 2,
     orderTemplate: s.orderTemplate,
     liveroomId: s.liveroomId,
@@ -205,7 +300,10 @@ export function getStreamerDetail(db: AppDb, streamerId: string, publicBaseUrl: 
     aliases: aliasRows.map(a => a.aliasDisplay),
     songsUpdatedAt: s.songsUpdatedAt,
     account: row.account,
-    background: activeBg ? toBackgroundDto(activeBg, publicBaseUrl) : null,
+    background: primaryBg
+      ? toBackgroundDto(primaryBg, publicBaseUrl, { desktop: activeDesktop, mobile: activeMobile })
+      : null,
+    backgrounds: toBackgroundSlotsDto(activeDesktop, activeMobile, publicBaseUrl),
     songCount: Number(songCountRow?.count ?? 0),
     dataRev: s.dataRev,
     publishedRev: s.publishedRev,
@@ -216,11 +314,80 @@ export function getStreamerDetail(db: AppDb, streamerId: string, publicBaseUrl: 
   }
 }
 
+/** 构造当前主播数据库草稿的观众端预览载荷（含未发布曲库、配置与背景图） */
+export function getStreamerPreview(db: AppDb, streamerId: string, publicBaseUrl: string): StreamerPreviewDto {
+  const row = db
+    .select({
+      streamer: streamers,
+      accountUid: accounts.uid
+    })
+    .from(streamers)
+    .innerJoin(accounts, eq(streamers.accountId, accounts.id))
+    .where(eq(streamers.id, streamerId))
+    .get()
+
+  if (!row) {
+    throw new AppError('NOT_FOUND', 404, '主播不存在')
+  }
+
+  const aliasRows = db
+    .select({ aliasDisplay: streamerAliases.aliasDisplay })
+    .from(streamerAliases)
+    .where(eq(streamerAliases.streamerId, streamerId))
+    .orderBy(sql`rowid ASC`)
+    .all()
+
+  const { desktop: activeDesktop, mobile: activeMobile } = resolveActiveBackgrounds(db, streamerId)
+  const sid = encodeURIComponent(streamerId)
+  const bgUrlOverride =
+    activeDesktop || activeMobile
+      ? {
+          ...(activeDesktop
+            ? { desktop: `/api/streamers/${sid}/backgrounds/file/desktop?v=${activeDesktop.hash.slice(0, 16)}` }
+            : {}),
+          ...(activeMobile
+            ? { mobile: `/api/streamers/${sid}/backgrounds/file/mobile?v=${activeMobile.hash.slice(0, 16)}` }
+            : {})
+        }
+      : undefined
+
+  const config = buildPublishedConfig({
+    streamer: row.streamer,
+    accountUid: row.accountUid,
+    aliases: aliasRows.map(a => a.aliasDisplay),
+    activeDesktopBg: activeDesktop,
+    activeMobileBg: activeMobile,
+    publicBaseUrl,
+    bgUrlOverride
+  })
+
+  const activeSongs = db
+    .select()
+    .from(songs)
+    .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
+    .orderBy(asc(songs.position), asc(songs.id))
+    .all()
+
+  return {
+    id: row.streamer.id,
+    config,
+    songs: activeSongs.map(projectSong),
+    dirty: row.streamer.dataRev !== row.streamer.publishedRev,
+    dataRev: row.streamer.dataRev,
+    publishedRev: row.streamer.publishedRev
+  }
+}
+
 export async function updateStreamerConfig(
   deps: AppDeps,
   streamerId: string,
-  input: StreamerPatchInput
+  input: StreamerPatchInput,
+  actorRole: Role = 'admin'
 ): Promise<StreamerDetailDto> {
+  if (input.liveroomId !== undefined && actorRole !== 'admin') {
+    throw new AppError('FORBIDDEN', 403, '直播间 ID 仅允许管理员维护', { field: 'liveroomId' })
+  }
+
   return withStreamerLock(streamerId, () => {
     const existing = deps.db.select().from(streamers).where(eq(streamers.id, streamerId)).get()
     if (!existing) {
@@ -282,6 +449,7 @@ export async function updateStreamerConfig(
           ...(input.subtitle !== undefined ? { subtitle: input.subtitle } : {}),
           ...(input.avatar !== undefined ? { avatar: input.avatar } : {}),
           ...(input.avatarManual !== undefined ? { avatarManual: input.avatarManual ? 1 : 0 } : {}),
+          ...(input.avatarLinkTarget !== undefined ? { avatarLinkTarget: input.avatarLinkTarget } : {}),
           ...(input.mobileCols !== undefined ? { mobileCols: input.mobileCols } : {}),
           ...(input.orderTemplate !== undefined ? { orderTemplate: input.orderTemplate } : {}),
           ...(input.liveroomId !== undefined ? { liveroomId: input.liveroomId } : {}),

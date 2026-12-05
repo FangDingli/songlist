@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { PlayCircleOutlined } from '@antdv-next/icons'
-import { songTags } from '@songlist/shared'
+import { computeViewerTheme, ViewerSongCard, type ViewerSong } from '@songlist/viewer-ui'
 import { App } from 'antdv-next'
 import { computed, reactive, ref, watch } from 'vue'
 import { ApiError, eden, unwrap } from '../api/client'
+import { isDark } from '../composables/useTheme'
 import { auth, loadStreamerDetail, syncStreamerRef } from '../stores/auth'
-import { presetTagColor } from '../utils/color'
 
 export interface SongItem {
   id: number
@@ -52,7 +51,6 @@ const form = reactive({
   singer: '',
   lang: '',
   genre: '',
-  sc: '',
   paid: '',
   video: '',
   remark: ''
@@ -68,12 +66,24 @@ const quickLangs = computed(() => {
 
 const quickGenres = computed(() => props.suggestedGenres.slice(0, 12))
 
-const previewTags = computed(() => songTags({ genre: form.genre }))
-const previewPaidLabel = computed(() => {
-  if (form.paid.trim()) return form.paid.trim()
-  if (form.sc.trim() && form.sc.trim() !== '0') return `${form.sc.trim()} SC`
-  return ''
-})
+const previewTheme = computed(() =>
+  computeViewerTheme(
+    auth.current?.id === props.streamerId ? auth.current.theme : null,
+    isDark.value,
+    auth.current?.id === props.streamerId ? auth.current.themeForced : false
+  )
+)
+
+const previewSong = computed<ViewerSong>(() => ({
+  id: props.editingSong?.id ?? 1,
+  title: form.title.trim() || '在这里输入歌名...',
+  singer: form.singer.trim() || '原唱歌手',
+  lang: form.lang.trim(),
+  genre: form.genre.trim(),
+  paid: form.paid.trim() || undefined,
+  video: form.video.trim() || undefined,
+  remark: form.remark.trim() || undefined
+}))
 
 function appendToken(field: 'lang' | 'genre', token: string) {
   const cur = form[field]
@@ -103,8 +113,9 @@ watch(
       form.singer = song.singer
       form.lang = song.lang
       form.genre = song.genre
-      form.sc = song.sc ?? ''
-      form.paid = song.paid ?? ''
+      // 兼容旧数据仅填 sc 未填 paid 的情况，编辑时自动并入统一付费标记
+      const legacyPaid = song.paid?.trim() || (song.sc?.trim() && song.sc.trim() !== '0' ? `${song.sc.trim()}SC` : '')
+      form.paid = legacyPaid
       form.video = song.video ?? ''
       form.remark = song.remark ?? ''
     } else {
@@ -112,7 +123,6 @@ watch(
       form.singer = ''
       form.lang = ''
       form.genre = ''
-      form.sc = ''
       form.paid = ''
       form.video = ''
       form.remark = ''
@@ -135,7 +145,7 @@ async function handleOk() {
       singer: form.singer.trim(),
       lang: form.lang.trim(),
       genre: form.genre.trim(),
-      sc: form.sc.trim() || null,
+      sc: null,
       paid: form.paid.trim() || null,
       video: form.video.trim() || null,
       remark: form.remark.trim() || null
@@ -172,132 +182,93 @@ async function handleOk() {
 </script>
 
 <template>
-  <a-modal
+  <AModal
     :open="open"
     :title="isEdit ? '编辑歌曲' : '新增歌曲'"
-    :ok-text="okText"
-    cancel-text="取消"
-    :confirm-loading="saving"
+    :okText="okText"
+    cancelText="取消"
+    :confirmLoading="saving"
     :width="560"
     @update:open="(v: boolean) => emit('update:open', v)"
     @ok="handleOk"
   >
     <div class="pt-2 space-y-4">
-      <!-- 实时观众端歌卡预览（贴近真实观众站 SongCard 结构） -->
-      <div class="rounded-[6px] border a-border-border-secondary p-3" style="background-color: var(--studio-paper)">
-        <div class="flex items-center justify-between text-[11px] a-color-text-tertiary mb-2">
+      <!-- 复用 @songlist/viewer-ui 真实 ViewerSongCard，与观众端线上渲染保持 100% 一致 -->
+      <div
+        class="rounded-[8px] border a-border-border-secondary p-3.5 transition-colors"
+        :style="{
+          ...previewTheme.vars,
+          backgroundColor: previewTheme.bgBase
+        }"
+      >
+        <div class="flex items-center justify-between text-[11px] mb-2.5" style="color: rgb(var(--v-text-tertiary))">
           <span class="font-600">观众端歌卡实时预览</span>
-          <span>点击即可复制点歌口令</span>
+          <span>与观众端组件完全同源</span>
         </div>
 
-        <div
-          class="relative overflow-hidden rounded-[8px] a-bg-container border px-4 py-3"
-          :class="previewPaidLabel ? 'a-border-error-border' : 'a-border-border-secondary'"
-        >
-          <span
-            class="pointer-events-none select-none absolute right-3 bottom-1 text-32px leading-none font-600 tabular-nums opacity-[0.06] a-color-text"
-          >
-            01
-          </span>
-
-          <div class="relative z-10 flex items-center justify-between gap-2">
-            <span class="font-600 text-sm a-color-text truncate">
-              {{ form.title.trim() || '在这里输入歌名...' }}
-            </span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span v-if="form.lang.trim()" class="text-xs font-600 a-color-primary">
-                {{ form.lang.trim() }}
-              </span>
-              <span v-if="previewPaidLabel" class="paid-chip">
-                {{ previewPaidLabel }}
-              </span>
-              <span v-if="form.video.trim()" class="bili-chip">
-                <PlayCircleOutlined />
-                <span>歌切</span>
-              </span>
-            </div>
-          </div>
-
-          <div class="relative z-10 mt-1.5 flex items-center justify-between gap-2">
-            <span class="text-xs a-color-text-secondary truncate">
-              {{ form.singer.trim() || '原唱歌手' }}
-            </span>
-            <div v-if="previewTags.length > 0" class="flex items-center gap-1 flex-wrap justify-end">
-              <a-tag v-for="t in previewTags.slice(0, 4)" :key="t" :color="presetTagColor(t)" class="m-0! text-[11px]!">
-                {{ t }}
-              </a-tag>
-            </div>
-          </div>
-
-          <div
-            v-if="form.remark.trim()"
-            class="relative z-10 mt-2 pt-1.5 border-t a-border-border-secondary text-[11px] a-color-text-tertiary truncate"
-          >
-            备注：{{ form.remark.trim() }}
-          </div>
-        </div>
+        <ViewerSongCard :song="previewSong" :no="1" :dark="isDark" :cardWidth="460" inlineRemark />
       </div>
 
-      <a-form layout="vertical">
-        <a-form-item label="歌名" required class="mb-3">
-          <a-input v-model:value="form.title" placeholder="必填，如 晴天" :maxlength="200" />
-        </a-form-item>
+      <AForm layout="vertical">
+        <AFormItem label="歌名" required class="mb-3">
+          <AInput v-model:value="form.title" placeholder="必填，如 晴天" :maxlength="200" />
+        </AFormItem>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-          <a-form-item label="歌手" class="mb-3">
-            <a-input v-model:value="form.singer" placeholder="多个歌手建议用顿号、分隔" :maxlength="500" />
-          </a-form-item>
-          <a-form-item label="语种" class="mb-3">
-            <a-input v-model:value="form.lang" placeholder="如 国语、日语、国语/英语" :maxlength="100" />
+          <AFormItem label="歌手" class="mb-3">
+            <AInput v-model:value="form.singer" placeholder="多个歌手建议用顿号、分隔" :maxlength="500" />
+          </AFormItem>
+          <AFormItem label="语种" class="mb-3">
+            <AInput v-model:value="form.lang" placeholder="如 国语、日语、国语/英语" :maxlength="100" />
             <div class="flex flex-wrap gap-1 mt-1.5">
-              <button
+              <ACheckableTag
                 v-for="l in quickLangs"
                 :key="l"
-                type="button"
-                class="filter-chip h-22px! px-2! text-[11px]!"
-                :class="{ 'filter-chip-active': hasToken('lang', l) }"
-                @click="appendToken('lang', l)"
+                :checked="hasToken('lang', l)"
+                class="m-0! text-[11px]!"
+                @change="() => appendToken('lang', l)"
               >
                 {{ l }}
-              </button>
+              </ACheckableTag>
             </div>
-          </a-form-item>
+          </AFormItem>
         </div>
 
-        <a-form-item label="曲风标签（多标签可用斜杠 / 顿号 / 逗号分隔）" class="mb-3">
-          <a-input v-model:value="form.genre" placeholder="如 流行/怀旧/摇滚" :maxlength="200" />
+        <AFormItem label="曲风标签（多标签可用斜杠 / 顿号 / 逗号分隔）" class="mb-3">
+          <AInput v-model:value="form.genre" placeholder="如 流行/怀旧/摇滚" :maxlength="200" />
           <div v-if="quickGenres.length > 0" class="flex flex-wrap items-center gap-1 mt-1.5">
             <span class="text-[11px] a-color-text-tertiary mr-0.5">常用：</span>
-            <button
+            <ACheckableTag
               v-for="g in quickGenres"
               :key="g"
-              type="button"
-              class="filter-chip h-22px! px-2! text-[11px]!"
-              :class="{ 'filter-chip-active': hasToken('genre', g) }"
-              @click="appendToken('genre', g)"
+              :checked="hasToken('genre', g)"
+              class="m-0! text-[11px]!"
+              @change="() => appendToken('genre', g)"
             >
               {{ g }}
-            </button>
+            </ACheckableTag>
           </div>
-        </a-form-item>
+        </AFormItem>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-          <a-form-item label="SC 金额（可选）" class="mb-3">
-            <a-input v-model:value="form.sc" placeholder="如 30，留空表示免费" :maxlength="32" />
-          </a-form-item>
-          <a-form-item label="付费标记（可选）" class="mb-3">
-            <a-input v-model:value="form.paid" placeholder="如 30SC、舰长、提督" :maxlength="200" />
-          </a-form-item>
+          <AFormItem label="付费标记（可选，可填 SC、礼物、舰队等级等）" class="mb-3">
+            <AInput v-model:value="form.paid" placeholder="如 30SC、舰长、提督、玫瑰，留空免费" :maxlength="200" />
+          </AFormItem>
+          <AFormItem label="歌切 BV 号（可选）" class="mb-3">
+            <AInput v-model:value="form.video" placeholder="如 BV1xx411c7mD" :maxlength="200" />
+          </AFormItem>
         </div>
 
-        <a-form-item label="歌切 BV 号（可选）" class="mb-3">
-          <a-input v-model:value="form.video" placeholder="如 BV1xx411c7mD" :maxlength="200" />
-        </a-form-item>
-
-        <a-form-item label="备注（可选）" class="mb-0">
-          <a-textarea v-model:value="form.remark" :rows="2" placeholder="演唱说明、升降调备注等" :maxlength="1000" />
-        </a-form-item>
-      </a-form>
+        <AFormItem label="备注（可选）" class="mb-0">
+          <ATextarea
+            :value="form.remark"
+            :rows="2"
+            placeholder="演唱说明、升降调备注等"
+            :maxlength="1000"
+            @update:value="(v: unknown) => (form.remark = String(v ?? ''))"
+          />
+        </AFormItem>
+      </AForm>
     </div>
-  </a-modal>
+  </AModal>
 </template>

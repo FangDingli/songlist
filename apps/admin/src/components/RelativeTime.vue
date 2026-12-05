@@ -2,6 +2,9 @@
 import { computed } from 'vue'
 import { formatDate, formatDateTime } from '../utils/format'
 
+// 显式区分组件名与 Web Component 标签 <relative-time>，避免 Volar 严格模板误判为递归组件
+defineOptions({ name: 'RelativeTimeDisplay' })
+
 const props = withDefaults(
   defineProps<{
     datetime: string | Date | null | undefined
@@ -35,7 +38,7 @@ const fallbackText = computed(() => formatDate(props.datetime))
 <template>
   <span v-if="!normalizedIso" class="tabular-nums">{{ fallback }}</span>
 
-  <a-tooltip v-else-if="tooltip" :title="fullDateTime">
+  <ATooltip v-else-if="tooltip" :title="fullDateTime">
     <span class="inline-flex items-center tabular-nums">
       <span v-if="prefixText">{{ prefixText }}</span>
       <!-- 显式清空 prefix 避免超阈值日期在中文下出现英文前缀「on 」；no-title 交由 Antdv Tooltip 统一提示 -->
@@ -51,7 +54,7 @@ const fallbackText = computed(() => formatDate(props.datetime))
         {{ fallbackText }}
       </relative-time>
     </span>
-  </a-tooltip>
+  </ATooltip>
 
   <span v-else class="inline-flex items-center tabular-nums">
     <span v-if="prefixText">{{ prefixText }}</span>

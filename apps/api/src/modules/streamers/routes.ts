@@ -2,7 +2,7 @@ import { Elysia } from 'elysia'
 import type { AppDeps } from '../../deps'
 import { requireAuth, requireStreamerAccess } from '../../plugins/auth'
 import { streamerPatchSchema } from './schemas'
-import { getStreamerDetail, getStreamerTags, listStreamers, updateStreamerConfig } from './service'
+import { getStreamerDetail, getStreamerPreview, getStreamerTags, listStreamers, updateStreamerConfig } from './service'
 
 export function createStreamerRoutes(deps: AppDeps) {
   return new Elysia({ prefix: '/streamers' })
@@ -14,11 +14,15 @@ export function createStreamerRoutes(deps: AppDeps) {
       const ctx = requireStreamerAccess(deps, request, params.id)
       return getStreamerDetail(deps.db, ctx.streamer.id, deps.publishTarget.publicBaseUrl())
     })
+    .get('/:id/preview', ({ params, request }) => {
+      const ctx = requireStreamerAccess(deps, request, params.id)
+      return getStreamerPreview(deps.db, ctx.streamer.id, deps.publishTarget.publicBaseUrl())
+    })
     .patch(
       '/:id',
       async ({ params, body, request }) => {
         const ctx = requireStreamerAccess(deps, request, params.id)
-        return updateStreamerConfig(deps, ctx.streamer.id, body)
+        return updateStreamerConfig(deps, ctx.streamer.id, body, ctx.account.role as 'user' | 'admin')
       },
       { body: streamerPatchSchema }
     )

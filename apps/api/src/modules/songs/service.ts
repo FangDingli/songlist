@@ -7,8 +7,9 @@ import {
   type SongSource
 } from '@songlist/shared'
 import { and, asc, eq, isNull, like, max, ne, or } from 'drizzle-orm'
+import ExcelJS from 'exceljs'
 import type { AppDb } from '../../db/client'
-import { songs, streamers, type SongRow } from '../../db/schema'
+import { accounts, songs, streamers, type SongRow } from '../../db/schema'
 import type { AppDeps } from '../../deps'
 import { AppError } from '../../lib/errors'
 import { withStreamerLock } from '../../lib/lock'
@@ -125,6 +126,14 @@ export function listSongs(db: AppDb, streamerId: string, query: SongListQuery): 
   }
 
   const total = rows.length
+  if (query.all) {
+    return {
+      items: rows.map(toSongDto),
+      total,
+      page: 1,
+      pageSize: total || query.pageSize
+    }
+  }
   const offset = (query.page - 1) * query.pageSize
   const items = rows.slice(offset, offset + query.pageSize).map(toSongDto)
 
@@ -133,6 +142,85 @@ export function listSongs(db: AppDb, streamerId: string, query: SongListQuery): 
     total,
     page: query.page,
     pageSize: query.pageSize
+  }
+}
+
+/** 导出当前主播全部有效歌曲与站点配置为模板兼容 .xlsx（便于 Excel 批量排序后重新导入） */
+export async function exportStreamerSongsExcel(
+  db: AppDb,
+  streamerId: string
+): Promise<{ buffer: Uint8Array; filename: string }> {
+  const metaRow = db
+    .select({
+      streamer: streamers,
+      accountUid: accounts.uid
+    })
+    .from(streamers)
+    .innerJoin(accounts, eq(streamers.accountId, accounts.id))
+    .where(eq(streamers.id, streamerId))
+    .get()
+
+  if (!metaRow) {
+    throw new AppError('NOT_FOUND', 404, '主播不存在')
+  }
+
+  const activeRows = db
+    .select()
+    .from(songs)
+    .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
+    .orderBy(asc(songs.position), asc(songs.id))
+    .all()
+
+  const wb = new ExcelJS.Workbook()
+  const songSheet = wb.addWorksheet('歌曲列表')
+  songSheet.addRow(['歌名', '歌手', '语种', '类型', '付费', '歌切', '备注'])
+  songSheet.getRow(1).font = { bold: true }
+
+  for (const r of activeRows) {
+    const paidText = r.paid?.trim() || (r.sc && r.sc.trim() !== '0' ? `${r.sc.trim()}SC` : '')
+    songSheet.addRow([
+      r.title,
+      r.singer || '',
+      r.lang || '',
+      r.genre || '',
+      paidText,
+      r.video?.trim() || '',
+      r.remark?.trim() || ''
+    ])
+  }
+
+  songSheet.columns = [
+    { width: 28 },
+    { width: 20 },
+    { width: 12 },
+    { width: 22 },
+    { width: 14 },
+    { width: 18 },
+    { width: 32 }
+  ]
+
+  const cfgSheet = wb.addWorksheet('站点配置')
+  cfgSheet.addRow(['配置项', '值'])
+  cfgSheet.getRow(1).font = { bold: true }
+  const s = metaRow.streamer
+  const avatarVal = s.avatar ? (s.avatarManual === 1 ? `!${s.avatar}` : s.avatar) : ''
+  const themeVal = s.theme ? (s.themeForced === 1 ? `!${s.theme}` : s.theme) : ''
+  cfgSheet.addRows([
+    ['歌单标题', s.title],
+    ['副标题', s.subtitle ?? ''],
+    ['头像图片地址', avatarVal],
+    ['主题色', themeVal],
+    ['手机端列数', String(s.mobileCols === 2 ? 2 : 1)],
+    ['点歌口令模板', s.orderTemplate ?? ''],
+    ['主播UID', metaRow.accountUid],
+    ['直播间ID', s.liveroomId ?? '']
+  ])
+  cfgSheet.columns = [{ width: 18 }, { width: 42 }]
+
+  const ab = await wb.xlsx.writeBuffer()
+  return {
+    buffer: new Uint8Array(ab as ArrayBuffer),
+    filename: `${streamerId}-songlist-${today()}.xlsx`
   }
 }
 

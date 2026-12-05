@@ -24,7 +24,7 @@ export interface AdminAccountListItem {
   mustChangePassword: boolean
   lastLoginAt: string | null
   createdAt: string
-  streamer: { id: string; title: string } | null
+  streamer: { id: string; title: string; liveroomId: string | null } | null
 }
 
 export interface AuditLogItemDto {
@@ -43,7 +43,8 @@ export function listAdminAccounts(deps: AppDeps, query: AdminAccountsQuery): Pag
     .select({
       account: accounts,
       streamerId: streamers.id,
-      streamerTitle: streamers.title
+      streamerTitle: streamers.title,
+      streamerLiveroomId: streamers.liveroomId
     })
     .from(accounts)
     .leftJoin(streamers, eq(streamers.accountId, accounts.id))
@@ -56,7 +57,8 @@ export function listAdminAccounts(deps: AppDeps, query: AdminAccountsQuery): Pag
         r =>
           r.account.uid.toLowerCase().includes(keyword) ||
           (r.streamerId?.toLowerCase().includes(keyword) ?? false) ||
-          (r.streamerTitle?.toLowerCase().includes(keyword) ?? false)
+          (r.streamerTitle?.toLowerCase().includes(keyword) ?? false) ||
+          (r.streamerLiveroomId?.toLowerCase().includes(keyword) ?? false)
       )
     : rows
 
@@ -70,7 +72,9 @@ export function listAdminAccounts(deps: AppDeps, query: AdminAccountsQuery): Pag
     mustChangePassword: r.account.mustChangePassword === 1,
     lastLoginAt: r.account.lastLoginAt,
     createdAt: r.account.createdAt,
-    streamer: r.streamerId ? { id: r.streamerId, title: r.streamerTitle ?? '' } : null
+    streamer: r.streamerId
+      ? { id: r.streamerId, title: r.streamerTitle ?? '', liveroomId: r.streamerLiveroomId ?? null }
+      : null
   }))
 
   return { items, total, page: query.page, pageSize: query.pageSize }
@@ -83,7 +87,7 @@ export async function adminCreateStreamer(
   actor: AccountRow,
   ip: string
 ): Promise<{
-  streamer: { id: string; title: string }
+  streamer: { id: string; title: string; liveroomId: string | null }
   account: { id: number; uid: string }
   initialPassword: string
 }> {
@@ -124,6 +128,7 @@ export async function adminCreateStreamer(
         id: input.id,
         accountId: acc.id,
         title: input.title,
+        liveroomId: input.liveroomId ?? null,
         createdAt: now,
         updatedAt: now
       })
@@ -136,7 +141,13 @@ export async function adminCreateStreamer(
       action: 'account_changed',
       targetType: 'account',
       targetId: String(acc.id),
-      detail: { change: 'create_streamer', targetAccountId: acc.id, streamerId: st.id, uid: acc.uid },
+      detail: {
+        change: 'create_streamer',
+        targetAccountId: acc.id,
+        streamerId: st.id,
+        uid: acc.uid,
+        ...(st.liveroomId ? { liveroomId: st.liveroomId } : {})
+      },
       ip
     })
 
@@ -144,7 +155,7 @@ export async function adminCreateStreamer(
   })
 
   return {
-    streamer: { id: created.st.id, title: created.st.title },
+    streamer: { id: created.st.id, title: created.st.title, liveroomId: created.st.liveroomId },
     account: { id: created.acc.id, uid: created.acc.uid },
     initialPassword
   }
@@ -214,6 +225,7 @@ export async function adminPatchAccount(
 ): Promise<
   | { status: 200; body: { initialPassword: string } }
   | { status: 200; body: { account: { id: number; uid: string; role: string; status: string } } }
+  | { status: 200; body: { streamer: { id: string; liveroomId: string | null } } }
   | { status: 204; body: null }
 > {
   const target = deps.db.select().from(accounts).where(eq(accounts.id, targetAccountId)).get()
@@ -306,6 +318,42 @@ export async function adminPatchAccount(
     })
 
     return { status: 204, body: null }
+  }
+
+  if (input.action === 'change_liveroom') {
+    const bound = deps.db.select().from(streamers).where(eq(streamers.accountId, target.id)).get()
+    if (!bound) {
+      throw new AppError('NOT_FOUND', 404, '该账号未绑定主播，无法修改直播间 ID')
+    }
+    const nextLiveroom = input.liveroomId ?? null
+    deps.db.transaction(tx => {
+      tx.update(streamers).set({ liveroomId: nextLiveroom, updatedAt: now }).where(eq(streamers.id, bound.id)).run()
+      bumpDataRev(tx, bound.id)
+      insertAudit(tx, {
+        actorId: actor.id,
+        actorRole: 'admin',
+        action: 'account_changed',
+        targetType: 'account',
+        targetId: String(target.id),
+        detail: {
+          targetAccountId: target.id,
+          streamerId: bound.id,
+          change: 'change_liveroom',
+          prevLiveroomId: bound.liveroomId,
+          nextLiveroomId: nextLiveroom
+        },
+        ip
+      })
+    })
+    return {
+      status: 200,
+      body: {
+        streamer: {
+          id: bound.id,
+          liveroomId: nextLiveroom
+        }
+      }
+    }
   }
 
   // change_uid

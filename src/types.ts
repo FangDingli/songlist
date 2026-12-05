@@ -26,6 +26,8 @@ export interface StreamerMeta {
   avatar?: string
   /** 手动指定头像:true 时只用 avatar 静态地址,不通过 uid 动态解析 */
   avatarManual?: boolean
+  /** 点击头像跳转目标:live = 直播间(默认),profile = 主播主页 */
+  avatarLinkTarget?: 'live' | 'profile'
   /** 背景图:移动端与宽屏各一张,路径相对站点根 */
   bg?: { mobile?: string; desktop?: string }
   /** 手机端默认列数(1 或 2),缺省 1;观众可在顶栏临时覆盖(按主播记在 localStorage) */

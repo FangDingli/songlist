@@ -42,6 +42,7 @@ export const streamers = sqliteTable(
     subtitle: text('subtitle'),
     avatar: text('avatar'),
     avatarManual: integer('avatar_manual').notNull().default(0),
+    avatarLinkTarget: text('avatar_link_target').notNull().default('live'),
     mobileCols: integer('mobile_cols').notNull().default(1),
     orderTemplate: text('order_template'),
     liveroomId: text('liveroom_id'),
@@ -60,6 +61,7 @@ export const streamers = sqliteTable(
     check('chk_streamers_id_len', sql`length(${t.id}) BETWEEN 1 AND 32`),
     check('chk_streamers_id_lower', sql`${t.id} = lower(${t.id})`),
     check('chk_streamers_avatar_manual', sql`${t.avatarManual} IN (0, 1)`),
+    check('chk_streamers_avatar_link_target', sql`${t.avatarLinkTarget} IN ('live', 'profile')`),
     check('chk_streamers_mobile_cols', sql`${t.mobileCols} IN (1, 2)`),
     check('chk_streamers_theme_forced', sql`${t.themeForced} IN (0, 1)`),
     check('chk_streamers_rev', sql`${t.publishedRev} <= ${t.dataRev}`),
@@ -288,6 +290,7 @@ export const backgroundImages = sqliteTable(
     streamerId: text('streamer_id')
       .notNull()
       .references(() => streamers.id, { onDelete: 'cascade' }),
+    slot: text('slot').notNull().default('both'),
     originalPath: text('original_path').notNull(),
     mobilePath: text('mobile_path').notNull(),
     desktopPath: text('desktop_path').notNull(),
@@ -306,8 +309,9 @@ export const backgroundImages = sqliteTable(
     check('chk_background_height', sql`${t.height} > 0`),
     check('chk_background_bytes', sql`${t.bytes} >= 0`),
     check('chk_background_status', sql`${t.status} IN ('active', 'archived')`),
+    check('chk_background_slot', sql`${t.slot} IN ('both', 'desktop', 'mobile')`),
     uniqueIndex('uq_background_active')
-      .on(t.streamerId)
+      .on(t.streamerId, t.slot)
       .where(sql`${t.status} = 'active'`),
     index('idx_background_streamer').on(t.streamerId, t.status, desc(t.createdAt))
   ]

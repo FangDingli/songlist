@@ -1,40 +1,31 @@
 <script setup lang="ts">
 import {
-  ArrowDownOutlined,
-  ArrowUpOutlined,
   CrownOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   EditOutlined,
-  HolderOutlined,
-  OrderedListOutlined,
+  EyeOutlined,
   PlayCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
   UndoOutlined,
-  UploadOutlined,
-  VerticalAlignBottomOutlined,
-  VerticalAlignTopOutlined
+  UploadOutlined
 } from '@antdv-next/icons'
-import { songTags } from '@songlist/shared'
+import { isPaidSong, songLangs, songTags } from '@songlist/shared'
 import { App, type SegmentedProps, type TableColumnsType } from 'antdv-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { ApiError, eden, unwrap } from '../api/client'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ApiError, downloadAuthenticatedFile, eden, unwrap } from '../api/client'
 import EmptyState from '../components/EmptyState.vue'
 import RelativeTime from '../components/RelativeTime.vue'
 import SimpleImportModal from '../components/SimpleImportModal.vue'
 import SongEditorModal, { type SongItem } from '../components/SongEditorModal.vue'
 import StreamerAvatar from '../components/StreamerAvatar.vue'
+import { useAutoHeightATable } from '../composables/useAutoHeightATable'
 import { auth, loadStreamerDetail, syncStreamerRef } from '../stores/auth'
 import { presetTagColor, toStreamerAccent } from '../utils/color'
 import { formatDate, formatNumber } from '../utils/format'
-
-interface TagStats {
-  languages: Array<{ name: string; count: number }>
-  genres: Array<{ name: string; count: number }>
-  paid: { paid: number; free: number }
-}
 
 const SOURCE_LABELS: Record<string, string> = {
   manual: '手动',
@@ -47,53 +38,93 @@ const BV_RE = /^BV[0-9A-Za-z]{6,}$/
 
 const { message } = App.useApp()
 const route = useRoute()
+const router = useRouter()
 const streamerId = computed(() => String(route.params.id ?? '').toLowerCase())
 
+const { bindTableWrapper, scrollY, containerWidth, recalc } = useAutoHeightATable({
+  hasPagination: false,
+  bottomGap: 24,
+  minHeight: 280
+})
+
 const loading = ref(false)
-const items = ref<SongItem[]>([])
-const total = ref(0)
-const page = ref(1)
-const pageSize = ref(50)
+const exporting = ref(false)
+const allSongs = ref<SongItem[]>([])
 
 const keyword = ref('')
-const debouncedKeyword = ref('')
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-
 const selectedLang = ref<string | undefined>(undefined)
 const selectedGenre = ref<string | undefined>(undefined)
 const selectedPaid = ref<'paid' | 'free' | undefined>(undefined)
 const includeDeleted = ref(false)
 const showAllGenres = ref(false)
 
-const tagStats = ref<TagStats>({
-  languages: [],
-  genres: [],
-  paid: { paid: 0, free: 0 }
-})
-
 const editorOpen = ref(false)
 const editingSong = ref<SongItem | null>(null)
 const importOpen = ref(false)
 
-const reorderMode = ref(false)
-const reorderLoading = ref(false)
-const reorderSaving = ref(false)
-const reorderList = ref<SongItem[]>([])
-const reorderDraggingIdx = ref<number | null>(null)
-const reorderDragOverIdx = ref<number | null>(null)
-
 const currentDetail = computed(() => (auth.current?.id === streamerId.value ? auth.current : null))
 const streamerAccent = computed(() => toStreamerAccent(currentDetail.value?.theme))
-const totalActiveSongs = computed(() => tagStats.value.paid.paid + tagStats.value.paid.free)
 
+/** 全部未软删歌曲（用于前端实时聚合语种、曲风与付费统计） */
+const activeSongs = computed(() => allSongs.value.filter(s => !s.deletedAt))
+
+const tagStats = computed(() => {
+  const langMap = new Map<string, number>()
+  const genreMap = new Map<string, number>()
+  let paidCount = 0
+  let freeCount = 0
+
+  for (const s of activeSongs.value) {
+    for (const l of songLangs(s)) {
+      langMap.set(l, (langMap.get(l) ?? 0) + 1)
+    }
+    for (const g of songTags(s)) {
+      genreMap.set(g, (genreMap.get(g) ?? 0) + 1)
+    }
+    if (isPaidSong(s)) paidCount++
+    else freeCount++
+  }
+
+  const sortDesc = (a: { name: string; count: number }, b: { name: string; count: number }) =>
+    b.count - a.count || a.name.localeCompare(b.name, 'zh-CN')
+
+  return {
+    languages: [...langMap.entries()].map(([name, count]) => ({ name, count })).sort(sortDesc),
+    genres: [...genreMap.entries()].map(([name, count]) => ({ name, count })).sort(sortDesc),
+    paid: { paid: paidCount, free: freeCount }
+  }
+})
+
+/** 全前端瞬时组合筛选（一次请求全量拉取，不反复请求后端） */
+const filteredSongs = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  const lang = selectedLang.value
+  const genre = selectedGenre.value
+  const paid = selectedPaid.value
+  const showDeleted = includeDeleted.value
+
+  return allSongs.value.filter(s => {
+    if (!showDeleted && s.deletedAt) return false
+    if (paid === 'paid' && !isPaidSong(s)) return false
+    if (paid === 'free' && isPaidSong(s)) return false
+    if (lang && !songLangs(s).includes(lang)) return false
+    if (genre && !songTags(s).includes(genre)) return false
+    if (kw) {
+      const hay = `${s.title}\n${s.singer}\n${s.lang}\n${s.genre}\n${s.remark ?? ''}\n${s.paid ?? ''}`.toLowerCase()
+      if (!hay.includes(kw)) return false
+    }
+    return true
+  })
+})
+
+const totalActiveSongs = computed(() => activeSongs.value.length)
 const visibleGenres = computed(() => (showAllGenres.value ? tagStats.value.genres : tagStats.value.genres.slice(0, 14)))
-
 const suggestedLangs = computed(() => tagStats.value.languages.map(l => l.name))
 const suggestedGenres = computed(() => tagStats.value.genres.map(g => g.name))
 
 const hasFilter = computed(
   () =>
-    Boolean(debouncedKeyword.value) ||
+    Boolean(keyword.value.trim()) ||
     Boolean(selectedLang.value) ||
     Boolean(selectedGenre.value) ||
     Boolean(selectedPaid.value) ||
@@ -104,125 +135,81 @@ const paidSegmentValue = computed<'all' | 'free' | 'paid'>(() => selectedPaid.va
 const paidSegmentOptions = computed<SegmentedProps['options']>(() => [
   { value: 'all', label: '全部' },
   { value: 'free', label: `免费 (${tagStats.value.paid.free})` },
-  { value: 'paid', label: `付费 / SC (${tagStats.value.paid.paid})` }
+  { value: 'paid', label: `付费 (${tagStats.value.paid.paid})` }
 ])
 
+/** 虚拟滚动要求每列明确宽度且单元格严格单行不换行（合计 1152px，主流桌面宽屏一屏完整展示） */
 const columns: TableColumnsType<SongItem> = [
   { title: '#', key: 'index', width: 48 },
-  { title: '歌曲 / 歌手', dataIndex: 'title', key: 'title', width: 210 },
-  { title: '语种', dataIndex: 'lang', key: 'lang', width: 78 },
-  { title: '曲风标签', dataIndex: 'genre', key: 'genre', width: 176 },
-  { title: '付费 / SC', key: 'paid', width: 96 },
-  { title: '歌切与备注', key: 'extra', width: 168 },
-  { title: '来源', dataIndex: 'source', key: 'source', width: 76 },
-  { title: '更新时间', key: 'updatedAt', width: 98 },
-  { title: '操作', key: 'actions', width: 146, fixed: 'right' }
+  { title: '歌名', dataIndex: 'title', key: 'title', width: 184, ellipsis: { showTitle: false } },
+  { title: '歌手', dataIndex: 'singer', key: 'singer', width: 128, ellipsis: { showTitle: false } },
+  { title: '语种', dataIndex: 'lang', key: 'lang', width: 76, ellipsis: { showTitle: false } },
+  { title: '曲风标签', dataIndex: 'genre', key: 'genre', width: 168 },
+  { title: '付费', key: 'paid', width: 92, ellipsis: { showTitle: false } },
+  { title: '歌切 / 备注', key: 'extra', width: 160, ellipsis: { showTitle: false } },
+  { title: '来源', dataIndex: 'source', key: 'source', width: 72 },
+  { title: '更新时间', key: 'updatedAt', width: 88 },
+  { title: '操作', key: 'actions', width: 136, fixed: 'end' }
 ]
+
+const COL_TOTAL_WIDTH = 48 + 184 + 128 + 76 + 168 + 92 + 160 + 72 + 88 + 136
+const scrollX = computed(() => Math.max(containerWidth.value, COL_TOTAL_WIDTH))
 
 function isBvid(val: string | null): boolean {
   return Boolean(val && BV_RE.test(val.trim()))
 }
 
-function activeFilterQuery(): {
-  tagKind?: 'language' | 'genre' | 'paid' | 'free'
-  tag?: string
-} {
-  if (selectedPaid.value) return { tagKind: selectedPaid.value }
-  if (selectedLang.value) return { tagKind: 'language', tag: selectedLang.value }
-  if (selectedGenre.value) return { tagKind: 'genre', tag: selectedGenre.value }
-  return {}
+function formatPaidLabel(song: SongItem): string {
+  if (song.paid?.trim()) return song.paid.trim()
+  if (song.sc?.trim() && song.sc.trim() !== '0') return `${song.sc.trim()}SC`
+  return ''
 }
 
-async function fetchTags() {
-  if (!streamerId.value) return
-  try {
-    tagStats.value = await unwrap(eden.api.streamers({ id: streamerId.value }).tags.get())
-  } catch {
-    /* 标签统计加载失败不阻塞主列表 */
-  }
-}
-
-async function fetchSongs() {
+async function fetchAllSongs() {
   if (!streamerId.value) return
   loading.value = true
   try {
-    const f = activeFilterQuery()
     const res = await unwrap(
       eden.api.streamers({ id: streamerId.value }).songs.get({
         query: {
-          keyword: debouncedKeyword.value || undefined,
-          tagKind: f.tagKind,
-          tag: f.tag,
-          page: page.value,
-          pageSize: pageSize.value,
-          includeDeleted: includeDeleted.value
+          page: 1,
+          pageSize: 200,
+          all: true,
+          includeDeleted: true
         }
       })
     )
-    items.value = res.items
-    total.value = res.total
+    allSongs.value = res.items
   } catch (err) {
     message.error(err instanceof ApiError ? err.message : '加载歌曲列表失败')
   } finally {
     loading.value = false
+    nextTick(() => recalc())
   }
-}
-
-async function refreshAll() {
-  await Promise.all([fetchSongs(), fetchTags()])
-}
-
-function handleSearchInput(val: string) {
-  keyword.value = val
-  if (searchTimer) clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    debouncedKeyword.value = val.trim()
-    page.value = 1
-    fetchSongs()
-  }, 300)
 }
 
 function toggleLang(name: string) {
   selectedLang.value = selectedLang.value === name ? undefined : name
-  if (selectedLang.value) {
-    selectedGenre.value = undefined
-    selectedPaid.value = undefined
-  }
-  page.value = 1
-  fetchSongs()
 }
 
 function toggleGenre(name: string) {
   selectedGenre.value = selectedGenre.value === name ? undefined : name
-  if (selectedGenre.value) {
-    selectedLang.value = undefined
-    selectedPaid.value = undefined
-  }
-  page.value = 1
-  fetchSongs()
 }
 
 function handlePaidSegmentChange(val: string | number) {
   if (val === 'paid' || val === 'free') {
     selectedPaid.value = val
-    selectedLang.value = undefined
-    selectedGenre.value = undefined
   } else {
     selectedPaid.value = undefined
   }
-  page.value = 1
-  fetchSongs()
 }
 
 function clearFilters() {
   keyword.value = ''
-  debouncedKeyword.value = ''
   selectedLang.value = undefined
   selectedGenre.value = undefined
   selectedPaid.value = undefined
   includeDeleted.value = false
-  page.value = 1
-  fetchSongs()
 }
 
 function openCreate() {
@@ -233,6 +220,28 @@ function openCreate() {
 function openEdit(song: SongItem) {
   editingSong.value = song
   editorOpen.value = true
+}
+
+function openPreviewTab() {
+  if (!streamerId.value) return
+  const resolved = router.resolve({ name: 'streamer-preview', params: { id: streamerId.value } })
+  window.open(resolved.href, '_blank', 'noopener')
+}
+
+async function handleExportExcel() {
+  if (!streamerId.value) return
+  exporting.value = true
+  try {
+    await downloadAuthenticatedFile(
+      `/api/streamers/${encodeURIComponent(streamerId.value)}/songs/export`,
+      `${streamerId.value}-songlist.xlsx`
+    )
+    message.success('歌单 Excel 已开始下载')
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '导出 Excel 失败')
+  } finally {
+    exporting.value = false
+  }
 }
 
 async function handleDelete(song: SongItem) {
@@ -246,7 +255,7 @@ async function handleDelete(song: SongItem) {
     syncStreamerRef(streamerId.value, { dirty: true })
     await loadStreamerDetail(streamerId.value).catch(() => {})
     message.success(`已软删「${song.title}」，可开启「显示已删除」随时恢复`)
-    await refreshAll()
+    await fetchAllSongs()
   } catch (err) {
     message.error(err instanceof ApiError ? err.message : '删除失败')
   }
@@ -263,123 +272,42 @@ async function handleRestore(song: SongItem) {
     syncStreamerRef(streamerId.value, { dirty: true })
     await loadStreamerDetail(streamerId.value).catch(() => {})
     message.success(`已恢复「${song.title}」`)
-    await refreshAll()
+    await fetchAllSongs()
   } catch (err) {
     message.error(err instanceof ApiError ? err.message : '恢复失败')
   }
 }
 
-async function enterReorderMode() {
-  reorderLoading.value = true
-  try {
-    const collected: SongItem[] = []
-    let curPage = 1
-    let totalActive = 0
-    do {
-      const res = await unwrap(
-        eden.api.streamers({ id: streamerId.value }).songs.get({
-          query: { page: curPage, pageSize: 200, includeDeleted: false }
-        })
-      )
-      collected.push(...res.items)
-      totalActive = res.total
-      curPage++
-    } while (collected.length < totalActive)
-
-    if (collected.length < 2) {
-      message.info('有效歌曲不足 2 首，无需调整顺序')
-      return
-    }
-    reorderList.value = collected
-    reorderMode.value = true
-  } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '拉取全量歌曲失败')
-  } finally {
-    reorderLoading.value = false
-  }
-}
-
-function moveSong(index: number, targetIndex: number) {
-  if (targetIndex < 0 || targetIndex >= reorderList.value.length || index === targetIndex) return
-  const arr = [...reorderList.value]
-  const [item] = arr.splice(index, 1)
-  arr.splice(targetIndex, 0, item!)
-  reorderList.value = arr
-}
-
-function onSongDragStart(idx: number) {
-  reorderDraggingIdx.value = idx
-}
-
-function onSongDragOver(e: DragEvent, idx: number) {
-  e.preventDefault()
-  reorderDragOverIdx.value = idx
-}
-
-function onSongDrop(idx: number) {
-  if (reorderDraggingIdx.value !== null && reorderDraggingIdx.value !== idx) {
-    moveSong(reorderDraggingIdx.value, idx)
-  }
-  reorderDraggingIdx.value = null
-  reorderDragOverIdx.value = null
-}
-
-function onSongDragEnd() {
-  reorderDraggingIdx.value = null
-  reorderDragOverIdx.value = null
-}
-
-async function saveReorder() {
-  reorderSaving.value = true
-  try {
-    await unwrap(
-      eden.api.streamers({ id: streamerId.value }).songs.reorder.post({
-        orderedIds: reorderList.value.map(s => s.id)
-      })
-    )
-    syncStreamerRef(streamerId.value, { dirty: true })
-    await loadStreamerDetail(streamerId.value).catch(() => {})
-    reorderMode.value = false
-    message.success('歌曲顺序已保存，请记得点击顶部「发布」同步线上')
-    await fetchSongs()
-  } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '保存排序失败')
-  } finally {
-    reorderSaving.value = false
-  }
-}
+watch(showAllGenres, () => {
+  nextTick(() => recalc())
+})
 
 watch(streamerId, () => {
-  reorderMode.value = false
   showAllGenres.value = false
-  page.value = 1
-  refreshAll()
+  clearFilters()
+  fetchAllSongs()
 })
 
 onMounted(() => {
-  refreshAll()
-})
-
-onBeforeUnmount(() => {
-  if (searchTimer) clearTimeout(searchTimer)
+  fetchAllSongs()
 })
 </script>
 
 <template>
-  <div class="space-y-4">
-    <!-- 紧凑曲库工作区标头（以 3px 主播主题色左侧细线点明身份，首屏留足表格空间） -->
+  <div class="space-y-3.5">
+    <!-- 紧凑曲库工作区标头（以 3px 主播主题色左侧细线点明身份，留足内部滚动表格高度） -->
     <section
-      class="console-panel px-5 py-4 flex flex-wrap items-center justify-between gap-4"
+      class="console-panel px-5 py-3.5 flex flex-wrap items-center justify-between gap-3.5"
       :style="{ borderLeftWidth: '3px', borderLeftColor: streamerAccent }"
     >
       <div class="flex items-center gap-3.5 min-w-0">
         <StreamerAvatar
           :uid="currentDetail?.account.uid"
           :avatar="currentDetail?.avatar"
-          :avatar-manual="currentDetail?.avatarManual"
+          :avatarManual="currentDetail?.avatarManual"
           :title="currentDetail?.title || streamerId"
           :theme="currentDetail?.theme"
-          :size="42"
+          :size="40"
         />
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
@@ -388,7 +316,7 @@ onBeforeUnmount(() => {
             </h1>
             <code>/{{ streamerId }}</code>
           </div>
-          <div class="flex items-center gap-2 mt-1 flex-wrap text-xs a-color-text-secondary tabular-nums">
+          <div class="flex items-center gap-2 mt-0.5 flex-wrap text-xs a-color-text-secondary tabular-nums">
             <span>
               <strong class="a-color-text">{{ formatNumber(totalActiveSongs) }}</strong>
               首有效歌曲
@@ -409,113 +337,40 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <a-space wrap :size="8">
-        <a-button :loading="loading" @click="refreshAll">
+      <ASpace wrap :size="8">
+        <AButton :loading="loading" @click="fetchAllSongs">
           <template #icon><ReloadOutlined /></template>
           刷新
-        </a-button>
-        <a-button :loading="reorderLoading" :disabled="reorderMode" @click="enterReorderMode">
-          <template #icon><OrderedListOutlined /></template>
-          调整顺序
-        </a-button>
-        <a-button @click="importOpen = true">
+        </AButton>
+        <AButton @click="openPreviewTab">
+          <template #icon><EyeOutlined /></template>
+          预览
+        </AButton>
+        <AButton :loading="exporting" :disabled="totalActiveSongs === 0" @click="handleExportExcel">
+          <template #icon><DownloadOutlined /></template>
+          导出 Excel
+        </AButton>
+        <AButton @click="importOpen = true">
           <template #icon><UploadOutlined /></template>
           导入 Excel
-        </a-button>
-        <a-button type="primary" @click="openCreate">
+        </AButton>
+        <AButton type="primary" @click="openCreate">
           <template #icon><PlusOutlined /></template>
           新增歌曲
-        </a-button>
-      </a-space>
+        </AButton>
+      </ASpace>
     </section>
 
-    <!-- 排序模式 -->
-    <section v-if="reorderMode" class="console-panel p-5 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b a-border-border-secondary">
-        <div>
-          <h2 class="text-base font-600 a-color-text m-0">调整歌单展示顺序</h2>
-          <p class="text-xs a-color-text-secondary mt-1 mb-0">
-            覆盖全部
-            <strong class="a-color-text tabular-nums">{{ reorderList.length }}</strong>
-            首未删除歌曲，支持直接拖拽排序或使用右侧快捷按钮。
-          </p>
-        </div>
-        <a-space :size="8">
-          <a-button @click="reorderMode = false">取消</a-button>
-          <a-button type="primary" :loading="reorderSaving" @click="saveReorder">保存顺序</a-button>
-        </a-space>
-      </div>
-
-      <div class="max-h-560px overflow-y-auto rounded-[6px] border a-border-border-secondary divide-y">
-        <div
-          v-for="(song, idx) in reorderList"
-          :key="song.id"
-          draggable="true"
-          class="px-3.5 py-2 a-bg-container flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing select-none transition-colors"
-          :class="[
-            reorderDraggingIdx === idx ? 'opacity-45' : '',
-            reorderDragOverIdx === idx && reorderDraggingIdx !== idx ? 'a-bg-primary-bg' : 'hover:a-bg-fill-quaternary'
-          ]"
-          @dragstart="onSongDragStart(idx)"
-          @dragover="onSongDragOver($event, idx)"
-          @drop="onSongDrop(idx)"
-          @dragend="onSongDragEnd"
-        >
-          <div class="flex items-center gap-3 min-w-0 text-sm">
-            <HolderOutlined class="a-color-text-tertiary shrink-0" />
-            <span class="font-mono text-xs a-color-text-tertiary tabular-nums w-9 text-right shrink-0">
-              {{ idx + 1 }}
-            </span>
-            <span class="font-600 a-color-text truncate">{{ song.title }}</span>
-            <span class="text-xs a-color-text-secondary truncate">{{ song.singer }}</span>
-          </div>
-
-          <div class="flex items-center gap-0.5 shrink-0">
-            <a-button size="small" type="text" :disabled="idx === 0" title="置顶" @click="moveSong(idx, 0)">
-              <template #icon><VerticalAlignTopOutlined /></template>
-            </a-button>
-            <a-button size="small" type="text" :disabled="idx === 0" title="上移" @click="moveSong(idx, idx - 1)">
-              <template #icon><ArrowUpOutlined /></template>
-            </a-button>
-            <a-button
-              size="small"
-              type="text"
-              :disabled="idx === reorderList.length - 1"
-              title="下移"
-              @click="moveSong(idx, idx + 1)"
-            >
-              <template #icon><ArrowDownOutlined /></template>
-            </a-button>
-            <a-button
-              size="small"
-              type="text"
-              :disabled="idx === reorderList.length - 1"
-              title="置底"
-              @click="moveSong(idx, reorderList.length - 1)"
-            >
-              <template #icon><VerticalAlignBottomOutlined /></template>
-            </a-button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 常规曲库检索与表格区 -->
-    <section v-else class="console-panel overflow-hidden">
+    <!-- 曲库筛选与虚拟滚动表格容器（所有筛选前端瞬时生效，滚动仅发生在表格内部） -->
+    <section class="console-panel overflow-hidden">
       <!-- 主筛选工具条 -->
-      <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b a-border-border-secondary">
+      <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b a-border-border-secondary">
         <div class="flex flex-wrap items-center gap-3 flex-1 min-w-0">
-          <a-input
-            :value="keyword"
-            placeholder="搜索歌名或歌手..."
-            class="w-full sm:w-64"
-            allow-clear
-            @update:value="handleSearchInput"
-          >
+          <AInput v-model:value="keyword" placeholder="搜索歌名、歌手、标签或备注..." class="w-full sm:w-64" allowClear>
             <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>
-          </a-input>
+          </AInput>
 
-          <a-segmented
+          <ASegmented
             v-if="tagStats.paid.paid > 0"
             :value="paidSegmentValue"
             :options="paidSegmentOptions"
@@ -523,64 +378,57 @@ onBeforeUnmount(() => {
           />
 
           <label class="inline-flex items-center gap-2 text-xs a-color-text-secondary cursor-pointer select-none">
-            <a-switch
-              v-model:checked="includeDeleted"
+            <ASwitch
+              :checked="includeDeleted"
               size="small"
-              @change="
-                () => {
-                  page = 1
-                  fetchSongs()
-                }
-              "
+              @change="(checked: unknown) => (includeDeleted = Boolean(checked))"
             />
             <span>显示已删除</span>
           </label>
 
-          <a-button v-if="hasFilter" size="small" type="link" class="px-1!" @click="clearFilters">清除筛选</a-button>
+          <AButton v-if="hasFilter" size="small" type="link" class="px-1!" @click="clearFilters">清除筛选</AButton>
         </div>
 
         <span class="text-xs a-color-text-tertiary tabular-nums shrink-0">
-          匹配
-          <strong class="a-color-text">{{ formatNumber(total) }}</strong>
-          首
+          显示
+          <strong class="a-color-text">{{ formatNumber(filteredSongs.length) }}</strong>
+          / {{ formatNumber(includeDeleted ? allSongs.length : totalActiveSongs) }} 首
         </span>
       </div>
 
-      <!-- 语种 / 曲风折叠筛选条 -->
+      <!-- 语种 / 曲风筛选条（统一使用 Antdv-Next CheckableTag） -->
       <div
         v-if="tagStats.languages.length > 0 || tagStats.genres.length > 0"
-        class="px-4 py-3 a-bg-fill-quaternary border-b a-border-border-secondary space-y-2"
+        class="px-4 py-2.5 a-bg-fill-quaternary border-b a-border-border-secondary space-y-2"
       >
         <div v-if="tagStats.languages.length > 0" class="flex flex-wrap items-center gap-1.5">
           <span class="text-xs font-600 a-color-text-tertiary w-10 shrink-0">语种</span>
-          <button
+          <ACheckableTag
             v-for="l in tagStats.languages"
             :key="`lang-${l.name}`"
-            type="button"
-            class="filter-chip"
-            :class="{ 'filter-chip-active': selectedLang === l.name }"
-            @click="toggleLang(l.name)"
+            :checked="selectedLang === l.name"
+            class="m-0! inline-flex! items-center gap-1"
+            @change="() => toggleLang(l.name)"
           >
             <span>{{ l.name }}</span>
-            <span class="filter-chip-count">{{ l.count }}</span>
-          </button>
+            <span class="text-[11px] opacity-65 tabular-nums">{{ l.count }}</span>
+          </ACheckableTag>
         </div>
 
         <div v-if="tagStats.genres.length > 0" class="flex flex-wrap items-center gap-1.5">
           <span class="text-xs font-600 a-color-text-tertiary w-10 shrink-0">曲风</span>
-          <button
+          <ACheckableTag
             v-for="g in visibleGenres"
             :key="`genre-${g.name}`"
-            type="button"
-            class="filter-chip"
-            :class="{ 'filter-chip-active': selectedGenre === g.name }"
-            @click="toggleGenre(g.name)"
+            :checked="selectedGenre === g.name"
+            class="m-0! inline-flex! items-center gap-1"
+            @change="() => toggleGenre(g.name)"
           >
             <span>{{ g.name }}</span>
-            <span class="filter-chip-count">{{ g.count }}</span>
-          </button>
+            <span class="text-[11px] opacity-65 tabular-nums">{{ g.count }}</span>
+          </ACheckableTag>
 
-          <a-button
+          <AButton
             v-if="tagStats.genres.length > 14"
             size="small"
             type="link"
@@ -588,173 +436,181 @@ onBeforeUnmount(() => {
             @click="showAllGenres = !showAllGenres"
           >
             {{ showAllGenres ? '收起标签' : `展开全部 ${tagStats.genres.length} 个` }}
-          </a-button>
+          </AButton>
         </div>
       </div>
 
-      <!-- 空态或歌曲表格 -->
+      <!-- 空态或虚拟滚动歌曲表格 -->
       <EmptyState
-        v-if="!loading && items.length === 0"
+        v-if="!loading && filteredSongs.length === 0"
         :title="hasFilter ? '没有找到匹配的歌曲' : '歌单里还没有歌曲'"
         :description="
           hasFilter ? '试试更换关键词或清空当前标签筛选。' : '点击右上角「新增歌曲」或「导入 Excel」快速建立歌单。'
         "
       >
-        <a-space :size="8">
-          <a-button v-if="hasFilter" @click="clearFilters">清除筛选</a-button>
+        <ASpace :size="8">
+          <AButton v-if="hasFilter" @click="clearFilters">清除筛选</AButton>
           <template v-else>
-            <a-button @click="importOpen = true">导入 Excel</a-button>
-            <a-button type="primary" @click="openCreate">新增歌曲</a-button>
+            <AButton @click="importOpen = true">导入 Excel</AButton>
+            <AButton type="primary" @click="openCreate">新增歌曲</AButton>
           </template>
-        </a-space>
+        </ASpace>
       </EmptyState>
 
-      <a-table
-        v-else
-        :loading="loading"
-        :columns="columns"
-        :data-source="items"
-        row-key="id"
-        size="middle"
-        :pagination="{
-          current: page,
-          pageSize,
-          total,
-          showSizeChanger: true,
-          pageSizeOptions: ['20', '50', '100', '200'],
-          showTotal: (t: number) => `共 ${t} 首`,
-          onChange: (p: number, ps: number) => {
-            page = p
-            pageSize = ps
-            fetchSongs()
-          }
-        }"
-        :scroll="{ x: 1096 }"
-      >
-        <template #bodyCell="{ column, record, index }">
-          <template v-if="column.key === 'index'">
-            <span class="font-mono text-xs a-color-text-tertiary tabular-nums">
-              {{ (page - 1) * pageSize + index + 1 }}
-            </span>
-          </template>
+      <div v-else :ref="bindTableWrapper" class="w-full">
+        <ATable
+          virtual
+          :loading="loading"
+          :columns="columns"
+          :dataSource="filteredSongs"
+          rowKey="id"
+          size="middle"
+          :pagination="false"
+          :scroll="{ x: scrollX, y: scrollY }"
+        >
+          <template #bodyCell="{ column, record, index }">
+            <template v-if="column.key === 'index'">
+              <span class="font-mono text-xs a-color-text-tertiary tabular-nums whitespace-nowrap">
+                {{ index + 1 }}
+              </span>
+            </template>
 
-          <template v-else-if="column.key === 'title'">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span
-                  class="font-600 text-sm a-color-text"
-                  :class="{ 'line-through a-color-text-tertiary! font-400': Boolean(record.deletedAt) }"
+            <template v-else-if="column.key === 'title'">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <ATooltip :title="record.title" placement="topLeft">
+                  <span
+                    class="ellipsis-text font-600 text-sm a-color-text"
+                    :class="{ 'line-through a-color-text-tertiary! font-400': Boolean(record.deletedAt) }"
+                  >
+                    {{ record.title }}
+                  </span>
+                </ATooltip>
+                <ATag v-if="record.deletedAt" color="error" class="m-0! text-[10px]! leading-16px! px-1! shrink-0">
+                  已删
+                </ATag>
+              </div>
+            </template>
+
+            <template v-else-if="column.key === 'singer'">
+              <ATooltip v-if="record.singer" :title="record.singer" placement="topLeft">
+                <span class="ellipsis-text text-xs a-color-text-secondary">{{ record.singer }}</span>
+              </ATooltip>
+              <span v-else class="text-xs a-color-text-tertiary">—</span>
+            </template>
+
+            <template v-else-if="column.key === 'lang'">
+              <ATooltip v-if="record.lang" :title="record.lang" placement="topLeft">
+                <ATag class="m-0! max-w-full ellipsis-text">{{ record.lang }}</ATag>
+              </ATooltip>
+              <span v-else class="text-xs a-color-text-tertiary">—</span>
+            </template>
+
+            <template v-else-if="column.key === 'genre'">
+              <div v-if="songTags(record).length > 0" class="flex items-center flex-nowrap gap-1 overflow-hidden">
+                <ATag
+                  v-for="t in songTags(record).slice(0, 2)"
+                  :key="t"
+                  :color="presetTagColor(t)"
+                  class="m-0! cursor-pointer shrink-0"
+                  @click="toggleGenre(t)"
                 >
-                  {{ record.title }}
+                  {{ t }}
+                </ATag>
+                <ATooltip v-if="songTags(record).length > 2" :title="songTags(record).join(' / ')">
+                  <ATag class="m-0! shrink-0 tabular-nums">+{{ songTags(record).length - 2 }}</ATag>
+                </ATooltip>
+              </div>
+              <span v-else class="text-xs a-color-text-tertiary">—</span>
+            </template>
+
+            <template v-else-if="column.key === 'paid'">
+              <ATooltip v-if="formatPaidLabel(record)" :title="formatPaidLabel(record)" placement="topLeft">
+                <span class="paid-chip max-w-full overflow-hidden">
+                  <CrownOutlined class="text-[11px] shrink-0" />
+                  <span class="ellipsis-text">{{ formatPaidLabel(record) }}</span>
                 </span>
-                <a-tag v-if="record.deletedAt" color="error" class="m-0! text-[11px]!">已删除</a-tag>
+              </ATooltip>
+              <span v-else class="text-xs a-color-text-tertiary whitespace-nowrap">免费</span>
+            </template>
+
+            <template v-else-if="column.key === 'extra'">
+              <div class="flex items-center flex-nowrap gap-1.5 min-w-0 overflow-hidden text-xs">
+                <ATooltip v-if="record.video && isBvid(record.video)" :title="`打开 B 站歌切 ${record.video.trim()}`">
+                  <a
+                    :href="`https://www.bilibili.com/video/${record.video.trim()}`"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="bili-chip shrink-0 text-[11px]!"
+                  >
+                    <PlayCircleOutlined />
+                    <span>歌切</span>
+                  </a>
+                </ATooltip>
+                <ATooltip v-else-if="record.video" :title="record.video" placement="topLeft">
+                  <span class="ellipsis-text a-color-text-secondary shrink-0 max-w-72px">{{ record.video }}</span>
+                </ATooltip>
+
+                <ATooltip v-if="record.remark" :title="record.remark" placement="topLeft">
+                  <span class="ellipsis-text a-color-text-tertiary">{{ record.remark }}</span>
+                </ATooltip>
+
+                <span v-if="!record.video && !record.remark" class="a-color-text-tertiary">—</span>
               </div>
-              <div v-if="record.singer" class="text-xs a-color-text-secondary mt-0.5 truncate">
-                {{ record.singer }}
-              </div>
-            </div>
-          </template>
+            </template>
 
-          <template v-else-if="column.key === 'lang'">
-            <a-tag v-if="record.lang" class="m-0!">{{ record.lang }}</a-tag>
-            <span v-else class="a-color-text-tertiary">—</span>
-          </template>
+            <template v-else-if="column.key === 'source'">
+              <ATag class="m-0! text-[11px]! whitespace-nowrap">
+                {{ SOURCE_LABELS[record.source] ?? record.source }}
+              </ATag>
+            </template>
 
-          <template v-else-if="column.key === 'genre'">
-            <div v-if="songTags(record).length > 0" class="flex flex-wrap gap-1">
-              <a-tag
-                v-for="t in songTags(record)"
-                :key="t"
-                :color="presetTagColor(t)"
-                class="m-0! cursor-pointer"
-                @click="toggleGenre(t)"
-              >
-                {{ t }}
-              </a-tag>
-            </div>
-            <span v-else class="a-color-text-tertiary">—</span>
-          </template>
+            <template v-else-if="column.key === 'updatedAt'">
+              <span class="text-xs a-color-text-tertiary whitespace-nowrap">
+                <RelativeTime :datetime="record.updatedAt" />
+              </span>
+            </template>
 
-          <template v-else-if="column.key === 'paid'">
-            <span v-if="record.paid || (record.sc && record.sc !== '0')" class="paid-chip">
-              <CrownOutlined class="text-[11px]" />
-              <span>{{ record.paid || `${record.sc}SC` }}</span>
-            </span>
-            <span v-else class="text-xs a-color-text-tertiary">免费</span>
+            <template v-else-if="column.key === 'actions'">
+              <ASpace :size="2" class="whitespace-nowrap">
+                <template v-if="record.deletedAt">
+                  <AButton size="small" type="link" class="px-1!" @click="handleRestore(record)">
+                    <template #icon><UndoOutlined /></template>
+                    恢复
+                  </AButton>
+                </template>
+                <template v-else>
+                  <AButton size="small" type="text" @click="openEdit(record)">
+                    <template #icon><EditOutlined /></template>
+                    编辑
+                  </AButton>
+                  <APopconfirm
+                    :title="`确认软删「${record.title}」？（可在显示已删除中随时恢复）`"
+                    okText="删除"
+                    cancelText="取消"
+                    @confirm="handleDelete(record)"
+                  >
+                    <AButton size="small" type="text" danger>
+                      <template #icon><DeleteOutlined /></template>
+                      删除
+                    </AButton>
+                  </APopconfirm>
+                </template>
+              </ASpace>
+            </template>
           </template>
-
-          <template v-else-if="column.key === 'extra'">
-            <div class="text-xs space-y-1">
-              <a
-                v-if="record.video && isBvid(record.video)"
-                :href="`https://www.bilibili.com/video/${record.video.trim()}`"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="bili-chip font-mono text-[11px]!"
-              >
-                <PlayCircleOutlined />
-                <span>{{ record.video.trim() }}</span>
-              </a>
-              <div v-else-if="record.video" class="truncate a-color-text-secondary" :title="record.video">
-                {{ record.video }}
-              </div>
-              <a-tooltip v-if="record.remark" :title="record.remark">
-                <div class="truncate a-color-text-tertiary max-w-180px">{{ record.remark }}</div>
-              </a-tooltip>
-              <span v-if="!record.video && !record.remark" class="a-color-text-tertiary">—</span>
-            </div>
-          </template>
-
-          <template v-else-if="column.key === 'source'">
-            <a-tag class="m-0! text-[11px]!">{{ SOURCE_LABELS[record.source] ?? record.source }}</a-tag>
-          </template>
-
-          <template v-else-if="column.key === 'updatedAt'">
-            <span class="text-xs a-color-text-tertiary">
-              <RelativeTime :datetime="record.updatedAt" />
-            </span>
-          </template>
-
-          <template v-else-if="column.key === 'actions'">
-            <a-space :size="2">
-              <template v-if="record.deletedAt">
-                <a-button size="small" type="link" class="px-1!" @click="handleRestore(record)">
-                  <template #icon><UndoOutlined /></template>
-                  恢复
-                </a-button>
-              </template>
-              <template v-else>
-                <a-button size="small" type="text" @click="openEdit(record)">
-                  <template #icon><EditOutlined /></template>
-                  编辑
-                </a-button>
-                <a-popconfirm
-                  :title="`确认软删「${record.title}」？（可在显示已删除中随时恢复）`"
-                  ok-text="删除"
-                  cancel-text="取消"
-                  @confirm="handleDelete(record)"
-                >
-                  <a-button size="small" type="text" danger>
-                    <template #icon><DeleteOutlined /></template>
-                    删除
-                  </a-button>
-                </a-popconfirm>
-              </template>
-            </a-space>
-          </template>
-        </template>
-      </a-table>
+        </ATable>
+      </div>
     </section>
 
     <SongEditorModal
       v-model:open="editorOpen"
-      :streamer-id="streamerId"
-      :editing-song="editingSong"
-      :suggested-langs="suggestedLangs"
-      :suggested-genres="suggestedGenres"
-      @saved="refreshAll"
+      :streamerId="streamerId"
+      :editingSong="editingSong"
+      :suggestedLangs="suggestedLangs"
+      :suggestedGenres="suggestedGenres"
+      @saved="fetchAllSongs"
     />
 
-    <SimpleImportModal v-model:open="importOpen" :streamer-id="streamerId" @imported="refreshAll" />
+    <SimpleImportModal v-model:open="importOpen" :streamerId="streamerId" @imported="fetchAllSongs" />
   </div>
 </template>

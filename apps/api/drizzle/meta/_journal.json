@@ -8,6 +8,13 @@
       "when": 1795955385469,
       "tag": "0000_mute_venom",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796465609336,
+      "tag": "0001_huge_thunderbolt",
+      "breakpoints": true
     }
   ]
 }

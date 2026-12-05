@@ -9,14 +9,14 @@ const router = useRouter()
 <template>
   <main class="min-h-screen a-bg-layout flex items-center justify-center p-6">
     <div class="console-panel max-w-460px w-full px-6 py-4">
-      <a-result status="404" title="404" sub-title="你访问的后台页面不存在，或对应主播路径已变更。">
+      <AResult status="404" title="404" subTitle="你访问的后台页面不存在，或对应主播路径已变更。">
         <template #extra>
-          <a-button type="primary" @click="router.push(getDefaultHomePath())">
+          <AButton type="primary" @click="router.push(getDefaultHomePath())">
             <template #icon><ArrowLeftOutlined /></template>
             返回工作台
-          </a-button>
+          </AButton>
         </template>
-      </a-result>
+      </AResult>
     </div>
   </main>
 </template>

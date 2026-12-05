@@ -131,6 +131,16 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
+/* 表格单元格单行省略通用类（配合 ATooltip 与 ATable virtual 虚拟滚动） */
+.ellipsis-text {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 /* 工程制图感背景细网格（仅用于登录页左侧展示面，无渐变光晕） */
 .studio-drafting-bg {
   background-color: var(--studio-paper);

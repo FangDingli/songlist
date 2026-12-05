@@ -10,6 +10,7 @@ export const streamerPatchSchema = z.object({
   subtitle: emptyToNull(z.string().trim().max(200).nullable()).optional(),
   avatar: emptyToNull(z.string().trim().url('头像地址格式非法').max(1000).nullable()).optional(),
   avatarManual: z.boolean().optional(),
+  avatarLinkTarget: z.enum(['live', 'profile']).optional(),
   mobileCols: z.union([z.literal(1), z.literal(2)]).optional(),
   orderTemplate: emptyToNull(z.string().trim().max(200).nullable()).optional(),
   liveroomId: emptyToNull(z.string().trim().max(32).nullable()).optional(),

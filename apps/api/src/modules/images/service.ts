@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import type { BackgroundSlot } from '@songlist/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { backgroundImages, streamers, type BackgroundImageRow } from '../../db/schema'
 import type { AppDeps } from '../../deps'
@@ -9,10 +10,22 @@ import { sha256File } from '../../lib/hash'
 import { withLock, withStreamerLock } from '../../lib/lock'
 import { bumpDataRev } from '../../lib/rev'
 import { nowIso } from '../../lib/time'
-import { toBackgroundDto, type BackgroundDto } from '../streamers/service'
+import {
+  resolveActiveBackgrounds,
+  toBackgroundDto,
+  toBackgroundSlotsDto,
+  type BackgroundDto,
+  type BackgroundSlotsDto
+} from '../streamers/service'
 
 const MAX_PIXELS = 4096 * 4096
 const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp'])
+
+const MIME_BY_FORMAT: Record<string, string> = {
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp'
+}
 
 function extFromFormat(format: string): string {
   if (format === 'jpeg') return 'jpg'
@@ -20,6 +33,7 @@ function extFromFormat(format: string): string {
 }
 
 async function moveOriginalToArchive(uploadDir: string, streamerId: string, originalRelPath: string): Promise<void> {
+  if (!originalRelPath) return
   const src = join(uploadDir, originalRelPath)
   if (!existsSync(src)) return
   const dest = join(uploadDir, `streamers/${streamerId}/backgrounds/archive/${basename(originalRelPath)}`)
@@ -46,8 +60,9 @@ export async function uploadBackground(
   deps: AppDeps,
   streamerId: string,
   accountId: number,
-  file: Blob
-): Promise<{ background: BackgroundDto; dataRev: number; unchanged?: boolean }> {
+  file: Blob,
+  slot: BackgroundSlot = 'both'
+): Promise<{ background: BackgroundDto; backgrounds: BackgroundSlotsDto; dataRev: number; unchanged?: boolean }> {
   deps.rateLimiter.uploadBackground(accountId)
 
   const maxBytes = deps.env.MAX_IMAGE_MB * 1024 * 1024
@@ -89,20 +104,31 @@ export async function uploadBackground(
         }
 
         const originalHash = await sha256File(tmpPath)
-        const existingActive = deps.db
-          .select()
-          .from(backgroundImages)
-          .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
-          .get()
+        const baseUrl = deps.publishTarget.publicBaseUrl()
+        const current = resolveActiveBackgrounds(deps.db, streamerId)
 
-        if (existingActive?.hash === originalHash) {
+        // 同槽位重复上传相同原图直接返回 200 unchanged
+        const matchedExisting =
+          slot === 'both'
+            ? current.all.find(r => r.slot === 'both' && r.hash === originalHash)
+            : slot === 'desktop'
+              ? current.desktop?.hash === originalHash
+                ? current.desktop
+                : null
+              : current.mobile?.hash === originalHash
+                ? current.mobile
+                : null
+
+        if (matchedExisting) {
           const curRev = deps.db
             .select({ dataRev: streamers.dataRev })
             .from(streamers)
             .where(eq(streamers.id, streamerId))
             .get()!.dataRev
+          const primary = current.desktop ?? current.mobile ?? matchedExisting
           return {
-            background: toBackgroundDto(existingActive, deps.publishTarget.publicBaseUrl()),
+            background: toBackgroundDto(primary, baseUrl, { desktop: current.desktop, mobile: current.mobile }),
+            backgrounds: toBackgroundSlotsDto(current.desktop, current.mobile, baseUrl),
             dataRev: curRev,
             unchanged: true
           }
@@ -123,33 +149,42 @@ export async function uploadBackground(
         const uuid = crypto.randomUUID()
         const ext = extFromFormat(meta.format)
         const originalPath = `streamers/${streamerId}/backgrounds/original/${uuid}.${ext}`
-        const mobilePath = `streamers/${streamerId}/backgrounds/optimized/${originalHash}-mobile.webp`
-        const desktopPath = `streamers/${streamerId}/backgrounds/optimized/${originalHash}-desktop.webp`
+        const needMobile = slot === 'both' || slot === 'mobile'
+        const needDesktop = slot === 'both' || slot === 'desktop'
+        const mobilePath = needMobile ? `streamers/${streamerId}/backgrounds/optimized/${originalHash}-mobile.webp` : ''
+        const desktopPath = needDesktop
+          ? `streamers/${streamerId}/backgrounds/optimized/${originalHash}-desktop.webp`
+          : ''
 
         const originalFull = join(deps.env.UPLOAD_DIR, originalPath)
-        const mobileFull = join(deps.env.UPLOAD_DIR, mobilePath)
-        const desktopFull = join(deps.env.UPLOAD_DIR, desktopPath)
+        const mobileFull = needMobile ? join(deps.env.UPLOAD_DIR, mobilePath) : null
+        const desktopFull = needDesktop ? join(deps.env.UPLOAD_DIR, desktopPath) : null
 
         await mkdir(dirname(originalFull), { recursive: true })
-        await mkdir(dirname(mobileFull), { recursive: true })
+        if (mobileFull) await mkdir(dirname(mobileFull), { recursive: true })
+        if (desktopFull) await mkdir(dirname(desktopFull), { recursive: true })
 
         await Bun.write(originalFull, bytesBuf)
         writtenOriginalFull = originalFull
 
-        let mobileSize: number
-        let desktopSize: number
+        let mobileSize = 0
+        let desktopSize = 0
         try {
-          mobileSize = await new Bun.Image(tmpPath, { maxPixels: MAX_PIXELS, autoOrient: true })
-            .resize(1080, 1080, { fit: 'inside', withoutEnlargement: true })
-            .webp({ quality: 45 })
-            .write(mobileFull)
-          writtenMobileFull = mobileFull
+          if (mobileFull) {
+            mobileSize = await new Bun.Image(tmpPath, { maxPixels: MAX_PIXELS, autoOrient: true })
+              .resize(1080, slot === 'mobile' ? 1920 : 1080, { fit: 'inside', withoutEnlargement: true })
+              .webp({ quality: slot === 'mobile' ? 50 : 45 })
+              .write(mobileFull)
+            writtenMobileFull = mobileFull
+          }
 
-          desktopSize = await new Bun.Image(tmpPath, { maxPixels: MAX_PIXELS, autoOrient: true })
-            .resize(1920, 1920, { fit: 'inside', withoutEnlargement: true })
-            .webp({ quality: 50 })
-            .write(desktopFull)
-          writtenDesktopFull = desktopFull
+          if (desktopFull) {
+            desktopSize = await new Bun.Image(tmpPath, { maxPixels: MAX_PIXELS, autoOrient: true })
+              .resize(1920, 1920, { fit: 'inside', withoutEnlargement: true })
+              .webp({ quality: 50 })
+              .write(desktopFull)
+            writtenDesktopFull = desktopFull
+          }
         } catch (err) {
           if (writtenOriginalFull) await rm(writtenOriginalFull, { force: true }).catch(() => {})
           if (writtenMobileFull) await rm(writtenMobileFull, { force: true }).catch(() => {})
@@ -158,16 +193,48 @@ export async function uploadBackground(
         }
 
         const now = nowIso()
+        const toArchiveOriginals: string[] = []
+
         const { inserted, dataRev } = deps.db.transaction(tx => {
-          tx.update(backgroundImages)
-            .set({ status: 'archived', replacedAt: now })
-            .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
-            .run()
+          if (slot === 'both') {
+            for (const old of current.all) {
+              toArchiveOriginals.push(old.originalPath)
+            }
+            tx.update(backgroundImages)
+              .set({ status: 'archived', replacedAt: now })
+              .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
+              .run()
+          } else {
+            // 仅替换指定槽位：若存在旧的 both 记录，拆分保留另一端槽位，避免上传宽屏图把窄屏图清掉
+            const oldSame = current.all.find(r => r.slot === slot)
+            if (oldSame) {
+              toArchiveOriginals.push(oldSame.originalPath)
+              tx.update(backgroundImages)
+                .set({ status: 'archived', replacedAt: now })
+                .where(eq(backgroundImages.id, oldSame.id))
+                .run()
+            }
+            const oldBoth = current.all.find(r => r.slot === 'both')
+            if (oldBoth) {
+              const keepSlot: BackgroundSlot = slot === 'desktop' ? 'mobile' : 'desktop'
+              const keepSlotAlreadyExists = current.all.some(r => r.slot === keepSlot)
+              if (keepSlotAlreadyExists) {
+                toArchiveOriginals.push(oldBoth.originalPath)
+                tx.update(backgroundImages)
+                  .set({ status: 'archived', replacedAt: now })
+                  .where(eq(backgroundImages.id, oldBoth.id))
+                  .run()
+              } else {
+                tx.update(backgroundImages).set({ slot: keepSlot }).where(eq(backgroundImages.id, oldBoth.id)).run()
+              }
+            }
+          }
 
           const row = tx
             .insert(backgroundImages)
             .values({
               streamerId,
+              slot,
               originalPath,
               mobilePath,
               desktopPath,
@@ -194,12 +261,17 @@ export async function uploadBackground(
           return { inserted: row as BackgroundImageRow, dataRev: rev }
         })
 
-        if (existingActive) {
-          await moveOriginalToArchive(deps.env.UPLOAD_DIR, streamerId, existingActive.originalPath)
+        for (const origPath of toArchiveOriginals) {
+          await moveOriginalToArchive(deps.env.UPLOAD_DIR, streamerId, origPath)
         }
 
+        const updatedActive = resolveActiveBackgrounds(deps.db, streamerId)
         return {
-          background: toBackgroundDto(inserted, deps.publishTarget.publicBaseUrl()),
+          background: toBackgroundDto(inserted, baseUrl, {
+            desktop: updatedActive.desktop,
+            mobile: updatedActive.mobile
+          }),
+          backgrounds: toBackgroundSlotsDto(updatedActive.desktop, updatedActive.mobile, baseUrl),
           dataRev
         }
       } finally {
@@ -209,26 +281,92 @@ export async function uploadBackground(
   )
 }
 
-/** 移除当前背景图：仅将 active 标 archived、递增 data_rev，不物理删除文件、不写审计 */
-export async function deleteBackground(deps: AppDeps, streamerId: string): Promise<void> {
+/** 移除背景图：支持按槽位（desktop / mobile）或全量（all）归档留存，不物理删除文件、不写审计 */
+export async function deleteBackground(
+  deps: AppDeps,
+  streamerId: string,
+  slot: 'all' | 'desktop' | 'mobile' = 'all'
+): Promise<void> {
   return withStreamerLock(streamerId, async () => {
-    const existingActive = deps.db
-      .select()
-      .from(backgroundImages)
-      .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
-      .get()
-
-    if (!existingActive) return
+    const current = resolveActiveBackgrounds(deps.db, streamerId)
+    if (current.all.length === 0) return
 
     const now = nowIso()
+    const toArchiveOriginals: string[] = []
+    let changed = false
+
     deps.db.transaction(tx => {
-      tx.update(backgroundImages)
-        .set({ status: 'archived', replacedAt: now })
-        .where(eq(backgroundImages.id, existingActive.id))
-        .run()
-      bumpDataRev(tx, streamerId)
+      if (slot === 'all') {
+        for (const old of current.all) toArchiveOriginals.push(old.originalPath)
+        tx.update(backgroundImages)
+          .set({ status: 'archived', replacedAt: now })
+          .where(and(eq(backgroundImages.streamerId, streamerId), eq(backgroundImages.status, 'active')))
+          .run()
+        changed = true
+      } else {
+        const oldSame = current.all.find(r => r.slot === slot)
+        if (oldSame) {
+          toArchiveOriginals.push(oldSame.originalPath)
+          tx.update(backgroundImages)
+            .set({ status: 'archived', replacedAt: now })
+            .where(eq(backgroundImages.id, oldSame.id))
+            .run()
+          changed = true
+        }
+        const oldBoth = current.all.find(r => r.slot === 'both')
+        if (oldBoth) {
+          const keepSlot: BackgroundSlot = slot === 'desktop' ? 'mobile' : 'desktop'
+          const keepExists = current.all.some(r => r.slot === keepSlot)
+          if (keepExists) {
+            toArchiveOriginals.push(oldBoth.originalPath)
+            tx.update(backgroundImages)
+              .set({ status: 'archived', replacedAt: now })
+              .where(eq(backgroundImages.id, oldBoth.id))
+              .run()
+          } else {
+            tx.update(backgroundImages).set({ slot: keepSlot }).where(eq(backgroundImages.id, oldBoth.id)).run()
+          }
+          changed = true
+        }
+      }
+
+      if (changed) {
+        bumpDataRev(tx, streamerId)
+      }
     })
 
-    await moveOriginalToArchive(deps.env.UPLOAD_DIR, streamerId, existingActive.originalPath)
+    for (const origPath of toArchiveOriginals) {
+      await moveOriginalToArchive(deps.env.UPLOAD_DIR, streamerId, origPath)
+    }
   })
+}
+
+export type BackgroundFileVariant = 'desktop' | 'mobile' | 'desktop-original' | 'mobile-original'
+
+/** 读取当前主播已上传背景图的本地文件（供后台缩略图、在线裁剪与未发布草稿预览使用） */
+export function resolveBackgroundFile(
+  deps: AppDeps,
+  streamerId: string,
+  variant: BackgroundFileVariant
+): { fullPath: string; contentType: string } {
+  const { desktop, mobile } = resolveActiveBackgrounds(deps.db, streamerId)
+  const isDesktop = variant === 'desktop' || variant === 'desktop-original'
+  const row = isDesktop ? desktop : mobile
+  if (!row) {
+    throw new AppError('NOT_FOUND', 404, '尚未上传对应背景图')
+  }
+
+  const isOriginal = variant.endsWith('-original')
+  const relPath = isOriginal ? row.originalPath : isDesktop ? row.desktopPath : row.mobilePath
+  if (!relPath) {
+    throw new AppError('NOT_FOUND', 404, '背景图文件不存在')
+  }
+
+  const fullPath = join(deps.env.UPLOAD_DIR, relPath)
+  if (!existsSync(fullPath)) {
+    throw new AppError('NOT_FOUND', 404, '背景图文件缺失，请重新上传')
+  }
+
+  const contentType = isOriginal ? (MIME_BY_FORMAT[row.mime] ?? 'application/octet-stream') : 'image/webp'
+  return { fullPath, contentType }
 }

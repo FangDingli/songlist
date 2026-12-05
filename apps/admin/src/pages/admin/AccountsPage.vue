@@ -3,10 +3,12 @@ import {
   CopyOutlined,
   IdcardOutlined,
   KeyOutlined,
+  LinkOutlined,
   PlusOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
-  SearchOutlined
+  SearchOutlined,
+  VideoCameraOutlined
 } from '@antdv-next/icons'
 import { App, type TableColumnsType } from 'antdv-next'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -14,6 +16,7 @@ import { useRouter } from 'vue-router'
 import { ApiError, eden, unwrap } from '../../api/client'
 import RelativeTime from '../../components/RelativeTime.vue'
 import StreamerAvatar from '../../components/StreamerAvatar.vue'
+import { useAutoHeightATable } from '../../composables/useAutoHeightATable'
 import { auth } from '../../stores/auth'
 import { formatDate, formatDateTime } from '../../utils/format'
 
@@ -25,11 +28,12 @@ interface AccountItem {
   mustChangePassword: boolean
   lastLoginAt: string | null
   createdAt: string
-  streamer: { id: string; title: string } | null
+  streamer: { id: string; title: string; liveroomId: string | null } | null
 }
 
 const { message } = App.useApp()
 const router = useRouter()
+const { bindTableWrapper, scrollY } = useAutoHeightATable({ hasPagination: true })
 
 const loading = ref(false)
 const items = ref<AccountItem[]>([])
@@ -44,6 +48,7 @@ const streamerForm = reactive({
   id: '',
   uid: '',
   title: '',
+  liveroomId: '',
   password: ''
 })
 
@@ -69,6 +74,14 @@ const changeUidModal = reactive({
   saving: false
 })
 
+const changeLiveroomModal = reactive({
+  open: false,
+  accountId: 0,
+  streamerLabel: '',
+  liveroomId: '',
+  saving: false
+})
+
 const pageStats = computed(() => {
   const admins = items.value.filter(a => a.role === 'admin').length
   const pendingPwd = items.value.filter(a => a.mustChangePassword).length
@@ -77,12 +90,13 @@ const pageStats = computed(() => {
 })
 
 const columns: TableColumnsType<AccountItem> = [
-  { title: '账号 / 绑定主播', key: 'streamer', width: 280 },
-  { title: '角色', dataIndex: 'role', key: 'role', width: 96 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 152 },
-  { title: '最近登录', key: 'lastLoginAt', width: 140 },
-  { title: '创建时间', key: 'createdAt', width: 120 },
-  { title: '操作', key: 'actions', width: 236, fixed: 'right' }
+  { title: '账号 / 绑定主播', key: 'streamer', width: 248 },
+  { title: '直播间 ID', key: 'liveroomId', width: 120 },
+  { title: '角色', dataIndex: 'role', key: 'role', width: 80 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 136 },
+  { title: '最近登录', key: 'lastLoginAt', width: 112 },
+  { title: '创建时间', key: 'createdAt', width: 108 },
+  { title: '操作', key: 'actions', width: 356, fixed: 'end' }
 ]
 
 async function fetchAccounts() {
@@ -131,6 +145,7 @@ async function handleCreateStreamer() {
         id: streamerForm.id.trim().toLowerCase(),
         uid: streamerForm.uid.trim(),
         title: streamerForm.title.trim(),
+        liveroomId: streamerForm.liveroomId.trim() || undefined,
         password: streamerForm.password.trim() || undefined
       })
     )
@@ -138,6 +153,7 @@ async function handleCreateStreamer() {
     streamerForm.id = ''
     streamerForm.uid = ''
     streamerForm.title = ''
+    streamerForm.liveroomId = ''
     streamerForm.password = ''
     showInitialPassword(`主播「${res.streamer.title}」开通成功`, res.account.uid, res.initialPassword, res.streamer.id)
     await fetchAccounts()
@@ -222,39 +238,64 @@ async function handleChangeUid() {
   }
 }
 
+function openChangeLiveroom(acc: AccountItem) {
+  if (!acc.streamer) return
+  changeLiveroomModal.accountId = acc.id
+  changeLiveroomModal.streamerLabel = `${acc.streamer.title} (/${acc.streamer.id})`
+  changeLiveroomModal.liveroomId = acc.streamer.liveroomId ?? ''
+  changeLiveroomModal.open = true
+}
+
+async function handleChangeLiveroom() {
+  changeLiveroomModal.saving = true
+  try {
+    await unwrap(
+      eden.api.admin.accounts({ id: String(changeLiveroomModal.accountId) }).patch({
+        action: 'change_liveroom',
+        liveroomId: changeLiveroomModal.liveroomId.trim() || null
+      })
+    )
+    changeLiveroomModal.open = false
+    message.success('直播间 ID 已更新，请记得重新发布该主播生效')
+    await fetchAccounts()
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '修改直播间 ID 失败')
+  } finally {
+    changeLiveroomModal.saving = false
+  }
+}
+
 onMounted(() => {
   fetchAccounts()
 })
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <!-- 顶部标题与操作栏 -->
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <div class="console-eyebrow">ACCOUNTS & ACCESS</div>
+        <div class="console-eyebrow">ACCOUNTS &amp; ACCESS</div>
         <h1 class="text-xl font-600 a-color-text mt-1 mb-0">账号管理</h1>
         <p class="text-xs a-color-text-secondary mt-1 mb-0">
-          账号只禁用不硬删；主播可用主播 ID 或 B 站 UID 登录，管理员可用
-          <code>admin</code>
-          账号登录。
+          账号只禁用不硬删；主播可用主播 ID 或 B 站 UID 登录，直播间 ID 仅由管理员在此维护。
         </p>
       </div>
 
-      <a-space wrap :size="8">
-        <a-button :loading="loading" @click="fetchAccounts">
+      <ASpace wrap :size="8">
+        <AButton :loading="loading" @click="fetchAccounts">
           <template #icon><ReloadOutlined /></template>
           刷新
-        </a-button>
-        <a-button @click="createAdminOpen = true">
+        </AButton>
+        <AButton @click="createAdminOpen = true">
           <template #icon><SafetyCertificateOutlined /></template>
           新建管理员
-        </a-button>
-        <a-button type="primary" @click="createStreamerOpen = true">
+        </AButton>
+        <AButton type="primary" @click="createStreamerOpen = true">
           <template #icon><PlusOutlined /></template>
           新建主播
-        </a-button>
-      </a-space>
+        </AButton>
+      </ASpace>
     </div>
 
     <!-- 一体化四栏统计条 -->
@@ -289,15 +330,15 @@ onMounted(() => {
       </div>
     </section>
 
-    <!-- 搜索与表格容器 -->
+    <!-- 搜索与表格容器（滚动发生在 ATable 内部） -->
     <section class="console-panel overflow-hidden">
       <div class="px-4 py-3 border-b a-border-border-secondary flex flex-wrap items-center gap-2.5">
-        <a-input
+        <AInput
           v-model:value="keyword"
           placeholder="搜索 UID / 主播 ID / 标题"
           class="w-full sm:w-72"
-          allow-clear
-          @press-enter="
+          allowClear
+          @pressEnter="
             () => {
               page = 1
               fetchAccounts()
@@ -313,9 +354,9 @@ onMounted(() => {
           "
         >
           <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>
-        </a-input>
+        </AInput>
 
-        <a-button
+        <AButton
           @click="
             () => {
               page = 1
@@ -324,224 +365,283 @@ onMounted(() => {
           "
         >
           查询
-        </a-button>
+        </AButton>
       </div>
 
-      <a-table
-        :loading="loading"
-        :columns="columns"
-        :data-source="items"
-        row-key="id"
-        size="middle"
-        :pagination="{
-          current: page,
-          pageSize,
-          total,
-          showSizeChanger: true,
-          showTotal: (t: number) => `共 ${t} 个账号`,
-          onChange: (p: number, ps: number) => {
-            page = p
-            pageSize = ps
-            fetchAccounts()
-          }
-        }"
-        :scroll="{ x: 960 }"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'streamer'">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <StreamerAvatar
-                :uid="record.uid"
-                :title="record.streamer?.title || (record.role === 'admin' ? 'A' : record.uid)"
-                :size="34"
-              />
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    v-if="record.streamer"
-                    type="button"
-                    class="font-600 text-sm a-color-primary hover:underline cursor-pointer truncate text-left"
-                    @click="router.push(`/streamers/${record.streamer.id}/songs`)"
-                  >
-                    {{ record.streamer.title }}
-                  </button>
-                  <span v-else class="font-600 text-sm a-color-text">
-                    {{ record.role === 'admin' ? '系统管理员' : '未绑定主播' }}
-                  </span>
-                  <code v-if="record.streamer">/{{ record.streamer.id }}</code>
+      <div :ref="bindTableWrapper" class="w-full">
+        <ATable
+          :loading="loading"
+          :columns="columns"
+          :dataSource="items"
+          rowKey="id"
+          size="middle"
+          :pagination="{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            showTotal: (t: number) => `共 ${t} 个账号`,
+            onChange: (p: number, ps: number) => {
+              page = p
+              pageSize = ps
+              fetchAccounts()
+            }
+          }"
+          :scroll="{ y: scrollY }"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'streamer'">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <StreamerAvatar
+                  :uid="record.uid"
+                  :title="record.streamer?.title || (record.role === 'admin' ? 'A' : record.uid)"
+                  :size="34"
+                />
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-nowrap">
+                    <AButton
+                      v-if="record.streamer"
+                      type="link"
+                      size="small"
+                      class="p-0! h-auto! font-600! text-sm! truncate"
+                      @click="router.push(`/streamers/${record.streamer.id}/songs`)"
+                    >
+                      {{ record.streamer.title }}
+                    </AButton>
+                    <span v-else class="font-600 text-sm a-color-text">
+                      {{ record.role === 'admin' ? '系统管理员' : '未绑定主播' }}
+                    </span>
+                    <code v-if="record.streamer" class="shrink-0">/{{ record.streamer.id }}</code>
+                  </div>
+                  <div class="text-xs a-color-text-tertiary font-mono tabular-nums mt-0.5">UID {{ record.uid }}</div>
                 </div>
-                <div class="text-xs a-color-text-tertiary font-mono tabular-nums mt-0.5">UID {{ record.uid }}</div>
               </div>
-            </div>
-          </template>
+            </template>
 
-          <template v-else-if="column.key === 'role'">
-            <a-tag :color="record.role === 'admin' ? 'processing' : 'default'" class="m-0!">
-              {{ record.role === 'admin' ? '管理员' : '主播' }}
-            </a-tag>
-          </template>
+            <template v-else-if="column.key === 'liveroomId'">
+              <a
+                v-if="record.streamer?.liveroomId"
+                :href="`https://live.bilibili.com/${record.streamer.liveroomId}`"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 font-mono text-xs a-color-primary hover:underline tabular-nums"
+              >
+                <LinkOutlined />
+                <span>{{ record.streamer.liveroomId }}</span>
+              </a>
+              <span v-else class="text-xs a-color-text-tertiary">—</span>
+            </template>
 
-          <template v-else-if="column.key === 'status'">
-            <a-space :size="6">
-              <a-badge
-                :status="record.status === 'active' ? 'success' : 'error'"
-                :text="record.status === 'active' ? '正常' : '已禁用'"
-              />
-              <a-tag v-if="record.mustChangePassword" color="warning" class="m-0! text-[11px]!">待改密</a-tag>
-            </a-space>
-          </template>
+            <template v-else-if="column.key === 'role'">
+              <ATag :color="record.role === 'admin' ? 'processing' : 'default'" class="m-0!">
+                {{ record.role === 'admin' ? '管理员' : '主播' }}
+              </ATag>
+            </template>
 
-          <template v-else-if="column.key === 'lastLoginAt'">
-            <span class="text-xs a-color-text-secondary">
-              <RelativeTime :datetime="record.lastLoginAt" fallback="从未登录" />
-            </span>
-          </template>
+            <template v-else-if="column.key === 'status'">
+              <ASpace :size="6">
+                <ABadge
+                  :status="record.status === 'active' ? 'success' : 'error'"
+                  :text="record.status === 'active' ? '正常' : '已禁用'"
+                />
+                <ATag v-if="record.mustChangePassword" color="warning" class="m-0! text-[11px]!">待改密</ATag>
+              </ASpace>
+            </template>
 
-          <template v-else-if="column.key === 'createdAt'">
-            <a-tooltip :title="formatDateTime(record.createdAt)">
-              <span class="text-xs a-color-text-tertiary tabular-nums">
-                {{ formatDate(record.createdAt) }}
+            <template v-else-if="column.key === 'lastLoginAt'">
+              <span class="text-xs a-color-text-secondary whitespace-nowrap">
+                <RelativeTime :datetime="record.lastLoginAt" fallback="从未登录" />
               </span>
-            </a-tooltip>
-          </template>
+            </template>
 
-          <template v-else-if="column.key === 'actions'">
-            <a-space :size="2">
-              <a-popconfirm
-                title="确认重置密码？将生成新的 12 位初始密码并吊销其现有会话。"
-                ok-text="确认重置"
-                cancel-text="取消"
-                @confirm="handleResetPassword(record)"
-              >
-                <a-button size="small" type="text">
-                  <template #icon><KeyOutlined /></template>
-                  重置密码
-                </a-button>
-              </a-popconfirm>
+            <template v-else-if="column.key === 'createdAt'">
+              <ATooltip :title="formatDateTime(record.createdAt)">
+                <span class="text-xs a-color-text-tertiary tabular-nums whitespace-nowrap">
+                  {{ formatDate(record.createdAt) }}
+                </span>
+              </ATooltip>
+            </template>
 
-              <a-button size="small" type="text" @click="openChangeUid(record)">
-                <template #icon><IdcardOutlined /></template>
-                改 UID
-              </a-button>
-
-              <a-popconfirm
-                :title="
-                  record.status === 'active'
-                    ? '禁用后该账号将无法登录，已发布页面不受影响。确认禁用？'
-                    : '确认重新启用该账号？'
-                "
-                ok-text="确认"
-                cancel-text="取消"
-                @confirm="handleToggleStatus(record)"
-              >
-                <a-button
-                  size="small"
-                  type="text"
-                  :danger="record.status === 'active'"
-                  :disabled="record.id === auth.account?.id"
+            <template v-else-if="column.key === 'actions'">
+              <ASpace :size="2" class="whitespace-nowrap">
+                <APopconfirm
+                  title="确认重置密码？将生成新的 12 位初始密码并吊销其现有会话。"
+                  okText="确认重置"
+                  cancelText="取消"
+                  @confirm="handleResetPassword(record)"
                 >
-                  {{ record.status === 'active' ? '禁用' : '启用' }}
-                </a-button>
-              </a-popconfirm>
-            </a-space>
+                  <AButton size="small" type="text">
+                    <template #icon><KeyOutlined /></template>
+                    重置密码
+                  </AButton>
+                </APopconfirm>
+
+                <AButton size="small" type="text" @click="openChangeUid(record)">
+                  <template #icon><IdcardOutlined /></template>
+                  改 UID
+                </AButton>
+
+                <AButton v-if="record.streamer" size="small" type="text" @click="openChangeLiveroom(record)">
+                  <template #icon><VideoCameraOutlined /></template>
+                  改直播间
+                </AButton>
+
+                <APopconfirm
+                  :title="
+                    record.status === 'active'
+                      ? '禁用后该账号将无法登录，已发布页面不受影响。确认禁用？'
+                      : '确认重新启用该账号？'
+                  "
+                  okText="确认"
+                  cancelText="取消"
+                  @confirm="handleToggleStatus(record)"
+                >
+                  <AButton
+                    size="small"
+                    type="text"
+                    :danger="record.status === 'active'"
+                    :disabled="record.id === auth.account?.id"
+                  >
+                    {{ record.status === 'active' ? '禁用' : '启用' }}
+                  </AButton>
+                </APopconfirm>
+              </ASpace>
+            </template>
           </template>
-        </template>
-      </a-table>
+        </ATable>
+      </div>
     </section>
 
     <!-- 新建主播 -->
-    <a-modal
+    <AModal
       v-model:open="createStreamerOpen"
       title="新建主播（开通账号与专属歌单）"
-      ok-text="确认开通"
-      cancel-text="取消"
-      :confirm-loading="creatingStreamer"
+      okText="确认开通"
+      cancelText="取消"
+      :confirmLoading="creatingStreamer"
       :width="480"
       @ok="handleCreateStreamer"
     >
       <div class="pt-2 space-y-4">
-        <a-alert
+        <AAlert
           type="info"
-          show-icon
-          title="请先核对主播身份与 B 站 UID 归属；开通后把初始密码告知主播，首次登录将强制改密。"
+          showIcon
+          title="请先核对主播身份、B 站 UID 与直播间 ID；开通后把初始密码告知主播，首次登录将强制改密。"
         />
-        <a-form layout="vertical">
-          <a-form-item label="主播 ID（URL 路径段，小写字母 / 数字 / 连字符）" required>
-            <a-input v-model:value="streamerForm.id" placeholder="如 shio、bing（中文请后续配置为别名）" />
-          </a-form-item>
-          <a-form-item label="B 站 UID（登录标识与头像同步源）" required>
-            <a-input v-model:value="streamerForm.uid" inputmode="numeric" placeholder="纯数字 UID" />
-          </a-form-item>
-          <a-form-item label="歌单标题" required>
-            <a-input v-model:value="streamerForm.title" placeholder="如：某某的歌单" />
-          </a-form-item>
-          <a-form-item label="初始密码（可选，留空自动生成 12 位随机密码）" class="mb-0">
-            <a-input-password v-model:value="streamerForm.password" placeholder="留空自动生成强密码" />
-          </a-form-item>
-        </a-form>
+        <AForm layout="vertical">
+          <AFormItem label="主播 ID（URL 路径段，小写字母 / 数字 / 连字符）" required>
+            <AInput v-model:value="streamerForm.id" placeholder="如 shio、bing" />
+          </AFormItem>
+          <AFormItem label="B 站 UID（登录标识与头像同步源）" required>
+            <AInput v-model:value="streamerForm.uid" inputMode="numeric" placeholder="纯数字 UID" />
+          </AFormItem>
+          <AFormItem label="歌单标题" required>
+            <AInput v-model:value="streamerForm.title" placeholder="如：某某的歌单" />
+          </AFormItem>
+          <AFormItem label="B 站直播间 ID（可选，仅管理员可维护）">
+            <AInput
+              v-model:value="streamerForm.liveroomId"
+              inputMode="numeric"
+              placeholder="如 32408436（留空可后续补充）"
+              :maxlength="32"
+            />
+          </AFormItem>
+          <AFormItem label="初始密码（可选，留空自动生成 12 位随机密码）" class="mb-0">
+            <AInputPassword v-model:value="streamerForm.password" placeholder="留空自动生成强密码" />
+          </AFormItem>
+        </AForm>
       </div>
-    </a-modal>
+    </AModal>
 
     <!-- 新建管理员 -->
-    <a-modal
+    <AModal
       v-model:open="createAdminOpen"
       title="新建管理员账号"
-      ok-text="确认创建"
-      cancel-text="取消"
-      :confirm-loading="creatingAdmin"
+      okText="确认创建"
+      cancelText="取消"
+      :confirmLoading="creatingAdmin"
       :width="420"
       @ok="handleCreateAdmin"
     >
-      <a-form layout="vertical" class="pt-2">
-        <a-form-item label="B 站 UID" required>
-          <a-input v-model:value="adminForm.uid" inputmode="numeric" placeholder="纯数字 UID" />
-        </a-form-item>
-        <a-form-item label="初始密码（可选，留空自动生成 12 位随机密码）" class="mb-0">
-          <a-input-password v-model:value="adminForm.password" placeholder="留空自动生成" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <AForm layout="vertical" class="pt-2">
+        <AFormItem label="B 站 UID" required>
+          <AInput v-model:value="adminForm.uid" inputMode="numeric" placeholder="纯数字 UID" />
+        </AFormItem>
+        <AFormItem label="初始密码（可选，留空自动生成 12 位随机密码）" class="mb-0">
+          <AInputPassword v-model:value="adminForm.password" placeholder="留空自动生成" />
+        </AFormItem>
+      </AForm>
+    </AModal>
 
     <!-- 修改 UID -->
-    <a-modal
+    <AModal
       v-model:open="changeUidModal.open"
       title="修改账号 B 站 UID"
-      ok-text="保存"
-      cancel-text="取消"
-      :confirm-loading="changeUidModal.saving"
+      okText="保存"
+      cancelText="取消"
+      :confirmLoading="changeUidModal.saving"
       :width="400"
       @ok="handleChangeUid"
     >
-      <a-form layout="vertical" class="pt-2">
-        <a-form-item label="新 B 站 UID" required class="mb-0">
-          <a-input v-model:value="changeUidModal.uid" inputmode="numeric" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <AForm layout="vertical" class="pt-2">
+        <AFormItem label="新 B 站 UID" required class="mb-0">
+          <AInput v-model:value="changeUidModal.uid" inputMode="numeric" />
+        </AFormItem>
+      </AForm>
+    </AModal>
+
+    <!-- 修改直播间 ID -->
+    <AModal
+      v-model:open="changeLiveroomModal.open"
+      title="修改主播 B 站直播间 ID"
+      okText="保存"
+      cancelText="取消"
+      :confirmLoading="changeLiveroomModal.saving"
+      :width="420"
+      @ok="handleChangeLiveroom"
+    >
+      <div class="pt-2 space-y-3">
+        <div class="text-xs a-color-text-secondary">
+          目标主播：
+          <strong class="a-color-text">{{ changeLiveroomModal.streamerLabel }}</strong>
+        </div>
+        <AForm layout="vertical">
+          <AFormItem label="B 站直播间 ID（留空则清除）" class="mb-0">
+            <AInput
+              v-model:value="changeLiveroomModal.liveroomId"
+              inputMode="numeric"
+              placeholder="如 32408436"
+              :maxlength="32"
+              allowClear
+            />
+          </AFormItem>
+        </AForm>
+      </div>
+    </AModal>
 
     <!-- 一次性初始密码凭证弹窗 -->
-    <a-modal v-model:open="passwordModal.open" :title="passwordModal.title" :footer="null" :width="460">
+    <AModal v-model:open="passwordModal.open" :title="passwordModal.title" :footer="null" :width="460">
       <div class="pt-2 space-y-4">
-        <a-alert
+        <AAlert
           type="warning"
-          show-icon
+          showIcon
           title="初始密码仅展示这一次，关闭后无法再次查看；如遗失请通过「重置密码」重新生成。"
         />
 
-        <a-descriptions bordered size="small" :column="1">
-          <a-descriptions-item v-if="passwordModal.loginHint" label="推荐登录账号">
+        <ADescriptions bordered size="small" :column="1">
+          <ADescriptionsItem v-if="passwordModal.loginHint" label="推荐登录账号">
             <code class="font-600">{{ passwordModal.loginHint }}</code>
-          </a-descriptions-item>
-          <a-descriptions-item label="B 站 UID">
+          </ADescriptionsItem>
+          <ADescriptionsItem label="B 站 UID">
             <span class="font-mono font-600 tabular-nums">{{ passwordModal.uid }}</span>
-          </a-descriptions-item>
-          <a-descriptions-item label="一次性初始密码">
+          </ADescriptionsItem>
+          <ADescriptionsItem label="一次性初始密码">
             <code class="text-sm! font-600 a-color-primary!">{{ passwordModal.password }}</code>
-          </a-descriptions-item>
-        </a-descriptions>
+          </ADescriptionsItem>
+        </ADescriptions>
 
         <div class="flex justify-end gap-2">
-          <a-button
+          <AButton
             @click="
               copyText(
                 `${passwordModal.loginHint ? `登录账号: ${passwordModal.loginHint}\n` : ''}B站UID: ${passwordModal.uid}\n初始密码: ${passwordModal.password}`
@@ -550,10 +650,10 @@ onMounted(() => {
           >
             <template #icon><CopyOutlined /></template>
             复制凭证
-          </a-button>
-          <a-button type="primary" @click="passwordModal.open = false">我已记录</a-button>
+          </AButton>
+          <AButton type="primary" @click="passwordModal.open = false">我已记录</AButton>
         </div>
       </div>
-    </a-modal>
+    </AModal>
   </div>
 </template>

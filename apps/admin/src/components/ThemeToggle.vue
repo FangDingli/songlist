@@ -46,27 +46,21 @@ function handleMenuClick(info: { key: string | number }) {
 </script>
 
 <template>
-  <a-segmented
+  <ASegmented
     v-if="variant === 'segmented'"
     :value="themeMode"
     :options="segmentedOptions"
     :block="block"
     size="small"
-    aria-label="切换外观模式"
     @change="handleSegmentedChange"
   />
 
-  <a-dropdown v-else placement="bottomRight" :menu="menu" @menu-click="handleMenuClick">
-    <a-button
-      type="text"
-      size="small"
-      aria-label="切换外观模式"
-      class="inline-flex items-center justify-center w-8 h-8"
-    >
+  <ADropdown v-else placement="bottomRight" :menu="menu" @menuClick="handleMenuClick">
+    <AButton type="text" size="small" class="inline-flex items-center justify-center w-8 h-8">
       <template #icon>
         <MoonOutlined v-if="isDark" />
         <SunOutlined v-else />
       </template>
-    </a-button>
-  </a-dropdown>
+    </AButton>
+  </ADropdown>
 </template>

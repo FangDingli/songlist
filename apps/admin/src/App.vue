@@ -46,9 +46,9 @@ const themeConfig = computed<ThemeConfig>(() => ({
 </script>
 
 <template>
-  <a-config-provider :locale="zhCN" :theme="themeConfig">
-    <a-app class="min-h-screen">
+  <AConfigProvider :locale="zhCN" :theme="themeConfig">
+    <AApp class="min-h-screen">
       <router-view />
-    </a-app>
-  </a-config-provider>
+    </AApp>
+  </AConfigProvider>
 </template>

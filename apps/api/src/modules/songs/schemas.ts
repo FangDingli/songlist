@@ -7,6 +7,7 @@ export const songListQuerySchema = z.object({
   tagKind: z.enum(['language', 'genre', 'paid', 'free']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
+  all: z.preprocess(v => v === true || v === 'true' || v === '1', z.boolean()).default(false),
   includeDeleted: z.preprocess(v => v === true || v === 'true' || v === '1', z.boolean()).default(false)
 })
 

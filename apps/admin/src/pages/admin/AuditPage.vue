@@ -6,6 +6,7 @@ import { onMounted, ref } from 'vue'
 import { ApiError, eden, unwrap } from '../../api/client'
 import EmptyState from '../../components/EmptyState.vue'
 import RelativeTime from '../../components/RelativeTime.vue'
+import { useAutoHeightATable } from '../../composables/useAutoHeightATable'
 import { formatDateTime } from '../../utils/format'
 
 interface AuditItem {
@@ -34,7 +35,8 @@ const ACCOUNT_CHANGE_LABELS: Record<string, string> = {
   create_admin_cli: 'CLI 引导管理员',
   disable: '禁用账号',
   enable: '重新启用账号',
-  change_uid: '修改 B 站 UID'
+  change_uid: '修改 B 站 UID',
+  change_liveroom: '修改直播间 ID'
 }
 
 const LOGIN_REASON_LABELS: Record<string, string> = {
@@ -44,6 +46,7 @@ const LOGIN_REASON_LABELS: Record<string, string> = {
 }
 
 const { message } = App.useApp()
+const { bindTableWrapper, scrollY } = useAutoHeightATable({ hasPagination: true })
 
 const loading = ref(false)
 const items = ref<AuditItem[]>([])
@@ -53,12 +56,12 @@ const pageSize = ref(50)
 const actionFilter = ref<AuditAction | undefined>(undefined)
 
 const columns: TableColumnsType<AuditItem> = [
-  { title: '时间', key: 'createdAt', width: 168 },
-  { title: '事件类型', key: 'action', width: 132 },
-  { title: '操作者', key: 'actor', width: 168 },
-  { title: '目标', key: 'target', width: 150 },
-  { title: '事件摘要', key: 'summary', width: 280 },
-  { title: '来源 IP', key: 'ip', width: 128 }
+  { title: '时间', key: 'createdAt', width: 176 },
+  { title: '事件类型', key: 'action', width: 136 },
+  { title: '操作者', key: 'actor', width: 172 },
+  { title: '目标', key: 'target', width: 152, ellipsis: { showTitle: false } },
+  { title: '事件摘要', key: 'summary', width: 296, ellipsis: { showTitle: false } },
+  { title: '来源 IP', key: 'ip', width: 132 }
 ]
 
 /** 将 6 类审计事件的 detail 字段翻译为可读中文摘要（与后端 insertAudit 实际字段对齐） */
@@ -86,7 +89,9 @@ function summarizeDetail(item: AuditItem): string {
     if (ch) parts.push(ACCOUNT_CHANGE_LABELS[ch] ?? ch)
     if (d.streamerId) parts.push(`/${String(d.streamerId)}`)
     if (d.prevUid && d.nextUid) parts.push(`${String(d.prevUid)} → ${String(d.nextUid)}`)
-    else if (d.uid) parts.push(`UID ${String(d.uid)}`)
+    else if (d.prevLiveroomId !== undefined || d.nextLiveroomId !== undefined) {
+      parts.push(`${String(d.prevLiveroomId || '空')} → ${String(d.nextLiveroomId || '空')}`)
+    } else if (d.uid) parts.push(`UID ${String(d.uid)}`)
   } else if (item.action === 'password_changed') {
     if (d.by === 'admin') parts.push('管理员重置密码')
     else if (d.by === 'self') parts.push('用户本人改密')
@@ -121,60 +126,52 @@ function selectAction(action?: AuditAction) {
   fetchAudit()
 }
 
+function clearActionFilter() {
+  actionFilter.value = undefined
+  page.value = 1
+  fetchAudit()
+}
+
 onMounted(() => {
   fetchAudit()
 })
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <!-- 顶部标头 -->
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <div class="console-eyebrow">SECURITY & PUBLISH TRAIL</div>
+        <div class="console-eyebrow">SECURITY &amp; PUBLISH TRAIL</div>
         <h1 class="text-xl font-600 a-color-text mt-1 mb-0">审计日志</h1>
         <p class="text-xs a-color-text-secondary mt-1 mb-0">
           只记录 6 类关键与安全事件（登录失败、改密、账号变更、全量覆盖导入、发布、恢复快照），展开行可查看原始 JSON。
         </p>
       </div>
 
-      <a-button :loading="loading" @click="fetchAudit">
+      <AButton :loading="loading" @click="fetchAudit">
         <template #icon><ReloadOutlined /></template>
         刷新
-      </a-button>
+      </AButton>
     </div>
 
-    <!-- 筛选栏与表格容器 -->
+    <!-- 筛选栏与表格容器（滚动发生在 ATable 内部，分页固定可见） -->
     <section class="console-panel overflow-hidden">
       <div
         class="px-4 py-3 a-bg-fill-quaternary border-b a-border-border-secondary flex flex-wrap items-center justify-between gap-3"
       >
         <div class="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            class="filter-chip"
-            :class="{ 'filter-chip-active': !actionFilter }"
-            @click="
-              () => {
-                actionFilter = undefined
-                page = 1
-                fetchAudit()
-              }
-            "
-          >
-            全部事件
-          </button>
-          <button
+          <ACheckableTag :checked="!actionFilter" class="m-0!" @change="clearActionFilter">全部事件</ACheckableTag>
+          <ACheckableTag
             v-for="(meta, key) in ACTION_META"
             :key="key"
-            type="button"
-            class="filter-chip"
-            :class="{ 'filter-chip-active': actionFilter === key }"
-            @click="selectAction(key as AuditAction)"
+            :checked="actionFilter === key"
+            class="m-0! inline-flex! items-center gap-1.5"
+            @change="() => selectAction(key as AuditAction)"
           >
-            <span class="w-1.5 h-1.5 rounded-full shrink-0" :style="{ backgroundColor: meta.dotColor }" />
+            <span class="w-1.5 h-1.5 rounded-full shrink-0 inline-block" :style="{ backgroundColor: meta.dotColor }" />
             <span>{{ meta.label }}</span>
-          </button>
+          </ACheckableTag>
         </div>
 
         <span class="text-xs a-color-text-tertiary tabular-nums shrink-0">共 {{ total }} 条</span>
@@ -185,95 +182,89 @@ onMounted(() => {
         title="暂无匹配的审计记录"
         description="当前筛选条件下还没有记录到关键安全或发布事件。"
       >
-        <a-button
-          v-if="actionFilter"
-          @click="
-            () => {
-              actionFilter = undefined
-              page = 1
-              fetchAudit()
-            }
-          "
-        >
-          查看全部事件
-        </a-button>
+        <AButton v-if="actionFilter" @click="clearActionFilter">查看全部事件</AButton>
       </EmptyState>
 
-      <a-table
-        v-else
-        :loading="loading"
-        :columns="columns"
-        :data-source="items"
-        row-key="id"
-        size="middle"
-        :expandable="{
-          rowExpandable: (record: AuditItem) => Boolean(record.detail)
-        }"
-        :pagination="{
-          current: page,
-          pageSize,
-          total,
-          showSizeChanger: true,
-          showTotal: (t: number) => `共 ${t} 条事件`,
-          onChange: (p: number, ps: number) => {
-            page = p
-            pageSize = ps
-            fetchAudit()
-          }
-        }"
-        :scroll="{ x: 960 }"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'createdAt'">
-            <div>
-              <div class="text-xs font-600 a-color-text">
-                <RelativeTime :datetime="record.createdAt" />
+      <div v-else :ref="bindTableWrapper" class="w-full">
+        <ATable
+          :loading="loading"
+          :columns="columns"
+          :dataSource="items"
+          rowKey="id"
+          size="middle"
+          :expandable="{
+            rowExpandable: (record: AuditItem) => Boolean(record.detail)
+          }"
+          :pagination="{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            showTotal: (t: number) => `共 ${t} 条事件`,
+            onChange: (p: number, ps: number) => {
+              page = p
+              pageSize = ps
+              fetchAudit()
+            }
+          }"
+          :scroll="{ y: scrollY }"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'createdAt'">
+              <div class="leading-tight">
+                <div class="text-xs font-600 a-color-text">
+                  <RelativeTime :datetime="record.createdAt" />
+                </div>
+                <div class="text-[11px] font-mono a-color-text-tertiary tabular-nums mt-0.5">
+                  {{ formatDateTime(record.createdAt) }}
+                </div>
               </div>
-              <div class="text-[11px] font-mono a-color-text-tertiary tabular-nums mt-0.5">
-                {{ formatDateTime(record.createdAt) }}
+            </template>
+
+            <template v-else-if="column.key === 'action'">
+              <ATag :color="ACTION_META[record.action]?.tagColor ?? 'default'" class="m-0!">
+                {{ ACTION_META[record.action]?.label ?? record.action }}
+              </ATag>
+            </template>
+
+            <template v-else-if="column.key === 'actor'">
+              <div v-if="record.actor" class="flex items-center gap-1.5 flex-nowrap text-xs">
+                <span class="font-mono a-color-text tabular-nums">{{ record.actor.uid }}</span>
+                <ATag
+                  :color="record.actor.role === 'admin' ? 'blue' : 'default'"
+                  class="m-0! text-[10px]! leading-16px! px-1.5! shrink-0"
+                >
+                  {{ record.actor.role === 'admin' ? '管理员' : '主播' }}
+                </ATag>
               </div>
-            </div>
+              <span v-else class="font-mono text-xs a-color-text-tertiary">system</span>
+            </template>
+
+            <template v-else-if="column.key === 'target'">
+              <ATooltip v-if="record.targetId" :title="`${record.targetType}:${record.targetId}`" placement="topLeft">
+                <code class="ellipsis-text">{{ record.targetType }}:{{ record.targetId }}</code>
+              </ATooltip>
+              <span v-else class="a-color-text-tertiary">—</span>
+            </template>
+
+            <template v-else-if="column.key === 'summary'">
+              <ATooltip :title="summarizeDetail(record)" placement="topLeft">
+                <span class="ellipsis-text text-xs a-color-text-secondary">{{ summarizeDetail(record) }}</span>
+              </ATooltip>
+            </template>
+
+            <template v-else-if="column.key === 'ip'">
+              <span class="font-mono text-xs a-color-text-tertiary tabular-nums">{{ record.ip || '—' }}</span>
+            </template>
           </template>
 
-          <template v-else-if="column.key === 'action'">
-            <a-tag :color="ACTION_META[record.action]?.tagColor ?? 'default'" class="m-0!">
-              {{ ACTION_META[record.action]?.label ?? record.action }}
-            </a-tag>
+          <template #expandedRowRender="{ record }">
+            <pre
+              class="m-0 p-3 rounded-[6px] border a-border-border-secondary a-bg-fill-quaternary text-xs font-mono a-color-text overflow-x-auto"
+              >{{ JSON.stringify(record.detail, null, 2) }}</pre>
           </template>
-
-          <template v-else-if="column.key === 'actor'">
-            <div v-if="record.actor" class="flex items-center gap-1.5 flex-wrap text-xs">
-              <span class="font-mono a-color-text tabular-nums">{{ record.actor.uid }}</span>
-              <a-tag
-                :color="record.actor.role === 'admin' ? 'blue' : 'default'"
-                class="m-0! text-[10px]! leading-16px! px-1.5!"
-              >
-                {{ record.actor.role === 'admin' ? '管理员' : '主播' }}
-              </a-tag>
-            </div>
-            <span v-else class="font-mono text-xs a-color-text-tertiary">system</span>
-          </template>
-
-          <template v-else-if="column.key === 'target'">
-            <code v-if="record.targetId">{{ record.targetType }}:{{ record.targetId }}</code>
-            <span v-else class="a-color-text-tertiary">—</span>
-          </template>
-
-          <template v-else-if="column.key === 'summary'">
-            <span class="text-xs a-color-text-secondary">{{ summarizeDetail(record) }}</span>
-          </template>
-
-          <template v-else-if="column.key === 'ip'">
-            <span class="font-mono text-xs a-color-text-tertiary tabular-nums">{{ record.ip || '—' }}</span>
-          </template>
-        </template>
-
-        <template #expandedRowRender="{ record }">
-          <pre
-            class="m-0 p-3 rounded-[6px] border a-border-border-secondary a-bg-fill-quaternary text-xs font-mono a-color-text overflow-x-auto"
-            >{{ JSON.stringify(record.detail, null, 2) }}</pre>
-        </template>
-      </a-table>
+        </ATable>
+      </div>
     </section>
   </div>
 </template>
