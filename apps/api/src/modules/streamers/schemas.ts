@@ -13,6 +13,7 @@ export const streamerPatchSchema = z.object({
   avatarLinkTarget: z.enum(['live', 'profile']).optional(),
   mobileCols: z.union([z.literal(1), z.literal(2)]).optional(),
   orderTemplate: emptyToNull(z.string().trim().max(200).nullable()).optional(),
+  emptyFieldText: emptyToNull(z.string().trim().max(20, '空白占位文案最多 20 个字').nullable()).optional(),
   liveroomId: emptyToNull(z.string().trim().max(32).nullable()).optional(),
   favicon: emptyToNull(z.string().trim().max(1000).nullable()).optional(),
   theme: emptyToNull(z.string().trim().regex(HEX_COLOR_RE, '主题色格式必须为 hex').nullable()).optional(),

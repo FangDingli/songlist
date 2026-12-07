@@ -54,6 +54,7 @@ export interface StreamerDetail {
   avatarLinkTarget: 'live' | 'profile'
   mobileCols: 1 | 2
   orderTemplate: string | null
+  emptyFieldText: string | null
   liveroomId: string | null
   favicon: string | null
   theme: string | null

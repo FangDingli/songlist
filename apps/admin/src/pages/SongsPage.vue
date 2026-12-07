@@ -13,7 +13,14 @@ import {
   UndoOutlined,
   UploadOutlined
 } from '@antdv-next/icons'
-import { isPaidSong, songLangs, songTags } from '@songlist/shared'
+import {
+  getMissingSongFields,
+  isBlankOrUnknown,
+  isIncompleteSong,
+  isPaidSong,
+  songLangs,
+  songTags
+} from '@songlist/shared'
 import { App, type SegmentedProps, type TableColumnsType } from 'antdv-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -53,10 +60,13 @@ const loading = ref(false)
 const exporting = ref(false)
 const allSongs = ref<SongItem[]>([])
 
+type CompletenessMode = 'all' | 'incomplete-first' | 'incomplete-only'
+
 const keyword = ref('')
 const selectedLang = ref<string | undefined>(undefined)
 const selectedGenre = ref<string | undefined>(undefined)
 const selectedPaid = ref<'paid' | 'free' | undefined>(undefined)
+const completenessMode = ref<CompletenessMode>('all')
 const includeDeleted = ref(false)
 const showAllGenres = ref(false)
 
@@ -79,9 +89,11 @@ const tagStats = computed(() => {
 
   for (const s of activeSongs.value) {
     for (const l of songLangs(s)) {
+      if (isBlankOrUnknown(l)) continue
       langMap.set(l, (langMap.get(l) ?? 0) + 1)
     }
     for (const g of songTags(s)) {
+      if (isBlankOrUnknown(g)) continue
       genreMap.set(g, (genreMap.get(g) ?? 0) + 1)
     }
     if (isPaidSong(s)) paidCount++
@@ -98,6 +110,8 @@ const tagStats = computed(() => {
   }
 })
 
+const incompleteCount = computed(() => activeSongs.value.filter(isIncompleteSong).length)
+
 /** 全前端瞬时组合筛选（一次请求全量拉取，不反复请求后端） */
 const filteredSongs = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
@@ -105,9 +119,11 @@ const filteredSongs = computed(() => {
   const genre = selectedGenre.value
   const paid = selectedPaid.value
   const showDeleted = includeDeleted.value
+  const compMode = completenessMode.value
 
-  return allSongs.value.filter(s => {
+  const matched = allSongs.value.filter(s => {
     if (!showDeleted && s.deletedAt) return false
+    if (compMode === 'incomplete-only' && !isIncompleteSong(s)) return false
     if (paid === 'paid' && !isPaidSong(s)) return false
     if (paid === 'free' && isPaidSong(s)) return false
     if (lang && !songLangs(s).includes(lang)) return false
@@ -118,12 +134,20 @@ const filteredSongs = computed(() => {
     }
     return true
   })
+
+  if (compMode === 'incomplete-first') {
+    // 信息不完整歌曲置顶，保留组内原有顺序
+    return [...matched].sort((a, b) => Number(isIncompleteSong(b)) - Number(isIncompleteSong(a)))
+  }
+  return matched
 })
 
 const totalActiveSongs = computed(() => activeSongs.value.length)
 const visibleGenres = computed(() => (showAllGenres.value ? tagStats.value.genres : tagStats.value.genres.slice(0, 14)))
 const suggestedLangs = computed(() => tagStats.value.languages.map(l => l.name))
 const suggestedGenres = computed(() => tagStats.value.genres.map(g => g.name))
+const langCountsMap = computed(() => Object.fromEntries(tagStats.value.languages.map(l => [l.name, l.count])))
+const genreCountsMap = computed(() => Object.fromEntries(tagStats.value.genres.map(g => [g.name, g.count])))
 
 const hasFilter = computed(
   () =>
@@ -131,8 +155,15 @@ const hasFilter = computed(
     Boolean(selectedLang.value) ||
     Boolean(selectedGenre.value) ||
     Boolean(selectedPaid.value) ||
+    completenessMode.value !== 'all' ||
     includeDeleted.value
 )
+
+const completenessSegmentOptions = computed<SegmentedProps['options']>(() => [
+  { value: 'all', label: '全部信息' },
+  { value: 'incomplete-first', label: `待完善优先 (${incompleteCount.value})` },
+  { value: 'incomplete-only', label: `仅看待完善 (${incompleteCount.value})` }
+])
 
 const paidSegmentValue = computed<'all' | 'free' | 'paid'>(() => selectedPaid.value ?? 'all')
 const paidSegmentOptions = computed<SegmentedProps['options']>(() => [
@@ -207,12 +238,25 @@ function handlePaidSegmentChange(val: string | number) {
   }
 }
 
+function handleCompletenessChange(val: string | number) {
+  if (val === 'incomplete-first' || val === 'incomplete-only') {
+    completenessMode.value = val
+  } else {
+    completenessMode.value = 'all'
+  }
+}
+
 function clearFilters() {
   keyword.value = ''
   selectedLang.value = undefined
   selectedGenre.value = undefined
   selectedPaid.value = undefined
+  completenessMode.value = 'all'
   includeDeleted.value = false
+}
+
+function displaySongGenres(song: SongItem): string[] {
+  return songTags(song).filter(t => !isBlankOrUnknown(t))
 }
 
 function openCreate() {
@@ -332,6 +376,10 @@ onMounted(() => {
               <span class="a-color-text-tertiary">·</span>
               <span style="color: var(--studio-ochre)" class="font-600">{{ tagStats.paid.paid }} 首付费</span>
             </template>
+            <template v-if="incompleteCount > 0">
+              <span class="a-color-text-tertiary">·</span>
+              <span class="a-color-warning font-600">{{ incompleteCount }} 首待完善</span>
+            </template>
             <template v-if="currentDetail?.songsUpdatedAt">
               <span class="a-color-text-tertiary">·</span>
               <span class="a-color-text-tertiary">更新于 {{ formatDate(currentDetail.songsUpdatedAt) }}</span>
@@ -383,6 +431,15 @@ onMounted(() => {
             :options="paidSegmentOptions"
             @change="handlePaidSegmentChange"
           />
+
+          <ATooltip title="按歌手、语种、曲风是否已填写判断歌曲信息完整性">
+            <ASegmented
+              v-if="incompleteCount > 0 || completenessMode !== 'all'"
+              :value="completenessMode"
+              :options="completenessSegmentOptions"
+              @change="handleCompletenessChange"
+            />
+          </ATooltip>
 
           <label class="inline-flex items-center gap-2 text-xs a-color-text-secondary cursor-pointer select-none">
             <ASwitch
@@ -499,27 +556,44 @@ onMounted(() => {
                 <ATag v-if="record.deletedAt" color="error" class="m-0! text-[10px]! leading-16px! px-1! shrink-0">
                   已删
                 </ATag>
+                <ATooltip
+                  v-else-if="isIncompleteSong(record)"
+                  :title="`缺少：${getMissingSongFields(record).join('、')}`"
+                >
+                  <ATag color="warning" class="m-0! text-[10px]! leading-16px! px-1! shrink-0">待完善</ATag>
+                </ATooltip>
               </div>
             </template>
 
             <template v-else-if="column.key === 'singer'">
-              <ATooltip v-if="record.singer" :title="record.singer" placement="topLeft">
+              <ATooltip v-if="!isBlankOrUnknown(record.singer)" :title="record.singer" placement="topLeft">
                 <span class="ellipsis-text text-xs a-color-text-secondary">{{ record.singer }}</span>
               </ATooltip>
-              <span v-else class="text-xs a-color-text-tertiary">—</span>
+              <ATooltip v-else title="未填写有效歌手，可点击编辑补充" placement="topLeft">
+                <span class="text-xs a-color-warning">
+                  {{ record.singer.trim() === '未知' ? '未知' : '未填' }}
+                </span>
+              </ATooltip>
             </template>
 
             <template v-else-if="column.key === 'lang'">
-              <ATooltip v-if="record.lang" :title="record.lang" placement="topLeft">
+              <ATooltip v-if="!isBlankOrUnknown(record.lang)" :title="record.lang" placement="topLeft">
                 <ATag class="m-0! max-w-full ellipsis-text">{{ record.lang }}</ATag>
               </ATooltip>
-              <span v-else class="text-xs a-color-text-tertiary">—</span>
+              <ATooltip v-else title="未填写有效语种，可点击编辑补充" placement="topLeft">
+                <span class="text-xs a-color-warning">
+                  {{ record.lang.trim() === '未知' ? '未知' : '未填' }}
+                </span>
+              </ATooltip>
             </template>
 
             <template v-else-if="column.key === 'genre'">
-              <div v-if="songTags(record).length > 0" class="flex items-center flex-nowrap gap-1 overflow-hidden">
+              <div
+                v-if="displaySongGenres(record).length > 0"
+                class="flex items-center flex-nowrap gap-1 overflow-hidden"
+              >
                 <ATag
-                  v-for="t in songTags(record).slice(0, 2)"
+                  v-for="t in displaySongGenres(record).slice(0, 2)"
                   :key="t"
                   :color="presetTagColor(t)"
                   class="m-0! cursor-pointer shrink-0"
@@ -527,11 +601,13 @@ onMounted(() => {
                 >
                   {{ t }}
                 </ATag>
-                <ATooltip v-if="songTags(record).length > 2" :title="songTags(record).join(' / ')">
-                  <ATag class="m-0! shrink-0 tabular-nums">+{{ songTags(record).length - 2 }}</ATag>
+                <ATooltip v-if="displaySongGenres(record).length > 2" :title="displaySongGenres(record).join(' / ')">
+                  <ATag class="m-0! shrink-0 tabular-nums">+{{ displaySongGenres(record).length - 2 }}</ATag>
                 </ATooltip>
               </div>
-              <span v-else class="text-xs a-color-text-tertiary">—</span>
+              <ATooltip v-else title="未填写曲风标签，可点击编辑补充" placement="topLeft">
+                <span class="text-xs a-color-warning">未填</span>
+              </ATooltip>
             </template>
 
             <template v-else-if="column.key === 'paid'">
@@ -619,6 +695,8 @@ onMounted(() => {
       :editingSong="editingSong"
       :suggestedLangs="suggestedLangs"
       :suggestedGenres="suggestedGenres"
+      :langCounts="langCountsMap"
+      :genreCounts="genreCountsMap"
       @saved="fetchAllSongs"
     />
 

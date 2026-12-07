@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { songTags, type ViewerSong } from './types'
+import { isBlankOrUnknown, resolveDisplayField, songTags, type ViewerSong } from './types'
 
 const props = withDefaults(
   defineProps<{
@@ -21,6 +21,8 @@ const props = withDefaults(
     copied?: boolean
     /** 弹窗内嵌预览时直接展开备注行（普通网格卡片保持固定 96px 高度、悬浮展示备注） */
     inlineRemark?: boolean
+    /** 未填写字段（歌手/语种/曲风）的占位文案；为空时留空不显示 */
+    emptyFieldText?: string | null
   }>(),
   {
     dark: false,
@@ -28,7 +30,8 @@ const props = withDefaults(
     highlighted: false,
     selected: false,
     copied: false,
-    inlineRemark: false
+    inlineRemark: false,
+    emptyFieldText: ''
   }
 )
 
@@ -94,7 +97,7 @@ function tagStyle(key: string) {
 }
 
 const allTags = computed(() => {
-  const tags = songTags(props.song)
+  const tags = songTags(props.song).filter(t => !isBlankOrUnknown(t))
   const counts = props.tagCounts
   if (!counts) return tags
   return tags
@@ -102,6 +105,12 @@ const allTags = computed(() => {
     .sort((a, b) => b.count - a.count || a.i - b.i)
     .map(x => x.tag)
 })
+
+const fallbackPlaceholder = computed(() => props.emptyFieldText?.trim() ?? '')
+const displaySinger = computed(() => resolveDisplayField(props.song.singer, fallbackPlaceholder.value))
+const displayLang = computed(() => resolveDisplayField(props.song.lang, fallbackPlaceholder.value))
+const isPlaceholderLang = computed(() => isBlankOrUnknown(props.song.lang) && Boolean(displayLang.value))
+const emptyTagLabel = computed(() => (allTags.value.length === 0 ? fallbackPlaceholder.value : ''))
 
 const MAX_TAGS = 8
 const CARD_INSET = 38
@@ -169,7 +178,9 @@ const tagLayout = computed(() => {
       <div class="vsc-row-top">
         <h3 class="vsc-title" :title="song.title">{{ song.title }}</h3>
         <div class="vsc-meta">
-          <span v-if="song.lang" class="vsc-lang">{{ song.lang }}</span>
+          <span v-if="displayLang" class="vsc-lang" :class="{ 'vsc-lang-placeholder': isPlaceholderLang }">
+            {{ displayLang }}
+          </span>
           <span v-if="paidLabel" class="vsc-paid" :title="`付费点歌：${paidLabel}`">
             <span class="vsc-paid-dot" aria-hidden="true" />
             <span>{{ paidLabel }}</span>
@@ -216,7 +227,7 @@ const tagLayout = computed(() => {
 
       <!-- 第二行：歌手 + 柔粉彩胶囊曲风标签 -->
       <div class="vsc-row-bottom">
-        <p class="vsc-singer" :title="song.singer">{{ song.singer || '—' }}</p>
+        <p class="vsc-singer" :title="displaySinger">{{ displaySinger }}</p>
 
         <div class="vsc-tags-wrap" :title="allTags.join('、')">
           <div
@@ -228,6 +239,9 @@ const tagLayout = computed(() => {
               {{ tag }}
             </span>
           </div>
+          <span v-else-if="emptyTagLabel" class="vsc-tag vsc-tag-more">
+            {{ emptyTagLabel }}
+          </span>
           <span v-if="tagLayout.rest > 0" class="vsc-tag vsc-tag-more" :title="`全部曲风：${allTags.join('、')}`">
             +{{ tagLayout.rest }}
           </span>
@@ -354,7 +368,7 @@ const tagLayout = computed(() => {
 .vsc-no {
   position: absolute;
   right: 16px;
-  top: -30px;
+  top: -20px;
   font-size: 52px;
   line-height: 1;
   font-weight: 900;
@@ -414,6 +428,12 @@ const tagLayout = computed(() => {
   font-weight: 700;
   letter-spacing: 0.02em;
   color: rgb(var(--v-brand-strong, 9 88 217));
+}
+
+.vsc-lang-placeholder {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(var(--v-text-tertiary, 140 148 162));
 }
 
 .vsc-paid {

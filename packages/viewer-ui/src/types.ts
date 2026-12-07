@@ -1,6 +1,13 @@
-import { isPaidSong, songLangs, songTags, type AvatarLinkTarget } from '@songlist/shared'
+import {
+  isBlankOrUnknown,
+  isPaidSong,
+  resolveDisplayField,
+  songLangs,
+  songTags,
+  type AvatarLinkTarget
+} from '@songlist/shared'
 
-export { isPaidSong, songLangs, songTags }
+export { isBlankOrUnknown, isPaidSong, resolveDisplayField, songLangs, songTags }
 
 export interface ViewerSong {
   id: number
@@ -23,6 +30,8 @@ export interface ViewerMeta {
   bg?: { mobile?: string; desktop?: string }
   mobileCols?: 1 | 2
   orderTemplate?: string
+  /** 未填写字段（歌手/语种/曲风）在观众端的占位文案；留空则对应位置空着 */
+  emptyFieldText?: string
   uid?: string
   liveroomId?: string
   userProfileUrl?: string
@@ -47,17 +56,24 @@ export const DEFAULT_VIEWER_META: ViewerMeta = {
   orderTemplate: '点歌 {title} {singer}'
 }
 
-/** 渲染点歌口令 */
+/** 渲染点歌口令（忽略空白或历史「未知」占位并折叠多余空格） */
 export function formatViewerOrder(
   song: Pick<ViewerSong, 'title' | 'singer' | 'lang' | 'genre'>,
   meta: ViewerMeta
 ): string {
   const tpl = meta.orderTemplate?.trim() || DEFAULT_VIEWER_META.orderTemplate!
+  const singer = resolveDisplayField(song.singer, '')
+  const lang = resolveDisplayField(song.lang, '')
+  const tags = songTags(song)
+    .filter(t => !isBlankOrUnknown(t))
+    .join('、')
   return tpl
     .replaceAll('{title}', song.title)
-    .replaceAll('{singer}', song.singer)
-    .replaceAll('{lang}', song.lang)
-    .replaceAll('{tags}', songTags(song).join('、'))
+    .replaceAll('{singer}', singer)
+    .replaceAll('{lang}', lang)
+    .replaceAll('{tags}', tags)
+    .replace(/\s{2,}/g, ' ')
+    .trim()
 }
 
 /** 运行时按行序补齐稳定前端 id（从 1 起） */

@@ -90,6 +90,7 @@ export interface StreamerDetailDto {
   avatarLinkTarget: AvatarLinkTarget
   mobileCols: 1 | 2
   orderTemplate: string | null
+  emptyFieldText: string | null
   liveroomId: string | null
   favicon: string | null
   theme: string | null
@@ -293,6 +294,7 @@ export function getStreamerDetail(db: AppDb, streamerId: string, publicBaseUrl: 
     avatarLinkTarget: s.avatarLinkTarget === 'profile' ? 'profile' : 'live',
     mobileCols: (s.mobileCols === 2 ? 2 : 1) as 1 | 2,
     orderTemplate: s.orderTemplate,
+    emptyFieldText: s.emptyFieldText,
     liveroomId: s.liveroomId,
     favicon: s.favicon,
     theme: s.theme,
@@ -452,6 +454,7 @@ export async function updateStreamerConfig(
           ...(input.avatarLinkTarget !== undefined ? { avatarLinkTarget: input.avatarLinkTarget } : {}),
           ...(input.mobileCols !== undefined ? { mobileCols: input.mobileCols } : {}),
           ...(input.orderTemplate !== undefined ? { orderTemplate: input.orderTemplate } : {}),
+          ...(input.emptyFieldText !== undefined ? { emptyFieldText: input.emptyFieldText } : {}),
           ...(input.liveroomId !== undefined ? { liveroomId: input.liveroomId } : {}),
           ...(input.favicon !== undefined ? { favicon: input.favicon } : {}),
           ...(nextTheme !== undefined ? { theme: nextTheme } : {}),

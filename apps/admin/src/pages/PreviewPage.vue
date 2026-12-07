@@ -56,6 +56,7 @@ const effectiveMeta = computed<ViewerMeta>(() => {
     theme: d.theme,
     themeForced: d.themeForced,
     orderTemplate: d.orderTemplate,
+    emptyFieldText: d.emptyFieldText,
     favicon: d.favicon,
     mobileCols: d.mobileCols ?? base.mobileCols
   }

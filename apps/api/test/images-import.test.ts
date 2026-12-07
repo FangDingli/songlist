@@ -144,8 +144,8 @@ describe('P1-10 背景图上传管线 & P1-18 Excel 简单导入', () => {
       items: Array<{ title: string; singer: string; lang: string }>
     }
     expect(songsAfter1.items[0]!.singer).toBe('周杰伦、阿信')
-    expect(songsAfter1.items[1]!.singer).toBe('未知')
-    expect(songsAfter1.items[1]!.lang).toBe('未知')
+    expect(songsAfter1.items[1]!.singer).toBe('')
+    expect(songsAfter1.items[1]!.lang).toBe('')
 
     // 全量覆盖缺少 confirm 返回 422
     const xlsx2 = await buildSampleXlsxBuffer([['新歌一', '歌手X', '日语', '摇滚', '', '', '']])

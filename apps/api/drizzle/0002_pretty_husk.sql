@@ -1,0 +1,1 @@
+ALTER TABLE `streamers` ADD `empty_field_text` text;

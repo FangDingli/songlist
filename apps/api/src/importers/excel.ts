@@ -44,12 +44,12 @@ function cellText(cell: ExcelJS.Cell): string {
 }
 
 function normalizeSinger(raw: string): string {
-  if (!raw) return '未知'
+  if (!raw) return ''
   const parts = raw
     .split(/[;；&]/)
     .map(s => s.trim())
     .filter(Boolean)
-  return parts.length > 0 ? parts.join('、') : '未知'
+  return parts.join('、')
 }
 
 /**
@@ -128,7 +128,7 @@ export async function parseExcelBuffer(
     rows.push({
       title,
       singer: normalizeSinger(rawSinger),
-      lang: rawLang || '未知',
+      lang: rawLang,
       genre: rawGenre,
       sc: null,
       paid: rawPaid || null,

@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import {
   deriveSeed,
+  getMissingSongFields,
+  isBlankOrUnknown,
+  isIncompleteSong,
   isPaidSong,
   isValidStreamerId,
   normalizeAlias,
   normalizeId,
   normalizeTitle,
+  resolveDisplayField,
   songLangs,
   songTags
 } from '@songlist/shared'
@@ -43,6 +47,23 @@ describe('共享纯函数与工具单元测试', () => {
     expect(isPaidSong({ paid: null, sc: '30' })).toBe(true)
     expect(isPaidSong({ paid: null, sc: '0' })).toBe(false)
     expect(isPaidSong({ paid: '', sc: null })).toBe(false)
+  })
+
+  test('isBlankOrUnknown / resolveDisplayField / isIncompleteSong 准确判定缺失字段', () => {
+    expect(isBlankOrUnknown('')).toBe(true)
+    expect(isBlankOrUnknown('   ')).toBe(true)
+    expect(isBlankOrUnknown('未知')).toBe(true)
+    expect(isBlankOrUnknown('国语')).toBe(false)
+
+    expect(resolveDisplayField('未知', null)).toBe('')
+    expect(resolveDisplayField('', '待补充')).toBe('待补充')
+    expect(resolveDisplayField('未知', '未知')).toBe('未知')
+    expect(resolveDisplayField('周杰伦', '未知')).toBe('周杰伦')
+
+    expect(getMissingSongFields({ singer: '周杰伦', lang: '国语', genre: '流行' })).toEqual([])
+    expect(isIncompleteSong({ singer: '周杰伦', lang: '国语', genre: '流行' })).toBe(false)
+    expect(getMissingSongFields({ singer: '未知', lang: '', genre: '未知' })).toEqual(['歌手', '语种', '曲风'])
+    expect(isIncompleteSong({ singer: '周杰伦', lang: '国语', genre: '' })).toBe(true)
   })
 
   test('deriveSeed 保留中性色并调整浅淡种子色', () => {
@@ -116,6 +137,7 @@ describe('共享纯函数与工具单元测试', () => {
       avatarLinkTarget: 'live',
       mobileCols: 1,
       orderTemplate: '点歌 {title}',
+      emptyFieldText: null,
       liveroomId: '32408436',
       favicon: null,
       theme: '#1677FF',
@@ -148,6 +170,16 @@ describe('共享纯函数与工具单元测试', () => {
     expect('mobileCols' in cfg).toBe(false)
     expect('avatarManual' in cfg).toBe(false)
     expect('aliases' in cfg).toBe(false)
+    expect('emptyFieldText' in cfg).toBe(false)
+
+    const cfgWithEmpty = buildPublishedConfig({
+      streamer: { ...streamer, emptyFieldText: '待补充' },
+      accountUid: '123456',
+      aliases: [],
+      activeBg: null,
+      publicBaseUrl: ''
+    })
+    expect(cfgWithEmpty.emptyFieldText).toBe('待补充')
   })
 
   test('withLock 排队串行，tryWithLock 并发冲突立即抛 409', async () => {

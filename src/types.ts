@@ -34,6 +34,8 @@ export interface StreamerMeta {
   mobileCols?: 1 | 2
   /** 点歌口令模板,占位符 {title} {singer} {lang} {tags} */
   orderTemplate?: string
+  /** 观众端未填写字段（歌手/语种/曲风）的占位文案；缺省或留空则不显示 */
+  emptyFieldText?: string
   /** 主播 B 站 UID,与 userProfileUrl 同源 */
   uid?: string
   /** 直播间 ID,与 liveUrl 同源 */

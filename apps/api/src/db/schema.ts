@@ -45,6 +45,7 @@ export const streamers = sqliteTable(
     avatarLinkTarget: text('avatar_link_target').notNull().default('live'),
     mobileCols: integer('mobile_cols').notNull().default(1),
     orderTemplate: text('order_template'),
+    emptyFieldText: text('empty_field_text'),
     liveroomId: text('liveroom_id'),
     favicon: text('favicon'),
     theme: text('theme'),

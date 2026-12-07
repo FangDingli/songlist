@@ -893,6 +893,7 @@ onBeforeUnmount(() => {
                 :dark="dark"
                 :card-width="cardW"
                 :tag-counts="genreCounts"
+                :empty-field-text="meta.emptyFieldText"
                 :highlighted="song.id === highlightId"
                 :copied="song.id === copiedId"
                 :style="{ '--i': (ri * 2 + ci) % 8 }"

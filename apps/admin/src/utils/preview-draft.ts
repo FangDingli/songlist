@@ -10,6 +10,7 @@ export interface SettingsPreviewDraft {
   theme?: string
   themeForced?: boolean
   orderTemplate?: string
+  emptyFieldText?: string
   favicon?: string
   mobileCols?: 1 | 2
   savedAt: number

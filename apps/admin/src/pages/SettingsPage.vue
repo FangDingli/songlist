@@ -57,9 +57,12 @@ const PLACEHOLDERS = [
   { token: '{tags}', label: '曲风' }
 ]
 
+const EMPTY_PLACEHOLDER_PRESETS = ['未知', '待补充', '—'] as const
+
 const PREVIEW_SONGS: ViewerSong[] = [
   { id: 1, title: '晴天', singer: '周杰伦', lang: '国语', genre: '流行/怀旧' },
-  { id: 2, title: 'Lemon', singer: '米津玄师', lang: '日语', genre: '日系', paid: '30SC', video: 'BV1xx411c7mD' }
+  { id: 2, title: 'Lemon', singer: '米津玄师', lang: '日语', genre: '日系', paid: '30SC', video: 'BV1xx411c7mD' },
+  { id: 3, title: '起风了', singer: '', lang: '', genre: '' }
 ]
 
 const { message } = App.useApp()
@@ -82,9 +85,12 @@ const form = reactive({
   theme: '',
   themeForced: false,
   orderTemplate: '',
+  emptyFieldText: '',
   favicon: '',
   mobileCols: 1 as 1 | 2
 })
+
+const showEmptyPlaceholder = ref(false)
 
 const previewMode = ref<'light' | 'dark'>(isDark.value ? 'dark' : 'light')
 const previewSelectedIdx = ref(0)
@@ -144,6 +150,7 @@ const previewMeta = computed<ViewerMeta>(() => ({
   theme: form.theme.trim() || undefined,
   themeForced: form.themeForced,
   orderTemplate: form.orderTemplate.trim() || undefined,
+  emptyFieldText: showEmptyPlaceholder.value ? form.emptyFieldText.trim() || undefined : undefined,
   mobileCols: form.mobileCols,
   bg: {
     desktop: detail.value?.backgrounds?.desktop?.previewUrl,
@@ -196,6 +203,16 @@ function insertPlaceholder(token: string) {
   form.orderTemplate = cur ? `${cur} ${token}` : `点歌 ${token}`
 }
 
+function handleEmptyPlaceholderToggle(checked: unknown) {
+  const next = Boolean(checked)
+  showEmptyPlaceholder.value = next
+  if (next && !form.emptyFieldText.trim()) {
+    form.emptyFieldText = '未知'
+  } else if (!next) {
+    form.emptyFieldText = ''
+  }
+}
+
 function triggerPreviewSong(idx: number) {
   previewSelectedIdx.value = idx
   previewToastVisible.value = true
@@ -216,6 +233,7 @@ function openFullPreviewTab() {
     theme: form.theme.trim() || undefined,
     themeForced: form.themeForced,
     orderTemplate: form.orderTemplate.trim() || undefined,
+    emptyFieldText: showEmptyPlaceholder.value ? form.emptyFieldText.trim() || undefined : undefined,
     favicon: form.favicon.trim() || undefined,
     mobileCols: form.mobileCols
   })
@@ -237,6 +255,8 @@ function fillForm(d: StreamerDetail) {
   form.theme = d.theme ?? ''
   form.themeForced = d.themeForced
   form.orderTemplate = d.orderTemplate ?? ''
+  form.emptyFieldText = d.emptyFieldText ?? ''
+  showEmptyPlaceholder.value = Boolean(d.emptyFieldText?.trim())
   form.favicon = d.favicon ?? ''
   form.mobileCols = d.mobileCols
   snapshotJson.value = JSON.stringify(form)
@@ -278,6 +298,7 @@ async function handleSave() {
         theme: form.theme.trim() || null,
         themeForced: form.themeForced,
         orderTemplate: form.orderTemplate.trim() || null,
+        emptyFieldText: showEmptyPlaceholder.value ? form.emptyFieldText.trim() || null : null,
         favicon: form.favicon.trim() || null,
         mobileCols: form.mobileCols
       })
@@ -320,9 +341,7 @@ onBeforeUnmount(() => {
         <div>
           <div class="console-eyebrow">SITE &amp; THEME · /{{ streamerId }}</div>
           <h1 class="text-xl font-600 a-color-text mt-1 mb-0">站点配置</h1>
-          <p class="text-xs a-color-text-secondary mt-1 mb-0">
-            修改标题、头像跳转、主题配色、点歌口令与双端页面背景图；保存后需点击顶部「发布」更新观众端静态文件。
-          </p>
+          <p class="text-xs a-color-text-secondary mt-1 mb-0">修改标题、头像跳转、主题配色、点歌口令与双端页面背景图</p>
         </div>
 
         <ASpace :size="8" wrap>
@@ -364,7 +383,7 @@ onBeforeUnmount(() => {
                   <div>
                     <div class="text-sm font-600 a-color-text">手动固定静态头像</div>
                     <div class="text-xs a-color-text-tertiary mt-0.5">
-                      开启后仅使用上方静态地址，不通过 UID 动态同步（遇 B 站默认无头图时启用）
+                      开启后仅使用上方图片地址，不通过 UID 动态获取（如头像获取失败时启用）
                     </div>
                   </div>
                   <ASwitch :checked="form.avatarManual" @change="(v: unknown) => (form.avatarManual = Boolean(v))" />
@@ -378,10 +397,10 @@ onBeforeUnmount(() => {
 
                 <!-- 直播间 ID（只读展示）与点击头像跳转目标 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <AFormItem label="B 站直播间 ID（只读）" class="mb-0">
+                  <AFormItem label="B 站直播间 ID（不允许修改）" class="mb-0">
                     <AInput :value="liveRoomId || '暂未配置'" disabled class="font-mono" />
                     <div class="mt-1.5 flex items-center justify-between gap-2 flex-wrap text-xs a-color-text-tertiary">
-                      <span>由管理员在「账号管理」中统一维护</span>
+                      <span>由管理员统一维护</span>
                       <a
                         v-if="liveRoomUrl"
                         :href="liveRoomUrl"
@@ -453,8 +472,7 @@ onBeforeUnmount(() => {
                   >
                     <InfoCircleOutlined class="a-color-primary mt-0.5 shrink-0" />
                     <span>
-                      系统会对过浅、过亮或饱和度偏低的自定义颜色进行可读性自动微调，以保证按钮与文字在亮/暗模式下清晰可读；
-                      如不希望系统自动调整主色，可打开下方的「强制保留原色作主色」开关。
+                      系统会对过浅、过亮或饱和度偏低的自定义颜色进行可读性自动微调，以保证按钮与文字在亮/暗模式下清晰可读；但考虑到有的主播有自己的应援色，如不希望系统自动调整主色，可打开下方的「强制保留原色作主色」开关。
                     </span>
                   </div>
 
@@ -487,9 +505,6 @@ onBeforeUnmount(() => {
                 >
                   <div>
                     <div class="text-sm font-600 a-color-text">强制保留原色作主色</div>
-                    <div class="text-xs a-color-text-tertiary mt-0.5">
-                      开启后不对浅淡色做压深调整，品牌主色按原样呈现（正文与按钮白字对比度仍由观众端自动保障）
-                    </div>
                   </div>
                   <ASwitch :checked="form.themeForced" @change="(v: unknown) => (form.themeForced = Boolean(v))" />
                 </div>
@@ -506,8 +521,8 @@ onBeforeUnmount(() => {
 
                 <ADivider class="my-3!" />
 
-                <AFormItem label="点歌口令模板" class="mb-0">
-                  <AInput v-model:value="form.orderTemplate" placeholder="点歌 {title} {singer}" :maxlength="200" />
+                <AFormItem label="点歌口令模板" class="mb-3">
+                  <AInput v-model:value="form.orderTemplate" placeholder="默认点歌 +歌名 +歌手" :maxlength="200" />
                   <div class="flex flex-wrap items-center gap-1.5 mt-2">
                     <span class="text-xs a-color-text-tertiary">插入占位符：</span>
                     <AButton v-for="p in PLACEHOLDERS" :key="p.token" size="small" @click="insertPlaceholder(p.token)">
@@ -516,6 +531,46 @@ onBeforeUnmount(() => {
                     </AButton>
                   </div>
                 </AFormItem>
+
+                <ADivider class="my-3!" />
+
+                <!-- 未填写字段在观众端的占位展示配置 -->
+                <div
+                  class="rounded-[6px] border a-border-border-secondary a-bg-fill-quaternary px-3.5 py-2.5 space-y-2.5"
+                >
+                  <div class="flex items-center justify-between gap-4">
+                    <div>
+                      <div class="text-sm font-600 a-color-text">未填信息显示占位文案</div>
+                      <div class="text-xs a-color-text-tertiary mt-0.5">
+                        关闭时（默认），歌曲未填写的歌手、语种、曲风在观众端直接留空；开启后可自定义统一显示的文案（如「未知」）
+                      </div>
+                    </div>
+                    <ASwitch :checked="showEmptyPlaceholder" @change="handleEmptyPlaceholderToggle" />
+                  </div>
+
+                  <div v-if="showEmptyPlaceholder" class="pt-1 border-t a-border-border-secondary space-y-2">
+                    <AInput
+                      v-model:value="form.emptyFieldText"
+                      placeholder="输入空白占位文案，如 未知、待补充、—（留空则不显示）"
+                      :maxlength="20"
+                      allowClear
+                    />
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-xs a-color-text-tertiary">快捷填入：</span>
+                      <AButton
+                        v-for="preset in EMPTY_PLACEHOLDER_PRESETS"
+                        :key="preset"
+                        size="small"
+                        :autoInsertSpace="false"
+                        :color="form.emptyFieldText.trim() === preset ? 'primary' : 'default'"
+                        :variant="form.emptyFieldText.trim() === preset ? 'solid' : 'outlined'"
+                        @click="form.emptyFieldText = preset"
+                      >
+                        {{ preset }}
+                      </AButton>
+                    </div>
+                  </div>
+                </div>
               </div>
             </ACard>
           </AForm>
@@ -635,6 +690,7 @@ onBeforeUnmount(() => {
                   :no="idx + 1"
                   :dark="previewDark"
                   :cardWidth="form.mobileCols === 2 ? 190 : 380"
+                  :emptyFieldText="previewMeta.emptyFieldText"
                   :selected="previewSelectedIdx === idx"
                   :copied="previewSelectedIdx === idx && previewToastVisible"
                   @order="triggerPreviewSong(idx)"

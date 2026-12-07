@@ -122,15 +122,26 @@ describe('新增能力：全量拉取/导出、直播间权限、头像跳转、
     })
     expect(forbiddenRes.status).toBe(403)
 
-    // 非管理员可以修改 avatarLinkTarget
+    // 非管理员可以修改 avatarLinkTarget 与 emptyFieldText
     const okRes = await ctx.req('/api/streamers/shio', {
       method: 'PATCH',
       session: userSession,
-      body: { avatarLinkTarget: 'profile' }
+      body: { avatarLinkTarget: 'profile', emptyFieldText: '待补充' }
     })
     expect(okRes.status).toBe(200)
-    const detail = (await okRes.json()) as { avatarLinkTarget: string }
+    const detail = (await okRes.json()) as { avatarLinkTarget: string; emptyFieldText: string | null }
     expect(detail.avatarLinkTarget).toBe('profile')
+    expect(detail.emptyFieldText).toBe('待补充')
+
+    // 清空 emptyFieldText 后恢复 null（观众端不展示占位文案）
+    const clearRes = await ctx.req('/api/streamers/shio', {
+      method: 'PATCH',
+      session: userSession,
+      body: { emptyFieldText: '' }
+    })
+    expect(clearRes.status).toBe(200)
+    const cleared = (await clearRes.json()) as { emptyFieldText: string | null }
+    expect(cleared.emptyFieldText).toBeNull()
 
     // 管理员通过账号接口修改直播间 ID
     const changeLive = await ctx.req(`/api/admin/accounts/${created.account.id}`, {

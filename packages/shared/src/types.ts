@@ -21,6 +21,8 @@ export interface PublishedConfig {
     desktop?: string
   }
   orderTemplate?: string
+  /** 观众端未填写字段（歌手/语种/曲风）的占位文案；缺省或空串表示不显示 */
+  emptyFieldText?: string
   uid: string
   userProfileUrl: string
   liveroomId?: string

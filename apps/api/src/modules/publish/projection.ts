@@ -71,6 +71,7 @@ export function buildPublishedConfig(params: BuildPublishedConfigParams): Publis
     ...(streamer.mobileCols === 2 ? { mobileCols: 2 } : {}),
     ...(bg ? { bg } : {}),
     ...(nonEmpty(streamer.orderTemplate) ? { orderTemplate: streamer.orderTemplate.trim() } : {}),
+    ...(nonEmpty(streamer.emptyFieldText) ? { emptyFieldText: streamer.emptyFieldText.trim() } : {}),
     uid,
     userProfileUrl: `https://space.bilibili.com/${uid}`,
     ...(nonEmpty(liveroomId)
