@@ -23,6 +23,8 @@
     "fmt:check": "oxfmt --check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
+    "migrate:apply": "bun scripts/migrate-local.ts --apply",
+    "migrate:prepare": "bun scripts/migrate-local.ts --prepare",
     "preview": "vite preview",
     "publish:local": "bun --filter @songlist/api publish:local",
     "studio": "node scripts/studio.mjs",
