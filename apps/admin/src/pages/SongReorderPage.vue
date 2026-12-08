@@ -406,9 +406,7 @@ onBeforeUnmount(() => {
           <ATag class="m-0! font-mono tabular-nums">{{ formatNumber(draftList.length) }} 首有效曲目</ATag>
           <ATag v-if="isOrderDirty" color="warning" class="m-0!">顺序尚未保存</ATag>
         </div>
-        <p class="text-xs a-color-text-secondary mt-1 mb-0">
-          采用虚拟列表渲染，支持快捷规则一键重排、拖拽微调与指定行号跳转；保存后需点击顶部「发布」生效。
-        </p>
+        <p class="text-xs a-color-text-secondary mt-1 mb-0">支持快捷规则一键重排、拖拽微调与指定行号跳转</p>
       </div>
 
       <ASpace wrap :size="8">
@@ -440,7 +438,7 @@ onBeforeUnmount(() => {
       description="网页端适合做快捷规则重排或局部微调；如需大规模分组整理，建议先导出 .xlsx 歌单，在 Excel / WPS 中自由排序后通过「导入 Excel」一键更新。"
     >
       <template #action>
-        <ASpace :size="6" wrap>
+        <ASpace :size="4" wrap>
           <AButton size="small" :loading="exporting" :disabled="draftList.length === 0" @click="handleExportExcel">
             <template #icon><DownloadOutlined /></template>
             导出 Excel

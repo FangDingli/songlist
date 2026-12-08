@@ -132,7 +132,7 @@ async function handleSubmit() {
     okText="开始导入"
     cancelText="关闭"
     :confirmLoading="uploading"
-    :width="520"
+    :width="650"
     :okButtonProps="{
       disabled: !selectedFile || (mode === 'replace' && confirmText.trim().toLowerCase() !== streamerId)
     }"
@@ -140,11 +140,7 @@ async function handleSubmit() {
     @ok="handleSubmit"
   >
     <div class="space-y-4 pt-2">
-      <AAlert
-        type="info"
-        showIcon
-        title="导入仅读取第一个工作表（Sheet1），表头需包含：歌名、歌手、语种、类型、付费、歌切、备注（≤ 5MB / ≤ 10,000 行）。导入只写草稿库，不会自动发布。"
-      />
+      <AAlert type="info" showIcon title="仅支持导入模板文件，表头文字需严格按照模板文件，禁止修改" />
 
       <div
         class="rounded-[6px] border a-border-border-secondary a-bg-fill-quaternary px-3.5 py-2.5 flex items-center justify-between gap-3"
@@ -234,9 +230,7 @@ async function handleSubmit() {
               <span class="text-sm font-600 a-color-text">全量覆盖</span>
               <WarningFilled v-if="mode === 'replace'" class="a-color-warning" />
             </div>
-            <p class="text-xs a-color-text-secondary mt-1 mb-0 leading-relaxed">
-              软删当前全部旧歌后写入新曲目，并记录审计日志。
-            </p>
+            <p class="text-xs a-color-text-secondary mt-1 mb-0 leading-relaxed">删除当前全部旧歌后写入新曲目</p>
           </div>
         </div>
       </div>
@@ -245,11 +239,11 @@ async function handleSubmit() {
         <AAlert
           type="warning"
           showIcon
-          title="全量覆盖会将当前全部旧歌标记为软删除（可在「显示已删除」或「歌曲快照备份」中找回）。"
+          title="全量覆盖会将当前全部旧歌标记为删除（可在「显示已删除」或「歌曲快照备份」中找回）。"
         />
         <div>
           <p class="text-xs a-color-text mb-1.5">
-            请输入主播 ID
+            危险操作，请输入 ID
             <code>{{ streamerId }}</code>
             以确认全量覆盖：
           </p>
