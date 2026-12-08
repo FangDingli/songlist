@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia'
 import type { AppDeps } from '../../deps'
 import { requireAuth, requireStreamerAccess } from '../../plugins/auth'
+import { exportStreamerSongsExcel } from '../songs/service'
 import { streamerPatchSchema } from './schemas'
 import {
   fetchStreamerAvatarProxy,
@@ -36,6 +37,17 @@ export function createStreamerRoutes(deps: AppDeps) {
     .get('/:id/tags', ({ params, request }) => {
       const ctx = requireStreamerAccess(deps, request, params.id)
       return getStreamerTags(deps.db, ctx.streamer.id)
+    })
+    .get('/:id/export.xlsx', async ({ params, request }) => {
+      const ctx = requireStreamerAccess(deps, request, params.id)
+      const { buffer, filename } = await exportStreamerSongsExcel(deps.db, ctx.streamer.id)
+      return new Response(new Blob([new Uint8Array(buffer)]), {
+        headers: {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+          'Cache-Control': 'no-store'
+        }
+      })
     })
     .get('/:id/avatar-proxy', async ({ params, request }) => {
       const ctx = requireStreamerAccess(deps, request, params.id)

@@ -8,6 +8,7 @@ import { createAdminRoutes } from './modules/admin/routes'
 import { createAuthRoutes } from './modules/auth/routes'
 import { createBackupRoutes } from './modules/backups/routes'
 import { createImageRoutes } from './modules/images/routes'
+import { createImportRoutes } from './modules/imports/routes'
 import { createSimpleImportRoutes } from './modules/imports/simple-routes'
 import { createPublishRoutes } from './modules/publish/routes'
 import { createSongRoutes } from './modules/songs/routes'
@@ -64,6 +65,7 @@ export function createApp(deps: AppDeps) {
     .use(createBackupRoutes(deps))
     .use(createPublishRoutes(deps))
     .use(createImageRoutes(deps))
+    .use(createImportRoutes(deps))
     .use(createSimpleImportRoutes(deps))
     .use(createAdminRoutes(deps))
 }

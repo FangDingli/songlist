@@ -2,6 +2,7 @@
 import {
   AppstoreOutlined,
   AuditOutlined,
+  CloudDownloadOutlined,
   CustomerServiceOutlined,
   DownOutlined,
   HistoryOutlined,
@@ -106,6 +107,7 @@ const selectedMenuKeys = computed(() => {
   if (routeName.value === 'dashboard') return ['dashboard']
   if (routeName.value === 'streamer-songs') return ['songs']
   if (routeName.value === 'streamer-reorder') return ['reorder']
+  if (routeName.value === 'streamer-import') return ['import']
   if (routeName.value === 'streamer-settings') return ['settings']
   if (routeName.value === 'streamer-backups') return ['backups']
   if (routeName.value === 'admin-accounts') return ['accounts']
@@ -155,6 +157,11 @@ const navMenuItems = computed<NonNullable<MenuProps['items']>>(() => {
           key: 'reorder',
           icon: () => h(OrderedListOutlined),
           label: '调整顺序'
+        },
+        {
+          key: 'import',
+          icon: () => h(CloudDownloadOutlined),
+          label: '导入歌单'
         },
         {
           key: 'settings',
@@ -249,6 +256,7 @@ function handleMenuClick(info: { key: string | number }) {
   if (key === 'dashboard') go('/')
   else if (key === 'songs' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/songs`)
   else if (key === 'reorder' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/reorder`)
+  else if (key === 'import' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/import`)
   else if (key === 'settings' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/settings`)
   else if (key === 'backups' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/backups`)
   else if (key === 'accounts') go('/admin/accounts')
@@ -259,11 +267,13 @@ function switchStreamer(targetId: string) {
   const suffix =
     route.name === 'streamer-reorder'
       ? 'reorder'
-      : route.name === 'streamer-settings'
-        ? 'settings'
-        : route.name === 'streamer-backups'
-          ? 'backups'
-          : 'songs'
+      : route.name === 'streamer-import'
+        ? 'import'
+        : route.name === 'streamer-settings'
+          ? 'settings'
+          : route.name === 'streamer-backups'
+            ? 'backups'
+            : 'songs'
   switcherOpen.value = false
   switcherQuery.value = ''
   drawerOpen.value = false

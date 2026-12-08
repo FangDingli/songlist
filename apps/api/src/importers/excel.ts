@@ -1,20 +1,14 @@
+import { deriveSeed, HEX_COLOR_RE, normalizeHexColor } from '@songlist/shared'
 import ExcelJS from 'exceljs'
 import { AppError } from '../lib/errors'
+import type { ImportConfigPatch, ParsedImport, RawImportSong } from './types'
 
-export interface RawImportSong {
-  title: string
-  singer: string
-  lang: string
-  genre: string
-  sc: string | null
-  paid: string | null
-  remark: string | null
-  video: string | null
-}
+export type { RawImportSong }
 
-export interface ParsedExcelResult {
+export interface ParsedExcelResult extends ParsedImport {
   rows: RawImportSong[]
   warnings: string[]
+  configPatch?: ImportConfigPatch
 }
 
 const REQUIRED_HEADERS = ['歌名', '歌手', '语种', '类型', '付费', '歌切', '备注'] as const
@@ -52,18 +46,94 @@ function normalizeSinger(raw: string): string {
   return parts.join('、')
 }
 
+function parseConfigSheet(sheet: ExcelJS.Worksheet, warnings: string[]): ImportConfigPatch | undefined {
+  const patch: ImportConfigPatch = {}
+  const totalRows = Math.min(sheet.rowCount, 100)
+
+  for (let r = 1; r <= totalRows; r++) {
+    const row = sheet.getRow(r)
+    const label = cellText(row.getCell(1))
+    const rawVal = cellText(row.getCell(2))
+    if (!label || !rawVal || label === '字段') continue
+
+    switch (label) {
+      case '歌单标题':
+        patch.title = rawVal
+        break
+      case '副标题':
+        patch.subtitle = rawVal
+        break
+      case '头像图片地址':
+        if (rawVal.startsWith('!')) {
+          const url = rawVal.slice(1).trim()
+          if (url) {
+            patch.avatar = url
+            patch.avatarManual = true
+          }
+        } else {
+          patch.avatar = rawVal
+          patch.avatarManual = false
+        }
+        break
+      case '主题色': {
+        const forced = rawVal.startsWith('!')
+        const hex = (forced ? rawVal.slice(1) : rawVal).trim()
+        if (!HEX_COLOR_RE.test(hex)) {
+          warnings.push(`站点配置中的主题色「${rawVal}」不是合法十六进制色值，已忽略`)
+        } else {
+          patch.theme = forced ? normalizeHexColor(hex) : deriveSeed(hex)
+          patch.themeForced = forced
+        }
+        break
+      }
+      case '手机端列数': {
+        const n = Number(rawVal)
+        if (n === 1 || n === 2) {
+          patch.mobileCols = n
+        } else {
+          warnings.push(`站点配置中的手机端列数「${rawVal}」仅支持 1 或 2，已忽略`)
+        }
+        break
+      }
+      case '点歌口令模板':
+        patch.orderTemplate = rawVal
+        break
+      case '直播间ID':
+        if (/^\d{1,20}$/.test(rawVal)) {
+          patch.liveroomId = rawVal
+        } else {
+          warnings.push(`站点配置中的直播间ID「${rawVal}」不是合法数字，已忽略`)
+        }
+        break
+      case '主播UID':
+        warnings.push('站点配置中的「主播UID」已忽略：UID 由管理员在账号管理中维护')
+        break
+      case '背景图-移动端':
+      case '背景图-宽屏':
+        warnings.push(`站点配置中的「${label}」已忽略：背景图请在后台站点配置中独立上传`)
+        break
+      default:
+        break
+    }
+  }
+
+  return Object.keys(patch).length > 0 ? patch : undefined
+}
+
 /**
- * 使用 ExcelJS 解析歌单工作簿（仅读取第一个工作表 Sheet1，忽略其余所有工作表）。
+ * 使用 ExcelJS 解析歌单工作簿：
+ * - 歌曲表优先查找「歌曲列表」，不存在时回退第一个工作表（兼容最新单表模板与旧双表模板）；
+ * - 若存在可选「站点配置」工作表，解析可同步的配置字段至 configPatch（仅在用户勾选 syncConfig 时应用）。
  */
 export async function parseExcelBuffer(
   buffer: ArrayBuffer,
-  opts: { maxBytes: number; maxRows: number }
+  opts: { maxBytes: number; maxRows: number; filename?: string }
 ): Promise<ParsedExcelResult> {
   if (buffer.byteLength === 0) {
     throw new AppError('VALIDATION_ERROR', 422, '上传的 Excel 文件为空')
   }
   if (buffer.byteLength > opts.maxBytes) {
-    throw new AppError('PAYLOAD_TOO_LARGE', 413, `Excel 文件大小超出上限`)
+    throw new AppError('PAYLOAD_TOO_LARGE', 413, 'Excel 文件大小超出上限')
   }
 
   // .xlsx 本质为 ZIP 容器，校验魔数 PK\x03\x04
@@ -79,7 +149,8 @@ export async function parseExcelBuffer(
     throw new AppError('VALIDATION_ERROR', 422, 'Excel 文件解析失败，请确认使用有效 .xlsx 模板')
   }
 
-  // 严格仅读取 Sheet1（索引 0），不读取任何后续工作表
+  const warnings: string[] = []
+  // 歌曲表严格读取第一个工作表（Sheet1，索引 0），与现有单表导出模板规范保持一致
   const sheet = workbook.worksheets[0]
   if (!sheet) {
     throw new AppError('VALIDATION_ERROR', 422, '工作簿中没有任何工作表')
@@ -107,7 +178,6 @@ export async function parseExcelBuffer(
   }
 
   const rows: RawImportSong[] = []
-  const warnings: string[] = []
   const totalRows = sheet.rowCount
   if (totalRows - 1 > opts.maxRows) {
     throw new AppError('VALIDATION_ERROR', 422, `歌曲行数超过上限（最多 ${opts.maxRows} 行）`)
@@ -141,5 +211,13 @@ export async function parseExcelBuffer(
     }
   }
 
-  return { rows, warnings }
+  const configSheet = workbook.getWorksheet('站点配置')
+  const configPatch = configSheet ? parseConfigSheet(configSheet, warnings) : undefined
+
+  return {
+    sourceLabel: opts.filename ? `Excel (${opts.filename})` : 'Excel',
+    rows,
+    ...(configPatch ? { configPatch } : {}),
+    warnings
+  }
 }

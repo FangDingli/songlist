@@ -27,7 +27,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError, downloadAuthenticatedFile, eden, unwrap } from '../api/client'
 import EmptyState from '../components/EmptyState.vue'
 import RelativeTime from '../components/RelativeTime.vue'
-import SimpleImportModal from '../components/SimpleImportModal.vue'
 import SongEditorModal, { type SongItem } from '../components/SongEditorModal.vue'
 import StreamerAvatar from '../components/StreamerAvatar.vue'
 import StreamerQrModal from '../components/StreamerQrModal.vue'
@@ -72,7 +71,6 @@ const showAllGenres = ref(false)
 
 const editorOpen = ref(false)
 const editingSong = ref<SongItem | null>(null)
-const importOpen = ref(false)
 const qrOpen = ref(false)
 
 const currentDetail = computed(() => (auth.current?.id === streamerId.value ? auth.current : null))
@@ -405,9 +403,9 @@ onMounted(() => {
           <template #icon><DownloadOutlined /></template>
           导出 Excel
         </AButton>
-        <AButton @click="importOpen = true">
+        <AButton @click="router.push(`/streamers/${streamerId}/import`)">
           <template #icon><UploadOutlined /></template>
-          导入 Excel
+          导入向导
         </AButton>
         <AButton type="primary" @click="openCreate">
           <template #icon><PlusOutlined /></template>
@@ -519,7 +517,7 @@ onMounted(() => {
         <ASpace :size="8">
           <AButton v-if="hasFilter" @click="clearFilters">清除筛选</AButton>
           <template v-else>
-            <AButton @click="importOpen = true">导入 Excel</AButton>
+            <AButton @click="router.push(`/streamers/${streamerId}/import`)">前往导入向导</AButton>
             <AButton type="primary" @click="openCreate">新增歌曲</AButton>
           </template>
         </ASpace>
@@ -699,8 +697,6 @@ onMounted(() => {
       :genreCounts="genreCountsMap"
       @saved="fetchAllSongs"
     />
-
-    <SimpleImportModal v-model:open="importOpen" :streamerId="streamerId" @imported="fetchAllSongs" />
 
     <StreamerQrModal
       v-model:open="qrOpen"

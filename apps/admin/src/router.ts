@@ -48,6 +48,12 @@ export const router = createRouter({
           meta: { title: '调整顺序' }
         },
         {
+          path: 'streamers/:id/import',
+          name: 'streamer-import',
+          component: () => import('./pages/ImportPage.vue'),
+          meta: { title: '导入歌单' }
+        },
+        {
           path: 'streamers/:id/settings',
           name: 'streamer-settings',
           component: () => import('./pages/SettingsPage.vue'),
