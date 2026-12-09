@@ -33,6 +33,8 @@ index.html」的 SPA 行为。CF Pages 在构建产物没有 404.html 时会自�
 
 ### 新链路（管理后台 + 本地/云端发布）
 
+> 完整 Debian 13 VPS 上线、HTTPS 证书、Cloudflare `CfWorkerTarget` 发布、每日灾备与恢复演练步骤见 **[生产部署与运维手册（docs/deploy-vps.md）](deploy-vps.md)**。
+
 1. 在管理后台维护歌单、站点配置与双端背景图，保存后触发未发布提示。
 2. 点击「发布」（或运行 `bun run publish:local`）生成静态产物到 `data-publish/`；每次发布前自动保存歌曲快照。
 3. 从历史 `data-local/` 迁移现有主播数据：

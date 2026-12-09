@@ -3,13 +3,10 @@ import { createDbConnection } from './db/client'
 import { env } from './env'
 import { cleanupExpiredImports } from './modules/imports/service'
 import { RateLimiter } from './plugins/rate-limit'
-import { LocalDirTarget } from './publish/targets'
+import { createPublishTarget } from './publish/targets'
 
 const conn = createDbConnection(env.DATABASE_PATH)
-const publishTarget = new LocalDirTarget({
-  publishDir: env.PUBLISH_DIR,
-  publicBaseUrl: env.PUBLIC_BASE_URL
-})
+const publishTarget = createPublishTarget(env)
 const rateLimiter = new RateLimiter()
 
 const app = createApp({

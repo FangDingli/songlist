@@ -1,0 +1,19 @@
+[Unit]
+Description=Songlist Daily SQLite & Uploads Backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=songlist
+Group=songlist
+WorkingDirectory=/opt/songlist
+EnvironmentFile=/etc/songlist/api.env
+ExecStart=/opt/songlist/deploy/scripts/backup-daily.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/songlist /var/backups/songlist
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=songlist-backup

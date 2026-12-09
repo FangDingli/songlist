@@ -1,0 +1,33 @@
+[Unit]
+Description=Songlist Multi Admin API (Bun + Elysia)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=songlist
+Group=songlist
+WorkingDirectory=/opt/songlist
+EnvironmentFile=/etc/songlist/api.env
+ExecStart=/usr/local/bin/bun run /opt/songlist/apps/api/src/index.ts
+Restart=always
+RestartSec=3
+
+# 安全沙箱与资源保护（1C1G 轻量机友好）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/var/lib/songlist /var/backups/songlist
+LimitNOFILE=65535
+MemoryMax=768M
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=songlist-api
+
+[Install]
+WantedBy=multi-user.target

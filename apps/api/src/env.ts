@@ -51,6 +51,7 @@ const rawEnvSchema = z.object({
   BACKUP_DIR: z.string().min(1).default('./data/backups'),
 
   PUBLIC_BASE_URL: z.string().default(''),
+  PUBLISH_TARGET: z.enum(['local', 'cf']).default('local'),
   APP_ORIGIN: z.string().min(1).default('http://localhost:5173'),
   COOKIE_SECURE: boolFromEnv.default(false),
   TRUST_PROXY: boolFromEnv.default(false),
