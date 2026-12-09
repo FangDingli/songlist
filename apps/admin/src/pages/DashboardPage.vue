@@ -378,7 +378,7 @@ onMounted(() => {
     <!-- 检索、状态分段筛选与视图切换条 -->
     <div class="console-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-3 flex-1 min-w-0">
-        <AInput v-model:value="keyword" placeholder="搜索主播名、ID 或 UID" class="w-full sm:w-64" allowClear>
+        <AInput v-model:value="keyword" placeholder="搜索主播名、ID 或 UID" class="w-full sm:w-64">
           <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>
         </AInput>
 
@@ -525,13 +525,16 @@ onMounted(() => {
               </AButton>
             </div>
 
-            <PublishButton
-              :streamerId="item.id"
-              :dirty="item.dirty"
-              :songCount="item.songCount"
-              size="small"
-              @published="fetchStreamers"
-            />
+            <ATooltip :title="item.accountStatus === 'disabled' ? '账号已禁用，请先在账号管理中启用后再发布' : ''">
+              <PublishButton
+                :streamerId="item.id"
+                :dirty="item.dirty"
+                :songCount="item.songCount"
+                :disabled="item.accountStatus === 'disabled'"
+                size="small"
+                @published="fetchStreamers"
+              />
+            </ATooltip>
           </div>
         </article>
       </div>
@@ -626,13 +629,18 @@ onMounted(() => {
                   配置
                 </AButton>
                 <AButton size="small" type="text" @click="router.push(`/streamers/${record.id}/backups`)">备份</AButton>
-                <PublishButton
-                  :streamerId="record.id"
-                  :dirty="record.dirty"
-                  :songCount="record.songCount"
-                  size="small"
-                  @published="fetchStreamers"
-                />
+                <ATooltip
+                  :title="record.accountStatus === 'disabled' ? '账号已禁用，请先在账号管理中启用后再发布' : ''"
+                >
+                  <PublishButton
+                    :streamerId="record.id"
+                    :dirty="record.dirty"
+                    :songCount="record.songCount"
+                    :disabled="record.accountStatus === 'disabled'"
+                    size="small"
+                    @published="fetchStreamers"
+                  />
+                </ATooltip>
               </ASpace>
             </template>
           </template>
@@ -731,7 +739,7 @@ onMounted(() => {
         <AAlert
           type="warning"
           showIcon
-          title="将按首页展示顺序依次发布全部主播（空歌单主播会被跳过并在下方汇总失败原因）。"
+          title="将按首页展示顺序依次发布全部正常状态的主播（已禁用账号会自动跳过；空歌单主播会在下方汇总失败原因）。"
         />
 
         <div>

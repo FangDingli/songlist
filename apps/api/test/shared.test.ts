@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  buildOverlayUrl,
+  DEFAULT_OVERLAY_CONFIG,
   deriveSeed,
+  encodeOverlayConfig,
+  filterOverlaySongs,
   getMissingSongFields,
   isBlankOrUnknown,
   isIncompleteSong,
@@ -9,6 +13,7 @@ import {
   normalizeAlias,
   normalizeId,
   normalizeTitle,
+  parseOverlayConfig,
   resolveDisplayField,
   songLangs,
   songTags
@@ -215,5 +220,93 @@ describe('共享纯函数与工具单元测试', () => {
 
     release()
     expect(await first).toBe('ok')
+  })
+
+  test('overlay URL 编解码仅输出非默认值并支持从完整链接无损还原', () => {
+    expect(encodeOverlayConfig(DEFAULT_OVERLAY_CONFIG)).toBe('')
+    expect(buildOverlayUrl('https://vupsong.com/', 'shio', DEFAULT_OVERLAY_CONFIG)).toBe(
+      'https://vupsong.com/shio/overlay'
+    )
+
+    const custom = {
+      ...DEFAULT_OVERLAY_CONFIG,
+      dir: 'left' as const,
+      speed: 72,
+      showSinger: false,
+      showLang: true,
+      paidFilter: 'paid' as const,
+      lang: '日语',
+      header: '点歌发送：点歌 歌名',
+      headerPos: 'bottom' as const,
+      font: 'HarmonyOS Sans SC',
+      size: 24,
+      color: '#fef08a',
+      effect: 'stroke' as const,
+      effectColor: '#111827',
+      effectSize: 3,
+      bgMode: 'panel' as const,
+      bgColor: '#000',
+      bgOpacity: 70,
+      radius: 14
+    }
+    const url = buildOverlayUrl('https://vupsong.com', 'shio', custom)
+    expect(url).toContain('/shio/overlay?')
+    // 横向模式不序列化 cols/align
+    expect(url).not.toContain('cols=')
+    expect(url).not.toContain('align=')
+
+    const parsed = parseOverlayConfig(url)
+    expect(parsed.dir).toBe('left')
+    expect(parsed.speed).toBe(72)
+    expect(parsed.showSinger).toBe(false)
+    expect(parsed.showLang).toBe(true)
+    expect(parsed.paidFilter).toBe('paid')
+    expect(parsed.lang).toBe('日语')
+    expect(parsed.header).toBe('点歌发送：点歌 歌名')
+    expect(parsed.headerPos).toBe('bottom')
+    expect(parsed.font).toBe('HarmonyOS Sans SC')
+    expect(parsed.size).toBe(24)
+    expect(parsed.color).toBe('#FEF08A')
+    expect(parsed.effect).toBe('stroke')
+    expect(parsed.effectColor).toBe('#111827')
+    expect(parsed.effectSize).toBe(3)
+    expect(parsed.bgMode).toBe('panel')
+    expect(parsed.bgColor).toBe('#000000')
+    expect(parsed.bgOpacity).toBe(70)
+    expect(parsed.radius).toBe(14)
+  })
+
+  test('parseOverlayConfig 对非法颜色、越界数值和注入字体安全收敛', () => {
+    const parsed = parseOverlayConfig(
+      '?dir=invalid&speed=9999&size=2&color=not-a-color&font=Arial;background:red{}<>&bgAlpha=-50&cols=9&headerPos=middle'
+    )
+    expect(parsed.dir).toBe(DEFAULT_OVERLAY_CONFIG.dir)
+    expect(parsed.speed).toBe(200)
+    expect(parsed.size).toBe(12)
+    expect(parsed.color).toBe(DEFAULT_OVERLAY_CONFIG.color)
+    expect(parsed.font).toBe('Arialbackground:red')
+    expect(parsed.bgOpacity).toBe(0)
+    expect(parsed.cols).toBe(1)
+    expect(parsed.headerPos).toBe('top')
+  })
+
+  test('filterOverlaySongs 按付费、语种与曲风联合筛选', () => {
+    const songs = [
+      { title: '晴天', singer: '周杰伦', lang: '国语', genre: '流行/怀旧', paid: '' },
+      { title: 'Lemon', singer: '米津玄师', lang: '日语', genre: '日系/流行', paid: '30SC' },
+      { title: '稻香', singer: '周杰伦', lang: '国语+英语', genre: '民谣', sc: '0' },
+      { title: '群青', singer: 'YOASOBI', lang: '日语', genre: '燃曲', sc: '50' }
+    ]
+    expect(filterOverlaySongs(songs, { paidFilter: 'paid', lang: '', genre: '' }).map(s => s.title)).toEqual([
+      'Lemon',
+      '群青'
+    ])
+    expect(filterOverlaySongs(songs, { paidFilter: 'free', lang: '国语', genre: '' }).map(s => s.title)).toEqual([
+      '晴天',
+      '稻香'
+    ])
+    expect(filterOverlaySongs(songs, { paidFilter: 'all', lang: '日语', genre: '流行' }).map(s => s.title)).toEqual([
+      'Lemon'
+    ])
   })
 })

@@ -22,6 +22,13 @@
       "when": 1796666112735,
       "tag": "0002_pretty_husk",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796752106712,
+      "tag": "0003_tired_lake",
+      "breakpoints": true
     }
   ]
 }

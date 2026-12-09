@@ -6,6 +6,7 @@ import { extractClientIp } from '../../plugins/rate-limit'
 import {
   importApplySchema,
   importFromSourceSchema,
+  importFromUrlSchema,
   importListQuerySchema,
   importPreviewQuerySchema,
   sourceCreateSchema,
@@ -16,6 +17,7 @@ import {
   cancelImportBatch,
   createExcelImportBatch,
   createSourceImportBatch,
+  createUrlImportBatch,
   getBatchOrThrow,
   getImportBatchPreview,
   listImportBatches
@@ -117,6 +119,22 @@ export function createImportRoutes(deps: AppDeps) {
             return res
           },
           { body: importFromSourceSchema }
+        )
+        .post(
+          '/url',
+          async ({ params, body, request, set }) => {
+            const ctx = requireStreamerAccess(deps, request, params.id, { rateLimitWrite: false })
+            const res = await createUrlImportBatch(deps, {
+              streamerId: ctx.streamer.id,
+              url: body.url,
+              mode: body.mode,
+              nextActionId: body.nextActionId,
+              actor: ctx.account
+            })
+            set.status = 201
+            return res
+          },
+          { body: importFromUrlSchema }
         )
     )
     .group('/imports/:batchId', app =>

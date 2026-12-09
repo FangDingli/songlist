@@ -77,7 +77,9 @@ export function parseStarlwrPayload(root: unknown, sourceLabel: string): ParsedI
   }
 
   const giftDict =
-    data.gifts && typeof data.gifts === 'object' ? (data.gifts as Record<string, unknown>) : ({} as Record<string, unknown>)
+    data.gifts && typeof data.gifts === 'object'
+      ? (data.gifts as Record<string, unknown>)
+      : ({} as Record<string, unknown>)
   const rows: RawImportSong[] = []
 
   for (const item of data.songs) {
@@ -124,7 +126,7 @@ export async function fetchStarlwrImport(
   opts: { fetcher?: FetchLike; timeoutMs?: number; maxBytes?: number } = {}
 ): Promise<ParsedImport> {
   const host = config.host.trim().toLowerCase()
-  const uid = config.uid.trim()
+  const uid = (config.uid ?? '').trim()
 
   if (!isValidStarlwrHost(host)) {
     throw new AppError(
@@ -134,7 +136,10 @@ export async function fetchStarlwrImport(
       { field: 'host' }
     )
   }
-  if (!isValidStarlwrUid(uid)) {
+  if (host === 'bot.starlwr.com' && !uid) {
+    throw new AppError('VALIDATION_ERROR', 422, 'bot.starlwr.com 地址必须包含 uid 参数', { field: 'uid' })
+  }
+  if (uid && !isValidStarlwrUid(uid)) {
     throw new AppError('VALIDATION_ERROR', 422, 'uid 必须为 1–20 位纯数字', { field: 'uid' })
   }
 
@@ -145,8 +150,13 @@ export async function fetchStarlwrImport(
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
-    const uidNum = Number(uid)
-    const bodyPayload = Number.isSafeInteger(uidNum) ? { url: host, uid: uidNum } : { url: host, uid }
+    // 遵循 starlwr/songlist.cc 三种线上地址的请求约定：
+    // - bot.starlwr.com：{"url":"bot.starlwr.com","uid":"<纯数字字符串>"}
+    // - *.songlist.cc / *.starlwr.com：未传 uid 时传 {"url":"<host>","uid":0}
+    const bodyPayload: { url: string; uid: string | number } = {
+      url: host,
+      uid: uid ? uid : 0
+    }
     const res = await fetcher(STARLWR_ENDPOINT, {
       method: 'POST',
       redirect: 'manual',

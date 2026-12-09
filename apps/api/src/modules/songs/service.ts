@@ -1,4 +1,5 @@
 import {
+  isBlankOrUnknown,
   isPaidSong,
   normalizeTitle,
   songLangs,
@@ -37,6 +38,19 @@ export interface SongDto {
 export interface DuplicateTitleWarning {
   code: 'DUPLICATE_TITLE'
   songIds: number[]
+}
+
+export interface SongLookupSuggestion {
+  title: string
+  singer: string
+  lang: string
+  genre: string
+  occurrences: number
+}
+
+export interface SongLookupResult {
+  existsInOwn: boolean
+  items: SongLookupSuggestion[]
 }
 
 function parseProvenance(raw: string): Record<string, string> {
@@ -143,6 +157,79 @@ export function listSongs(db: AppDb, streamerId: string, query: SongListQuery): 
     page: query.page,
     pageSize: query.pageSize
   }
+}
+
+/**
+ * 按规范化歌名在全库有效歌曲中查询可复用的基础曲目信息（仅返回公共字段：歌名/歌手/语种/曲风），
+ * 绝不透出其他主播的付费标准、歌切、私人备注或归属信息；同时标记当前主播歌单内是否已有同名歌曲。
+ */
+export function lookupSongsByTitle(db: AppDb, streamerId: string, rawTitle: string): SongLookupResult {
+  const normalized = normalizeTitle(rawTitle)
+  if (!normalized) {
+    return { existsInOwn: false, items: [] }
+  }
+
+  const matchedRows = db
+    .select({
+      streamerId: songs.streamerId,
+      title: songs.title,
+      singer: songs.singer,
+      lang: songs.lang,
+      genre: songs.genre
+    })
+    .from(songs)
+    .where(and(eq(songs.normalizedTitle, normalized), isNull(songs.deletedAt)))
+    .all()
+
+  let existsInOwn = false
+  const grouped = new Map<
+    string,
+    { title: string; singer: string; lang: string; genre: string; occurrences: number; completeness: number }
+  >()
+
+  for (const row of matchedRows) {
+    if (row.streamerId === streamerId) {
+      existsInOwn = true
+    }
+
+    const singer = isBlankOrUnknown(row.singer) ? '' : row.singer.trim()
+    const lang = isBlankOrUnknown(row.lang) ? '' : row.lang.trim()
+    const genre = isBlankOrUnknown(row.genre) ? '' : row.genre.trim()
+    const completeness = (singer ? 1 : 0) + (lang ? 1 : 0) + (genre ? 1 : 0)
+    if (completeness === 0) continue
+
+    const key = `${singer.toLowerCase()}\u0000${lang.toLowerCase()}\u0000${genre.toLowerCase()}`
+    const prev = grouped.get(key)
+    if (prev) {
+      prev.occurrences++
+    } else {
+      grouped.set(key, {
+        title: row.title,
+        singer,
+        lang,
+        genre,
+        occurrences: 1,
+        completeness
+      })
+    }
+  }
+
+  const items: SongLookupSuggestion[] = [...grouped.values()]
+    .sort((a, b) => {
+      // 优先信息更完整且出现频次更高的组合
+      if (b.completeness !== a.completeness) return b.completeness - a.completeness
+      return b.occurrences - a.occurrences
+    })
+    .slice(0, 5)
+    .map(({ title, singer, lang, genre, occurrences }) => ({
+      title,
+      singer,
+      lang,
+      genre,
+      occurrences
+    }))
+
+  return { existsInOwn, items }
 }
 
 /** 导出当前主播全部有效歌曲为模板兼容 .xlsx（仅包含「歌曲列表」工作表，便于修改后直接重新导入） */

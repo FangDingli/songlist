@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import {
   CopyOutlined,
+  DeleteOutlined,
+  DisconnectOutlined,
+  DownOutlined,
   IdcardOutlined,
   KeyOutlined,
   LinkOutlined,
@@ -10,8 +13,8 @@ import {
   SearchOutlined,
   VideoCameraOutlined
 } from '@antdv-next/icons'
-import { App, type TableColumnsType } from 'antdv-next'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { App, type MenuProps, type TableColumnsType } from 'antdv-next'
+import { computed, h, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, eden, unwrap } from '../../api/client'
 import RelativeTime from '../../components/RelativeTime.vue'
@@ -28,7 +31,7 @@ interface AccountItem {
   mustChangePassword: boolean
   lastLoginAt: string | null
   createdAt: string
-  streamer: { id: string; title: string; liveroomId: string | null } | null
+  streamer: { id: string; title: string; liveroomId: string | null; publishedRev: number } | null
 }
 
 const { message } = App.useApp()
@@ -82,6 +85,32 @@ const changeLiveroomModal = reactive({
   saving: false
 })
 
+const disableModal = reactive({
+  open: false,
+  accountId: 0,
+  label: '',
+  hasPublishedStreamer: false,
+  unpublish: true,
+  saving: false
+})
+
+const unpublishModal = reactive({
+  open: false,
+  streamerId: '',
+  streamerTitle: '',
+  saving: false
+})
+
+const deleteStreamerModal = reactive({
+  open: false,
+  streamerId: '',
+  streamerTitle: '',
+  uid: '',
+  hadPublished: false,
+  confirmInput: '',
+  deleting: false
+})
+
 const pageStats = computed(() => {
   const admins = items.value.filter(a => a.role === 'admin').length
   const pendingPwd = items.value.filter(a => a.mustChangePassword).length
@@ -93,10 +122,10 @@ const columns: TableColumnsType<AccountItem> = [
   { title: '账号 / 绑定主播', key: 'streamer', width: 248 },
   { title: '直播间 ID', key: 'liveroomId', width: 120 },
   { title: '角色', dataIndex: 'role', key: 'role', width: 80 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 136 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 184 },
   { title: '最近登录', key: 'lastLoginAt', width: 112 },
   { title: '创建时间', key: 'createdAt', width: 108 },
-  { title: '操作', key: 'actions', width: 356, fixed: 'end' }
+  { title: '操作', key: 'actions', width: 248, fixed: 'end' }
 ]
 
 async function fetchAccounts() {
@@ -202,15 +231,122 @@ async function handleResetPassword(acc: AccountItem) {
   }
 }
 
-async function handleToggleStatus(acc: AccountItem) {
-  const action = acc.status === 'active' ? 'disable' : 'enable'
+function openDisableModal(acc: AccountItem) {
+  disableModal.accountId = acc.id
+  disableModal.label = acc.streamer ? `${acc.streamer.title} (/${acc.streamer.id})` : `UID ${acc.uid}`
+  disableModal.hasPublishedStreamer = Boolean(acc.streamer && acc.streamer.publishedRev > 0)
+  disableModal.unpublish = disableModal.hasPublishedStreamer
+  disableModal.open = true
+}
+
+async function handleConfirmDisable() {
+  disableModal.saving = true
   try {
-    await unwrap(eden.api.admin.accounts({ id: String(acc.id) }).patch({ action }))
-    message.success(action === 'disable' ? '账号已禁用并吊销现有会话' : '账号已重新启用')
+    await unwrap(
+      eden.api.admin.accounts({ id: String(disableModal.accountId) }).patch({
+        action: 'disable',
+        unpublish: disableModal.hasPublishedStreamer ? disableModal.unpublish : false
+      })
+    )
+    disableModal.open = false
+    message.success(
+      disableModal.hasPublishedStreamer && disableModal.unpublish
+        ? '账号已禁用，观众端页面已同步下线'
+        : '账号已禁用并吊销现有会话'
+    )
     await fetchAccounts()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '操作失败')
+    message.error(err instanceof ApiError ? err.message : '禁用失败')
+  } finally {
+    disableModal.saving = false
   }
+}
+
+async function handleEnableAccount(acc: AccountItem) {
+  try {
+    await unwrap(eden.api.admin.accounts({ id: String(acc.id) }).patch({ action: 'enable' }))
+    message.success('账号已重新启用')
+    await fetchAccounts()
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '启用失败')
+  }
+}
+
+function openUnpublishModal(acc: AccountItem) {
+  if (!acc.streamer) return
+  unpublishModal.streamerId = acc.streamer.id
+  unpublishModal.streamerTitle = acc.streamer.title
+  unpublishModal.open = true
+}
+
+async function handleConfirmUnpublish() {
+  unpublishModal.saving = true
+  try {
+    await unwrap(eden.api.streamers({ id: unpublishModal.streamerId }).unpublish.post())
+    unpublishModal.open = false
+    message.success(`「${unpublishModal.streamerTitle}」已从线上撤下，库内歌单仍保留`)
+    await fetchAccounts()
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '下线失败')
+  } finally {
+    unpublishModal.saving = false
+  }
+}
+
+function openDeleteStreamerModal(acc: AccountItem) {
+  if (!acc.streamer) return
+  deleteStreamerModal.streamerId = acc.streamer.id
+  deleteStreamerModal.streamerTitle = acc.streamer.title
+  deleteStreamerModal.uid = acc.uid
+  deleteStreamerModal.hadPublished = acc.streamer.publishedRev > 0
+  deleteStreamerModal.confirmInput = ''
+  deleteStreamerModal.open = true
+}
+
+async function handleConfirmDeleteStreamer() {
+  if (deleteStreamerModal.confirmInput.trim() !== deleteStreamerModal.streamerId) {
+    message.warning(`请输入主播 ID「${deleteStreamerModal.streamerId}」以确认删除`)
+    return
+  }
+  deleteStreamerModal.deleting = true
+  try {
+    await unwrap(eden.api.admin.streamers({ id: deleteStreamerModal.streamerId }).delete())
+    deleteStreamerModal.open = false
+    message.success(`已永久删除主播「${deleteStreamerModal.streamerTitle}」及其账号`)
+    await fetchAccounts()
+  } catch (err) {
+    message.error(err instanceof ApiError ? err.message : '删除主播失败')
+  } finally {
+    deleteStreamerModal.deleting = false
+  }
+}
+
+function buildMoreMenu(acc: AccountItem): MenuProps {
+  const menuItems: NonNullable<MenuProps['items']> = [
+    { key: 'change_uid', icon: () => h(IdcardOutlined), label: '修改 B 站 UID' }
+  ]
+  if (acc.streamer) {
+    menuItems.push({ key: 'change_liveroom', icon: () => h(VideoCameraOutlined), label: '修改直播间 ID' })
+    if (acc.streamer.publishedRev > 0) {
+      menuItems.push({ key: 'unpublish', icon: () => h(DisconnectOutlined), label: '下线观众端页面' })
+    }
+    menuItems.push({ type: 'divider' })
+    menuItems.push({
+      key: 'delete_streamer',
+      icon: () => h(DeleteOutlined),
+      label: '永久删除主播',
+      danger: true
+    })
+  }
+  return { items: menuItems }
+}
+
+function handleMoreAction(acc: AccountItem, info: { key: string | number }) {
+  const key = String(info.key)
+  if (key === 'change_uid') openChangeUid(acc)
+  else if (key === 'change_liveroom') openChangeLiveroom(acc)
+  else if (key === 'unpublish') openUnpublishModal(acc)
+  else if (key === 'delete_streamer') openDeleteStreamerModal(acc)
 }
 
 function openChangeUid(acc: AccountItem) {
@@ -278,7 +414,7 @@ onMounted(() => {
         <div class="console-eyebrow">ACCOUNTS &amp; ACCESS</div>
         <h1 class="text-xl font-600 a-color-text mt-1 mb-0">账号管理</h1>
         <p class="text-xs a-color-text-secondary mt-1 mb-0">
-          账号只禁用不硬删；主播可用主播 ID 或 B 站 UID 登录，直播间 ID 仅由管理员在此维护。
+          禁用账号可同步下线观众端页面；不再采用的主播可永久删除并释放 ID 与 UID；直播间 ID 仅由管理员在此维护。
         </p>
       </div>
 
@@ -337,7 +473,6 @@ onMounted(() => {
           v-model:value="keyword"
           placeholder="搜索 UID / 主播 ID / 标题"
           class="w-full sm:w-72"
-          allowClear
           @pressEnter="
             () => {
               page = 1
@@ -439,12 +574,19 @@ onMounted(() => {
             </template>
 
             <template v-else-if="column.key === 'status'">
-              <ASpace :size="6">
+              <ASpace :size="6" class="whitespace-nowrap">
                 <ABadge
                   :status="record.status === 'active' ? 'success' : 'error'"
                   :text="record.status === 'active' ? '正常' : '已禁用'"
                 />
                 <ATag v-if="record.mustChangePassword" color="warning" class="m-0! text-[11px]!">待改密</ATag>
+                <ATag
+                  v-if="record.streamer && record.streamer.publishedRev > 0"
+                  color="processing"
+                  class="m-0! text-[11px]!"
+                >
+                  已上线
+                </ATag>
               </ASpace>
             </template>
 
@@ -476,35 +618,37 @@ onMounted(() => {
                   </AButton>
                 </APopconfirm>
 
-                <AButton size="small" type="text" @click="openChangeUid(record)">
-                  <template #icon><IdcardOutlined /></template>
-                  改 UID
-                </AButton>
-
-                <AButton v-if="record.streamer" size="small" type="text" @click="openChangeLiveroom(record)">
-                  <template #icon><VideoCameraOutlined /></template>
-                  改直播间
+                <AButton
+                  v-if="record.status === 'active'"
+                  size="small"
+                  type="text"
+                  danger
+                  :disabled="record.id === auth.account?.id"
+                  @click="openDisableModal(record)"
+                >
+                  禁用
                 </AButton>
 
                 <APopconfirm
-                  :title="
-                    record.status === 'active'
-                      ? '禁用后该账号将无法登录，已发布页面不受影响。确认禁用？'
-                      : '确认重新启用该账号？'
-                  "
-                  okText="确认"
+                  v-else
+                  title="确认重新启用该账号？"
+                  okText="确认启用"
                   cancelText="取消"
-                  @confirm="handleToggleStatus(record)"
+                  @confirm="handleEnableAccount(record)"
                 >
-                  <AButton
-                    size="small"
-                    type="text"
-                    :danger="record.status === 'active'"
-                    :disabled="record.id === auth.account?.id"
-                  >
-                    {{ record.status === 'active' ? '禁用' : '启用' }}
-                  </AButton>
+                  <AButton size="small" type="text">启用</AButton>
                 </APopconfirm>
+
+                <ADropdown
+                  placement="bottomRight"
+                  :menu="buildMoreMenu(record)"
+                  @menuClick="(info: { key: string | number }) => handleMoreAction(record, info)"
+                >
+                  <AButton size="small" type="text">
+                    更多
+                    <DownOutlined class="text-[11px]!" />
+                  </AButton>
+                </ADropdown>
               </ASpace>
             </template>
           </template>
@@ -612,10 +756,109 @@ onMounted(() => {
               inputMode="numeric"
               placeholder="如 32408436"
               :maxlength="32"
-              allowClear
             />
           </AFormItem>
         </AForm>
+      </div>
+    </AModal>
+
+    <!-- 禁用账号弹窗（可选同步下线观众端页面） -->
+    <AModal
+      v-model:open="disableModal.open"
+      title="禁用账号"
+      okText="确认禁用"
+      cancelText="取消"
+      okType="danger"
+      :confirmLoading="disableModal.saving"
+      :width="440"
+      @ok="handleConfirmDisable"
+    >
+      <div class="pt-2 space-y-3">
+        <div class="text-xs a-color-text-secondary">
+          目标账号：
+          <strong class="a-color-text">{{ disableModal.label }}</strong>
+        </div>
+        <AAlert
+          type="warning"
+          showIcon
+          title="禁用后将立即吊销该账号的所有登录会话，无法登录管理后台，且「发布全部」会自动跳过该主播。"
+        />
+        <ACheckbox v-if="disableModal.hasPublishedStreamer" v-model:checked="disableModal.unpublish">
+          同时下线观众端页面（从首页清单与公开数据中撤下，库内歌单保留）
+        </ACheckbox>
+      </div>
+    </AModal>
+
+    <!-- 下线观众端页面确认弹窗 -->
+    <AModal
+      v-model:open="unpublishModal.open"
+      title="下线主播观众端页面"
+      okText="确认下线"
+      cancelText="取消"
+      okType="danger"
+      :confirmLoading="unpublishModal.saving"
+      :width="440"
+      @ok="handleConfirmUnpublish"
+    >
+      <div class="pt-2 space-y-3">
+        <div class="text-xs a-color-text-secondary">
+          目标主播：
+          <strong class="a-color-text">{{ unpublishModal.streamerTitle }}</strong>
+          <code class="ml-1.5">/{{ unpublishModal.streamerId }}</code>
+        </div>
+        <AAlert
+          type="info"
+          showIcon
+          title="下线后将从首页入驻清单及公开数据目录中撤下该主播页面；数据库内的歌曲、配置与背景图会完整保留，随时可重新发布。"
+        />
+      </div>
+    </AModal>
+
+    <!-- 永久删除主播及账号二次确认弹窗 -->
+    <AModal
+      v-model:open="deleteStreamerModal.open"
+      title="永久删除主播及账号"
+      okText="永久删除"
+      cancelText="取消"
+      okType="danger"
+      :confirmLoading="deleteStreamerModal.deleting"
+      :okButtonProps="{ disabled: deleteStreamerModal.confirmInput.trim() !== deleteStreamerModal.streamerId }"
+      :width="480"
+      @ok="handleConfirmDeleteStreamer"
+    >
+      <div class="pt-2 space-y-4">
+        <AAlert
+          type="error"
+          showIcon
+          title="此操作不可撤销！"
+          :description="
+            deleteStreamerModal.hadPublished
+              ? '将同步撤下该主播已发布的观众端页面，并永久删除其登录账号、全部歌曲、备份快照、导入记录及上传背景图，释放主播 ID 与 B 站 UID。'
+              : '将永久删除该主播的登录账号、全部歌曲、备份快照、导入记录及上传背景图，释放主播 ID 与 B 站 UID。'
+          "
+        />
+
+        <ADescriptions bordered size="small" :column="1">
+          <ADescriptionsItem label="主播名称">{{ deleteStreamerModal.streamerTitle }}</ADescriptionsItem>
+          <ADescriptionsItem label="主播 ID">
+            <code class="font-600">{{ deleteStreamerModal.streamerId }}</code>
+          </ADescriptionsItem>
+          <ADescriptionsItem label="关联 UID">
+            <span class="font-mono tabular-nums">{{ deleteStreamerModal.uid }}</span>
+          </ADescriptionsItem>
+        </ADescriptions>
+
+        <div>
+          <p class="text-xs a-color-text mb-1.5">
+            请输入主播 ID
+            <code>{{ deleteStreamerModal.streamerId }}</code>
+            以确认永久删除：
+          </p>
+          <AInput
+            v-model:value="deleteStreamerModal.confirmInput"
+            :placeholder="`输入 ${deleteStreamerModal.streamerId}`"
+          />
+        </div>
       </div>
     </AModal>
 

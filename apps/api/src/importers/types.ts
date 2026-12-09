@@ -1,7 +1,7 @@
 import { UID_RE } from '@songlist/shared'
 
-export type ImportSourceType = 'excel' | 'starlwr' | '2some'
-export type RemoteSourceType = 'starlwr' | '2some'
+export type ImportSourceType = 'excel' | 'starlwr' | '2some' | 'suki'
+export type RemoteSourceType = 'starlwr' | '2some' | 'suki'
 export type ImportMode = 'append' | 'replace'
 export type ImportDecisionType = 'pending' | 'skip' | 'add_anyway' | 'reuse' | 'force_new'
 export type ImportBatchStatus = 'parsed' | 'previewed' | 'applied' | 'cancelled' | 'expired'
@@ -19,6 +19,15 @@ export const STARLWR_HOST_PATTERNS = [
 ] as const
 
 export const TWOSOME_SLUG_RE = /^[a-z0-9-]{1,32}$/
+export const SUKI_SLUG_RE = /^[a-z0-9-]{1,32}$/
+
+const RESERVED_STARLWR_HOSTS = new Set([
+  'songlist.cc',
+  'www.songlist.cc',
+  'starlwr.com',
+  'www.starlwr.com',
+  'api.starlwr.com'
+])
 
 export interface RawImportSong {
   title: string
@@ -53,7 +62,7 @@ export interface ParsedImport {
 
 export interface StarlwrSourceConfig {
   host: string
-  uid: string
+  uid?: string
 }
 
 export interface TwosomeSourceConfig {
@@ -61,11 +70,22 @@ export interface TwosomeSourceConfig {
   nextActionId: string
 }
 
-export type ImportSourceConfig = StarlwrSourceConfig | TwosomeSourceConfig
+export interface SukiSourceConfig {
+  slug: string
+}
+
+export type ImportSourceConfig = StarlwrSourceConfig | TwosomeSourceConfig | SukiSourceConfig
 
 export function isValidStarlwrHost(host: string): boolean {
   const trimmed = host.trim().toLowerCase()
-  if (!trimmed || trimmed.includes('/') || trimmed.includes('?') || trimmed.includes(':') || trimmed.includes('@')) {
+  if (
+    !trimmed ||
+    trimmed.includes('/') ||
+    trimmed.includes('?') ||
+    trimmed.includes(':') ||
+    trimmed.includes('@') ||
+    RESERVED_STARLWR_HOSTS.has(trimmed)
+  ) {
     return false
   }
   return STARLWR_HOST_PATTERNS.some(re => re.test(trimmed))
@@ -77,6 +97,10 @@ export function isValidStarlwrUid(uid: string): boolean {
 
 export function isValidTwosomeSlug(slug: string): boolean {
   return TWOSOME_SLUG_RE.test(slug.trim().toLowerCase())
+}
+
+export function isValidSukiSlug(slug: string): boolean {
+  return SUKI_SLUG_RE.test(slug.trim().toLowerCase())
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>

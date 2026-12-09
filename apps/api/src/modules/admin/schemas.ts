@@ -28,7 +28,7 @@ export const createAdminAccountBodySchema = z.object({
 
 export const patchAccountBodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reset_password') }),
-  z.object({ action: z.literal('disable') }),
+  z.object({ action: z.literal('disable'), unpublish: z.boolean().optional() }),
   z.object({ action: z.literal('enable') }),
   z.object({ action: z.literal('change_uid'), uid: uidSchema }),
   z.object({ action: z.literal('change_liveroom'), liveroomId: emptyToNull(z.string().trim().max(32).nullable()) })

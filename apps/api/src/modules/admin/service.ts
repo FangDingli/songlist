@@ -1,12 +1,16 @@
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { normalizeId, type AuditAction, type PaginatedResult } from '@songlist/shared'
 import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from 'drizzle-orm'
-import { accounts, auditLogs, sessions, streamers, type AccountRow } from '../../db/schema'
+import { accounts, auditLogs, sessions, songs, streamers, type AccountRow } from '../../db/schema'
 import type { AppDeps } from '../../deps'
 import { AppError } from '../../lib/errors'
+import { tryGlobalPublishLock, tryStreamerLock } from '../../lib/lock'
 import { assertStrongPassword, generateInitialPassword, hashPassword } from '../../lib/password'
 import { bumpAllStreamersDataRev, bumpDataRev } from '../../lib/rev'
 import { nowIso } from '../../lib/time'
 import { insertAudit } from '../audit/service'
+import { purgePublishedStreamerAssets, unpublishStreamer } from '../publish/service'
 import type {
   AdminAccountsQuery,
   AuditQuery,
@@ -24,7 +28,7 @@ export interface AdminAccountListItem {
   mustChangePassword: boolean
   lastLoginAt: string | null
   createdAt: string
-  streamer: { id: string; title: string; liveroomId: string | null } | null
+  streamer: { id: string; title: string; liveroomId: string | null; publishedRev: number } | null
 }
 
 export interface AuditLogItemDto {
@@ -44,7 +48,8 @@ export function listAdminAccounts(deps: AppDeps, query: AdminAccountsQuery): Pag
       account: accounts,
       streamerId: streamers.id,
       streamerTitle: streamers.title,
-      streamerLiveroomId: streamers.liveroomId
+      streamerLiveroomId: streamers.liveroomId,
+      streamerPublishedRev: streamers.publishedRev
     })
     .from(accounts)
     .leftJoin(streamers, eq(streamers.accountId, accounts.id))
@@ -73,7 +78,12 @@ export function listAdminAccounts(deps: AppDeps, query: AdminAccountsQuery): Pag
     lastLoginAt: r.account.lastLoginAt,
     createdAt: r.account.createdAt,
     streamer: r.streamerId
-      ? { id: r.streamerId, title: r.streamerTitle ?? '', liveroomId: r.streamerLiveroomId ?? null }
+      ? {
+          id: r.streamerId,
+          title: r.streamerTitle ?? '',
+          liveroomId: r.streamerLiveroomId ?? null,
+          publishedRev: r.streamerPublishedRev ?? 0
+        }
       : null
   }))
 
@@ -280,6 +290,22 @@ export async function adminPatchAccount(
       }
     }
 
+    // 若要求同时下线，则先撤下线上静态产物，避免远端发布失败时账号已被半途禁用
+    let didUnpublish = false
+    let boundStreamerId: string | null = null
+    if (input.unpublish) {
+      const bound = deps.db
+        .select({ id: streamers.id, publishedRev: streamers.publishedRev })
+        .from(streamers)
+        .where(eq(streamers.accountId, target.id))
+        .get()
+      if (bound && bound.publishedRev > 0) {
+        boundStreamerId = bound.id
+        const res = await unpublishStreamer(deps, bound.id, actor, ip)
+        didUnpublish = res.unpublished
+      }
+    }
+
     deps.db.transaction(tx => {
       tx.update(accounts).set({ status: 'disabled', updatedAt: now }).where(eq(accounts.id, target.id)).run()
 
@@ -294,7 +320,12 @@ export async function adminPatchAccount(
         action: 'account_changed',
         targetType: 'account',
         targetId: String(target.id),
-        detail: { targetAccountId: target.id, change: 'disable' },
+        detail: {
+          targetAccountId: target.id,
+          change: 'disable',
+          ...(boundStreamerId ? { streamerId: boundStreamerId } : {}),
+          ...(didUnpublish ? { unpublished: true } : {})
+        },
         ip
       })
     })
@@ -404,6 +435,107 @@ export async function adminPatchAccount(
       }
     }
   }
+}
+
+export interface DeleteStreamerResult {
+  deleted: {
+    streamerId: string
+    accountId: number
+    uid: string
+    title: string
+    songCount: number
+    hadPublished: boolean
+  }
+}
+
+/**
+ * 管理员永久删除主播及关联普通账号：
+ * - 若该主播曾发布过，先从发布目标（含 Cloudflare）原子撤下静态文件并更新 streamers.json；
+ * - 单事务删除歌曲、主播（级联备份/别名/导入/背景图记录）及普通账号（级联会话），记录审计日志；
+ * - 最后尽力清理本地上传目录中的原图与优化图文件，彻底释放主播 ID 与 B 站 UID。
+ */
+export async function adminDeleteStreamer(
+  deps: AppDeps,
+  rawStreamerId: string,
+  actor: AccountRow,
+  ip: string
+): Promise<DeleteStreamerResult> {
+  const streamerId = normalizeId(rawStreamerId)
+  return tryGlobalPublishLock(() =>
+    tryStreamerLock(streamerId, 'PUBLISH_LOCKED', '该主播正在发布或执行写操作', async () => {
+      const row = deps.db
+        .select({
+          streamer: streamers,
+          account: accounts
+        })
+        .from(streamers)
+        .innerJoin(accounts, eq(streamers.accountId, accounts.id))
+        .where(eq(streamers.id, streamerId))
+        .get()
+
+      if (!row) {
+        throw new AppError('NOT_FOUND', 404, '主播不存在')
+      }
+      if (row.account.role !== 'user') {
+        throw new AppError('CONFLICT', 409, '不能删除绑定在管理员账号上的数据')
+      }
+
+      const activeSongRow = deps.db
+        .select({ count: sql<number>`count(*)` })
+        .from(songs)
+        .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
+        .get()
+      const songCount = Number(activeSongRow?.count ?? 0)
+      const hadPublished = row.streamer.publishedRev > 0
+
+      if (hadPublished) {
+        await purgePublishedStreamerAssets(deps, streamerId)
+      } else {
+        // 未发布过的主播仅清理本地可能残留的静态目录，避免触发不必要的远程部署
+        await rm(join(deps.env.PUBLISH_DIR, 'streamers', streamerId), { recursive: true, force: true }).catch(() => {})
+        await rm(join(deps.env.PUBLISH_DIR, 'bg', streamerId), { recursive: true, force: true }).catch(() => {})
+      }
+
+      deps.db.transaction(tx => {
+        tx.delete(songs).where(eq(songs.streamerId, streamerId)).run()
+        tx.delete(streamers).where(eq(streamers.id, streamerId)).run()
+        tx.delete(accounts)
+          .where(and(eq(accounts.id, row.account.id), eq(accounts.role, 'user')))
+          .run()
+
+        insertAudit(tx, {
+          actorId: actor.id,
+          actorRole: 'admin',
+          action: 'account_changed',
+          targetType: 'streamer',
+          targetId: streamerId,
+          detail: {
+            change: 'delete_streamer',
+            targetAccountId: row.account.id,
+            streamerId,
+            uid: row.account.uid,
+            title: row.streamer.title,
+            songCount,
+            hadPublished
+          },
+          ip
+        })
+      })
+
+      await rm(join(deps.env.UPLOAD_DIR, 'streamers', streamerId), { recursive: true, force: true }).catch(() => {})
+
+      return {
+        deleted: {
+          streamerId,
+          accountId: row.account.id,
+          uid: row.account.uid,
+          title: row.streamer.title,
+          songCount,
+          hadPublished
+        }
+      }
+    })
+  )
 }
 
 export function adminUpdateStreamersOrder(deps: AppDeps, input: StreamersOrderBody): void {

@@ -2,11 +2,12 @@ import { Elysia } from 'elysia'
 import type { AppDeps } from '../../deps'
 import { AppError } from '../../lib/errors'
 import { requireStreamerAccess } from '../../plugins/auth'
-import { reorderSchema, songCreateSchema, songListQuerySchema, songPatchSchema } from './schemas'
+import { reorderSchema, songCreateSchema, songListQuerySchema, songLookupQuerySchema, songPatchSchema } from './schemas'
 import {
   createSong,
   exportStreamerSongsExcel,
   listSongs,
+  lookupSongsByTitle,
   reorderSongs,
   restoreSong,
   softDeleteSong,
@@ -30,6 +31,14 @@ export function createSongRoutes(deps: AppDeps) {
         return listSongs(deps.db, ctx.streamer.id, query)
       },
       { query: songListQuerySchema }
+    )
+    .get(
+      '/lookup',
+      ({ params, query, request }) => {
+        const ctx = requireStreamerAccess(deps, request, params.id)
+        return lookupSongsByTitle(deps.db, ctx.streamer.id, query.title)
+      },
+      { query: songLookupQuerySchema }
     )
     .get('/export', async ({ params, request }) => {
       const ctx = requireStreamerAccess(deps, request, params.id)

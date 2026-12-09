@@ -12,6 +12,7 @@ import {
   MenuOutlined,
   MenuUnfoldOutlined,
   OrderedListOutlined,
+  PlaySquareOutlined,
   QrcodeOutlined,
   SearchOutlined,
   SettingOutlined,
@@ -109,6 +110,7 @@ const selectedMenuKeys = computed(() => {
   if (routeName.value === 'streamer-reorder') return ['reorder']
   if (routeName.value === 'streamer-import') return ['import']
   if (routeName.value === 'streamer-settings') return ['settings']
+  if (routeName.value === 'streamer-overlay') return ['overlay']
   if (routeName.value === 'streamer-backups') return ['backups']
   if (routeName.value === 'admin-accounts') return ['accounts']
   if (routeName.value === 'admin-audit') return ['audit']
@@ -167,6 +169,12 @@ const navMenuItems = computed<NonNullable<MenuProps['items']>>(() => {
           key: 'settings',
           icon: () => h(SettingOutlined),
           label: '站点配置'
+        },
+        {
+          key: 'overlay',
+          icon: () => h(PlaySquareOutlined),
+          label: '滚动歌单',
+          extra: h('span', { class: 'text-[10px] font-mono font-600 a-color-primary' }, 'Beta')
         },
         {
           key: 'backups',
@@ -258,6 +266,7 @@ function handleMenuClick(info: { key: string | number }) {
   else if (key === 'reorder' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/reorder`)
   else if (key === 'import' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/import`)
   else if (key === 'settings' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/settings`)
+  else if (key === 'overlay' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/overlay`)
   else if (key === 'backups' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/backups`)
   else if (key === 'accounts') go('/admin/accounts')
   else if (key === 'audit') go('/admin/audit')
@@ -271,9 +280,11 @@ function switchStreamer(targetId: string) {
         ? 'import'
         : route.name === 'streamer-settings'
           ? 'settings'
-          : route.name === 'streamer-backups'
-            ? 'backups'
-            : 'songs'
+          : route.name === 'streamer-overlay'
+            ? 'overlay'
+            : route.name === 'streamer-backups'
+              ? 'backups'
+              : 'songs'
   switcherOpen.value = false
   switcherQuery.value = ''
   drawerOpen.value = false
@@ -364,7 +375,7 @@ function handlePasswordChanged() {
               >
                 <template #content>
                   <div class="w-60 space-y-2">
-                    <AInput v-model:value="switcherQuery" size="small" placeholder="搜索主播名称或 ID..." allowClear>
+                    <AInput v-model:value="switcherQuery" size="small" placeholder="搜索主播名称或 ID...">
                       <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>
                     </AInput>
                     <div class="max-h-64 overflow-y-auto space-y-0.5">

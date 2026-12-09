@@ -445,7 +445,6 @@ onBeforeUnmount(() => {
               placeholder="请输入主播 ID 或 B 站 UID"
               autocomplete="username"
               size="large"
-              allowClear
             >
               <template #prefix><UserOutlined class="a-color-text-tertiary" /></template>
             </AInput>

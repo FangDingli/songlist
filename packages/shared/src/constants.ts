@@ -21,7 +21,7 @@ export const AUDIT_ACTIONS = [
   'restored'
 ] as const
 
-export const SONG_SOURCES = ['manual', 'excel', 'starlwr', '2some'] as const
+export const SONG_SOURCES = ['manual', 'excel', 'starlwr', '2some', 'suki'] as const
 
 export const STREAMER_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/
 export const UID_RE = /^\d{1,20}$/

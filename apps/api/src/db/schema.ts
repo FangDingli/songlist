@@ -98,7 +98,7 @@ export const songs = sqliteTable(
   },
   t => [
     check('chk_songs_title_nonempty', sql`length(trim(${t.title})) > 0`),
-    check('chk_songs_source', sql`${t.source} IN ('manual', 'excel', 'starlwr', '2some')`),
+    check('chk_songs_source', sql`${t.source} IN ('manual', 'excel', 'starlwr', '2some', 'suki')`),
     index('idx_songs_streamer_pos')
       .on(t.streamerId, t.position, t.id)
       .where(sql`${t.deletedAt} IS NULL`),
@@ -217,7 +217,7 @@ export const importSources = sqliteTable(
     updatedAt: text('updated_at').notNull()
   },
   t => [
-    check('chk_import_sources_type', sql`${t.type} IN ('starlwr', '2some')`),
+    check('chk_import_sources_type', sql`${t.type} IN ('starlwr', '2some', 'suki')`),
     check('chk_import_sources_last_status', sql`${t.lastStatus} IS NULL OR ${t.lastStatus} IN ('ok', 'error')`),
     check('chk_import_sources_enabled', sql`${t.enabled} IN (0, 1)`),
     unique('uq_import_sources_streamer_type').on(t.streamerId, t.type)
@@ -247,7 +247,7 @@ export const importBatches = sqliteTable(
     expiresAt: text('expires_at')
   },
   t => [
-    check('chk_import_batches_source_type', sql`${t.sourceType} IN ('excel', 'starlwr', '2some')`),
+    check('chk_import_batches_source_type', sql`${t.sourceType} IN ('excel', 'starlwr', '2some', 'suki')`),
     check('chk_import_batches_mode', sql`${t.mode} IN ('append', 'replace')`),
     check('chk_import_batches_status', sql`${t.status} IN ('parsed', 'previewed', 'applied', 'cancelled', 'expired')`),
     index('idx_import_batches_streamer').on(t.streamerId, desc(t.createdAt)),

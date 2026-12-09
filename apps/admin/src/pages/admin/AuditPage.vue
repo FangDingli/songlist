@@ -36,7 +36,9 @@ const ACCOUNT_CHANGE_LABELS: Record<string, string> = {
   disable: '禁用账号',
   enable: '重新启用账号',
   change_uid: '修改 B 站 UID',
-  change_liveroom: '修改直播间 ID'
+  change_liveroom: '修改直播间 ID',
+  unpublish_streamer: '下线主播页面',
+  delete_streamer: '删除主播及账号'
 }
 
 const LOGIN_REASON_LABELS: Record<string, string> = {
@@ -88,6 +90,8 @@ function summarizeDetail(item: AuditItem): string {
     const ch = d.change ? String(d.change) : ''
     if (ch) parts.push(ACCOUNT_CHANGE_LABELS[ch] ?? ch)
     if (d.streamerId) parts.push(`/${String(d.streamerId)}`)
+    if (d.unpublished === true) parts.push('已同步下线')
+    if (d.hadPublished === true) parts.push('已撤下线上页面')
     if (d.prevUid && d.nextUid) parts.push(`${String(d.prevUid)} → ${String(d.nextUid)}`)
     else if (d.prevLiveroomId !== undefined || d.nextLiveroomId !== undefined) {
       parts.push(`${String(d.prevLiveroomId || '空')} → ${String(d.nextLiveroomId || '空')}`)

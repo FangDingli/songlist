@@ -1276,7 +1276,7 @@ onBeforeUnmount(() => {
 
           <div v-if="outputMode === 'poster'">
             <div class="text-xs font-600 a-color-text-secondary mb-1.5">海报底部引导语</div>
-            <AInput v-model:value="posterCaption" placeholder="如：扫码打开歌单" :maxlength="24" allowClear />
+            <AInput v-model:value="posterCaption" placeholder="如：扫码打开歌单" :maxlength="24" />
           </div>
 
           <div class="pt-1 flex items-center justify-end gap-2">

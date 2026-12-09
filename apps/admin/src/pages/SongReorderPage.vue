@@ -489,7 +489,6 @@ onBeforeUnmount(() => {
             size="small"
             placeholder="快速定位歌名/歌手..."
             class="w-48"
-            allowClear
             @pressEnter="jumpMatch(1)"
           >
             <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>

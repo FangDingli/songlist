@@ -553,7 +553,6 @@ onBeforeUnmount(() => {
                       v-model:value="form.emptyFieldText"
                       placeholder="输入空白占位文案，如 未知、待补充、—（留空则不显示）"
                       :maxlength="20"
-                      allowClear
                     />
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="text-xs a-color-text-tertiary">快捷填入：</span>

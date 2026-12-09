@@ -1,4 +1,4 @@
-import { deriveSeed, HEX_COLOR_RE, normalizeHexColor, normalizeTitle } from '@songlist/shared'
+import { deriveSeed, HEX_COLOR_RE, normalizeHexColor, normalizeTitle, parseExternalSonglistUrl } from '@songlist/shared'
 import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { AppDb } from '../../db/client'
 import {
@@ -13,16 +13,21 @@ import {
 import type { AppDeps } from '../../deps'
 import { parseExcelBuffer } from '../../importers/excel'
 import { fetchStarlwrImport } from '../../importers/starlwr'
+import { fetchSukiImport } from '../../importers/suki'
 import { fetchTwosomeImport } from '../../importers/twosome'
-import type {
-  FetchLike,
-  ImportConfigPatch,
-  ImportMode,
-  ImportSourceType,
-  ParsedImport,
-  RawImportSong,
-  StarlwrSourceConfig,
-  TwosomeSourceConfig
+import {
+  DEFAULT_2SOME_NEXT_ACTION_ID,
+  type FetchLike,
+  type ImportConfigPatch,
+  type ImportMode,
+  type ImportSourceConfig,
+  type ImportSourceType,
+  type ParsedImport,
+  type RawImportSong,
+  type RemoteSourceType,
+  type StarlwrSourceConfig,
+  type SukiSourceConfig,
+  type TwosomeSourceConfig
 } from '../../importers/types'
 import { AppError } from '../../lib/errors'
 import { tryStreamerLock } from '../../lib/lock'
@@ -40,6 +45,7 @@ import {
   type StagedSongRow
 } from './decisions'
 import type { ImportApplyInput } from './schemas'
+import { upsertImportSourceByType } from './sources'
 
 const STAGING_TTL_HOURS = 24
 const EXPIRED_BATCH_RETENTION_DAYS = 7
@@ -252,7 +258,7 @@ export async function createSourceImportBatch(
   deps: AppDeps,
   params: {
     streamerId: string
-    sourceType: 'starlwr' | '2some'
+    sourceType: RemoteSourceType
     sourceId: number
     mode: ImportMode
     actor: AccountRow
@@ -281,9 +287,11 @@ export async function createSourceImportBatch(
   let parsed: ParsedImport
   const now = nowIso()
   try {
-    const rawConfig = JSON.parse(source.config) as StarlwrSourceConfig | TwosomeSourceConfig
+    const rawConfig = JSON.parse(source.config) as StarlwrSourceConfig | TwosomeSourceConfig | SukiSourceConfig
     if (params.sourceType === 'starlwr') {
       parsed = await fetchStarlwrImport(rawConfig as StarlwrSourceConfig, { fetcher: params.fetcher })
+    } else if (params.sourceType === 'suki') {
+      parsed = await fetchSukiImport(rawConfig as SukiSourceConfig, { fetcher: params.fetcher })
     } else {
       parsed = await fetchTwosomeImport(rawConfig as TwosomeSourceConfig, {
         fetcher: params.fetcher,
@@ -316,6 +324,78 @@ export async function createSourceImportBatch(
       parsed
     })
   )
+}
+
+/**
+ * 根据用户直接粘贴的完整外部歌单网址自动识别平台、保存/更新常用来源并立刻拉取生成导入预览。
+ */
+export async function createUrlImportBatch(
+  deps: AppDeps,
+  params: {
+    streamerId: string
+    url: string
+    mode: ImportMode
+    nextActionId?: string
+    actor: AccountRow
+    fetcher?: FetchLike
+    twosomeDelayMs?: number
+  }
+): Promise<CreateBatchResponse & { sourceId: number; sourceType: RemoteSourceType }> {
+  const parsedUrl = parseExternalSonglistUrl(params.url)
+  if (!parsedUrl.ok) {
+    throw new AppError('VALIDATION_ERROR', 422, parsedUrl.reason, { field: 'url' })
+  }
+
+  let config: ImportSourceConfig
+  if (parsedUrl.type === '2some') {
+    // 若用户未手动填写 nextActionId，优先沿用该主播之前保存的 2some nextActionId，否则使用默认值
+    let resolvedActionId = params.nextActionId?.trim() || ''
+    if (!resolvedActionId) {
+      const prev = deps.db
+        .select({ config: importSources.config })
+        .from(importSources)
+        .where(and(eq(importSources.streamerId, params.streamerId), eq(importSources.type, '2some')))
+        .get()
+      if (prev) {
+        try {
+          const prevCfg = JSON.parse(prev.config) as Partial<TwosomeSourceConfig>
+          if (prevCfg.nextActionId?.trim()) resolvedActionId = prevCfg.nextActionId.trim()
+        } catch {
+          /* 回退默认值 */
+        }
+      }
+    }
+    config = {
+      slug: parsedUrl.config.slug,
+      nextActionId: resolvedActionId || DEFAULT_2SOME_NEXT_ACTION_ID
+    }
+  } else if (parsedUrl.type === 'starlwr') {
+    config = { host: parsedUrl.config.host, uid: parsedUrl.config.uid }
+  } else {
+    config = { slug: parsedUrl.config.slug }
+  }
+
+  const saved = upsertImportSourceByType(deps.db, params.streamerId, {
+    type: parsedUrl.type,
+    label: parsedUrl.label,
+    config
+  })
+
+  const batch = await createSourceImportBatch(deps, {
+    streamerId: params.streamerId,
+    sourceType: parsedUrl.type,
+    sourceId: saved.id,
+    mode: params.mode,
+    actor: params.actor,
+    fetcher: params.fetcher,
+    twosomeDelayMs: params.twosomeDelayMs
+  })
+
+  return {
+    ...batch,
+    sourceId: saved.id,
+    sourceType: parsedUrl.type
+  }
 }
 
 export function listImportBatches(
@@ -543,21 +623,121 @@ export async function applyImportBatch(
     const defaultDecisions = computeImportDecisions(staged, current, mode)
     const userDecisionMap = new Map(params.input.decisions.map(d => [d.rowNo, d]))
 
+    const currentById = new Map(current.map(s => [s.id, s]))
+    const currentByTitle = new Map<string, ActiveSongSnapshot[]>()
+    for (const s of current) {
+      const list = currentByTitle.get(s.normalizedTitle) ?? []
+      list.push(s)
+      currentByTitle.set(s.normalizedTitle, list)
+    }
+
+    const stagedByTitle = new Map<string, StagedSongRow[]>()
+    for (const r of staged) {
+      const list = stagedByTitle.get(r.normalizedTitle) ?? []
+      list.push(r)
+      stagedByTitle.set(r.normalizedTitle, list)
+    }
+
+    const keepIdSet = new Set<number>()
+    const removeIdSet = new Set<number>()
+
+    for (const id of params.input.keepSongIds ?? []) {
+      if (!currentById.has(id)) {
+        throw new AppError('VALIDATION_ERROR', 422, '指定的保留歌曲不存在或已被删除', { songId: id })
+      }
+      keepIdSet.add(id)
+    }
+    for (const id of params.input.removeSongIds ?? []) {
+      if (!currentById.has(id)) {
+        throw new AppError('VALIDATION_ERROR', 422, '指定的移除歌曲不存在或已被删除', { songId: id })
+      }
+      if (keepIdSet.has(id)) {
+        throw new AppError('VALIDATION_ERROR', 422, '同一首歌曲不能同时设为保留和移除', { songId: id })
+      }
+      removeIdSet.add(id)
+    }
+
+    const newDecision = mode === 'append' ? ('add_anyway' as const) : ('force_new' as const)
+    const defaultOneToOneAction = params.input.defaultOneToOneAction ?? 'keep_existing'
+
+    type EffectiveRowDecision = {
+      decision: 'pending' | 'skip' | 'add_anyway' | 'reuse' | 'force_new'
+      matchedSongId?: number
+      overrides: NonNullable<ImportApplyInput['decisions'][number]['overrides']>
+    }
+    const effectiveMap = new Map<number, EffectiveRowDecision>()
+
+    // 对未单独指定决策的 1 对 1 重名分组应用全局默认策略（跨分页生效）
+    for (const [normTitle, rows] of stagedByTitle.entries()) {
+      const matches = currentByTitle.get(normTitle) ?? []
+      if (matches.length === 1 && rows.length === 1) {
+        const row = rows[0]!
+        const existing = matches[0]!
+        if (!userDecisionMap.has(row.rowNo) && !keepIdSet.has(existing.id) && !removeIdSet.has(existing.id)) {
+          if (defaultOneToOneAction === 'keep_existing') {
+            effectiveMap.set(row.rowNo, { decision: 'skip', matchedSongId: existing.id, overrides: [] })
+            keepIdSet.add(existing.id)
+          } else if (defaultOneToOneAction === 'replace_existing') {
+            effectiveMap.set(row.rowNo, { decision: newDecision, overrides: [] })
+            removeIdSet.add(existing.id)
+          } else {
+            effectiveMap.set(row.rowNo, { decision: newDecision, overrides: [] })
+            keepIdSet.add(existing.id)
+          }
+        }
+      }
+    }
+
     const pendingRowNos: number[] = []
     for (const row of staged) {
-      const chosen = userDecisionMap.get(row.rowNo) ?? defaultDecisions.get(row.rowNo)
-      if (!chosen || chosen.decision === 'pending') {
+      let eff = effectiveMap.get(row.rowNo)
+      if (!eff) {
+        const userDec = userDecisionMap.get(row.rowNo)
+        const fallbackDec = defaultDecisions.get(row.rowNo)
+        const decision = userDec?.decision ?? fallbackDec?.decision ?? 'pending'
+        const matchedSongId = userDec?.matchedSongId ?? fallbackDec?.matchedSongId
+        const overrides = userDec?.overrides ?? []
+        eff = { decision, matchedSongId, overrides }
+        effectiveMap.set(row.rowNo, eff)
+
+        if (decision === 'skip' && matchedSongId && currentById.has(matchedSongId) && !removeIdSet.has(matchedSongId)) {
+          keepIdSet.add(matchedSongId)
+        }
+      }
+      if (eff.decision === 'pending') {
         pendingRowNos.push(row.rowNo)
       }
     }
+
     if (pendingRowNos.length > 0) {
-      throw new AppError('IMPORT_PENDING_DECISIONS', 422, `还有 ${pendingRowNos.length} 行待决策，请先在预览中确认处理方式`, {
-        pendingRowNos
-      })
+      throw new AppError(
+        'IMPORT_PENDING_DECISIONS',
+        422,
+        `还有 ${pendingRowNos.length} 条重名歌曲尚未确认处理方式，请先在预览中选择`,
+        {
+          pendingRowNos
+        }
+      )
     }
 
-    const currentById = new Map(current.map(s => [s.id, s]))
+    // 追加模式下，若某同名分组正好是 1 首移除 + 1 首新增（1 对 1 替换），让新歌继承原位置，不跳到末尾
+    const inheritedPosByRowNo = new Map<number, number>()
+    if (mode === 'append') {
+      for (const [normTitle, rows] of stagedByTitle.entries()) {
+        const matches = currentByTitle.get(normTitle) ?? []
+        const removedMatches = matches.filter(m => removeIdSet.has(m.id))
+        const addedRows = rows.filter(r => {
+          const dec = effectiveMap.get(r.rowNo)?.decision
+          return dec === 'add_anyway' || dec === 'force_new'
+        })
+        if (removedMatches.length === 1 && addedRows.length === 1) {
+          inheritedPosByRowNo.set(addedRows[0]!.rowNo, removedMatches[0]!.position)
+        }
+      }
+    }
+
     const reusedIds = new Set<number>()
+    const positionedKeepIds = new Set<number>()
     const stats: ImportBatchStats = { added: 0, updated: 0, skipped: 0, deleted: 0 }
     const configPatch = parseJsonOrNull<ImportConfigPatch>(batch.configPatch)
     const now = nowIso()
@@ -567,24 +747,39 @@ export async function applyImportBatch(
 
     const dataRev = deps.db.transaction(tx => {
       for (const row of staged) {
-        const userDec = userDecisionMap.get(row.rowNo)
-        const fallbackDec = defaultDecisions.get(row.rowNo)!
-        const decision = userDec?.decision ?? fallbackDec.decision
-        const matchedSongId = userDec?.matchedSongId ?? fallbackDec.matchedSongId
-        const overrides = userDec?.overrides ?? []
+        const eff = effectiveMap.get(row.rowNo)!
+        const { decision, matchedSongId, overrides } = eff
 
         if (decision === 'skip') {
           stats.skipped++
+          if (mode === 'replace') {
+            const matches = currentByTitle.get(row.normalizedTitle) ?? []
+            for (const m of matches) {
+              if (keepIdSet.has(m.id) && !positionedKeepIds.has(m.id) && !reusedIds.has(m.id)) {
+                tx.update(songs).set({ position: posSeq, updatedAt: now }).where(eq(songs.id, m.id)).run()
+                positionedKeepIds.add(m.id)
+                posSeq += 10
+              }
+            }
+          }
           continue
         }
 
         if (decision === 'add_anyway' || decision === 'force_new') {
-          const nextAppendPos = appendPos
-          appendPos += 10
+          let position: number
+          if (mode === 'replace') {
+            position = posSeq
+            posSeq += 10
+          } else if (inheritedPosByRowNo.has(row.rowNo)) {
+            position = inheritedPosByRowNo.get(row.rowNo)!
+          } else {
+            position = appendPos
+            appendPos += 10
+          }
           tx.insert(songs)
             .values({
               streamerId: batch.streamerId,
-              position: mode === 'replace' ? posSeq : nextAppendPos,
+              position,
               title: row.raw.title,
               normalizedTitle: normalizeTitle(row.raw.title),
               singer: row.raw.singer ?? '',
@@ -601,21 +796,31 @@ export async function applyImportBatch(
             })
             .run()
           stats.added++
-          posSeq += 10
           continue
         }
 
-        // reuse
+        // reuse（兼容老接口调用）
         if (!matchedSongId || !currentById.has(matchedSongId)) {
           throw new AppError('VALIDATION_ERROR', 422, `第 ${row.rowNo} 行沿用旧记录必须指定有效歌曲`, {
             rowNo: row.rowNo
           })
         }
-        if (reusedIds.has(matchedSongId)) {
-          throw new AppError('VALIDATION_ERROR', 422, `同一首旧歌不能被多行重复沿用（第 ${row.rowNo} 行），请改为新增或跳过`, {
+        if (removeIdSet.has(matchedSongId)) {
+          throw new AppError('VALIDATION_ERROR', 422, '同一首歌曲不能同时沿用和移除', {
             rowNo: row.rowNo,
             matchedSongId
           })
+        }
+        if (reusedIds.has(matchedSongId)) {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            422,
+            `同一首旧歌不能被多行重复沿用（第 ${row.rowNo} 行），请改为新增或跳过`,
+            {
+              rowNo: row.rowNo,
+              matchedSongId
+            }
+          )
         }
         reusedIds.add(matchedSongId)
 
@@ -639,7 +844,21 @@ export async function applyImportBatch(
 
       if (mode === 'replace') {
         for (const song of current) {
-          if (!reusedIds.has(song.id)) {
+          if (keepIdSet.has(song.id) && !positionedKeepIds.has(song.id) && !reusedIds.has(song.id)) {
+            tx.update(songs).set({ position: posSeq, updatedAt: now }).where(eq(songs.id, song.id)).run()
+            positionedKeepIds.add(song.id)
+            posSeq += 10
+          }
+        }
+        for (const song of current) {
+          if (!reusedIds.has(song.id) && !keepIdSet.has(song.id)) {
+            tx.update(songs).set({ deletedAt: now, updatedAt: now }).where(eq(songs.id, song.id)).run()
+            stats.deleted++
+          }
+        }
+      } else {
+        for (const song of current) {
+          if (removeIdSet.has(song.id) && !reusedIds.has(song.id)) {
             tx.update(songs).set({ deletedAt: now, updatedAt: now }).where(eq(songs.id, song.id)).run()
             stats.deleted++
           }
@@ -674,11 +893,8 @@ export async function applyImportBatch(
         })
       }
 
-      return tx
-        .select({ dataRev: streamers.dataRev })
-        .from(streamers)
-        .where(eq(streamers.id, batch.streamerId))
-        .get()!.dataRev
+      return tx.select({ dataRev: streamers.dataRev }).from(streamers).where(eq(streamers.id, batch.streamerId)).get()!
+        .dataRev
     })
 
     return {
@@ -705,7 +921,10 @@ export function cancelImportBatch(db: AppDb, batchId: number): void {
  * 1. 已超过 expires_at 的 parsed/previewed 批次标记 expired 并删除其 staging 行；
  * 2. 超过 7 天的 cancelled/expired 批次记录直接清理。
  */
-export function cleanupExpiredImports(db: AppDb, nowDate = new Date()): { expiredBatches: number; purgedBatches: number } {
+export function cleanupExpiredImports(
+  db: AppDb,
+  nowDate = new Date()
+): { expiredBatches: number; purgedBatches: number } {
   const nowStr = nowDate.toISOString()
   const retentionCutoff = new Date(nowDate.getTime() - EXPIRED_BATCH_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString()
 
@@ -713,12 +932,7 @@ export function cleanupExpiredImports(db: AppDb, nowDate = new Date()): { expire
     const expirable = tx
       .select({ id: importBatches.id })
       .from(importBatches)
-      .where(
-        and(
-          inArray(importBatches.status, ['parsed', 'previewed']),
-          lt(importBatches.expiresAt, nowStr)
-        )
-      )
+      .where(and(inArray(importBatches.status, ['parsed', 'previewed']), lt(importBatches.expiresAt, nowStr)))
       .all()
 
     if (expirable.length > 0) {
@@ -729,12 +943,7 @@ export function cleanupExpiredImports(db: AppDb, nowDate = new Date()): { expire
 
     const purged = tx
       .delete(importBatches)
-      .where(
-        and(
-          inArray(importBatches.status, ['cancelled', 'expired']),
-          lt(importBatches.createdAt, retentionCutoff)
-        )
-      )
+      .where(and(inArray(importBatches.status, ['cancelled', 'expired']), lt(importBatches.createdAt, retentionCutoff)))
       .returning({ id: importBatches.id })
       .all()
 

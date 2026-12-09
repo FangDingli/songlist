@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import {
+  CheckCircleFilled,
   CloudDownloadOutlined,
   CustomerServiceOutlined,
   DownloadOutlined,
   FileExcelOutlined,
   InboxOutlined,
   ReloadOutlined,
-  UploadOutlined
+  UploadOutlined,
+  WarningFilled
 } from '@antdv-next/icons'
 import { App, type TableColumnsType, type UploadFile } from 'antdv-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -18,29 +20,37 @@ import PublishButton from '../components/PublishButton.vue'
 import RelativeTime from '../components/RelativeTime.vue'
 import { formatDateTime } from '../utils/format'
 
+interface ImportStats {
+  added: number
+  updated: number
+  skipped: number
+  deleted: number
+}
+
 interface BatchHistoryItem {
   id: number
   streamerId: string
-  sourceType: 'excel' | 'starlwr' | '2some'
+  sourceType: 'excel' | 'starlwr' | '2some' | 'suki'
   sourceId: number | null
   mode: 'append' | 'replace'
   status: 'parsed' | 'previewed' | 'applied' | 'cancelled' | 'expired'
-  stats: { added: number; updated: number; skipped: number; deleted: number } | null
+  stats: ImportStats | null
   createdAt: string
   appliedAt: string | null
   expiresAt: string | null
 }
 
 const SOURCE_LABELS: Record<string, string> = {
-  excel: 'Excel',
+  excel: 'Excel 表格',
   starlwr: 'songlist.cc',
-  '2some': '2some'
+  '2some': '2some.ren',
+  suki: 'suki.live'
 }
 
 const STATUS_META: Record<BatchHistoryItem['status'], { label: string; color: string }> = {
-  parsed: { label: '已解析', color: 'processing' },
-  previewed: { label: '待预览确认', color: 'blue' },
-  applied: { label: '已应用', color: 'success' },
+  parsed: { label: '解析中', color: 'processing' },
+  previewed: { label: '待确认', color: 'blue' },
+  applied: { label: '已完成', color: 'success' },
   cancelled: { label: '已取消', color: 'default' },
   expired: { label: '已过期', color: 'warning' }
 }
@@ -60,7 +70,7 @@ const downloadingTpl = ref(false)
 const activeBatchId = ref<number | null>(null)
 const lastApplied = ref<{
   batchId: number
-  stats: { added: number; updated: number; skipped: number; deleted: number }
+  stats: ImportStats
   dataRev: number
 } | null>(null)
 
@@ -77,14 +87,23 @@ const currentStep = computed(() => {
 })
 
 const historyColumns: TableColumnsType<BatchHistoryItem> = [
-  { title: '批次', key: 'id', width: 76 },
-  { title: '来源', key: 'sourceType', width: 112 },
-  { title: '模式', key: 'mode', width: 96 },
-  { title: '状态', key: 'status', width: 116 },
-  { title: '变更统计', key: 'stats', width: 250 },
-  { title: '创建时间', key: 'createdAt', width: 170 },
+  { title: '编号', key: 'id', width: 76 },
+  { title: '来源', key: 'sourceType', width: 120 },
+  { title: '方式', key: 'mode', width: 100 },
+  { title: '状态', key: 'status', width: 100 },
+  { title: '导入结果', key: 'stats', width: 260 },
+  { title: '时间', key: 'createdAt', width: 160 },
   { title: '操作', key: 'actions', width: 140, fixed: 'end' }
 ]
+
+function formatStatsSummary(stats: ImportStats): string {
+  const parts: string[] = []
+  if (stats.added > 0) parts.push(`新增 ${stats.added} 首`)
+  if (stats.updated > 0) parts.push(`更新 ${stats.updated} 首`)
+  if (stats.skipped > 0) parts.push(`跳过 ${stats.skipped} 首`)
+  if (stats.deleted > 0) parts.push(`移除 ${stats.deleted} 首`)
+  return parts.length > 0 ? parts.join(' · ') : '曲库无变动'
+}
 
 async function fetchHistory() {
   if (!streamerId.value) return
@@ -98,7 +117,7 @@ async function fetchHistory() {
     historyItems.value = res.items as BatchHistoryItem[]
     historyTotal.value = res.total
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '加载导入历史失败')
+    message.error(err instanceof ApiError ? err.message : '加载导入记录失败')
   } finally {
     historyLoading.value = false
   }
@@ -137,7 +156,7 @@ async function handleDownloadTemplate() {
 
 async function handleUploadExcel() {
   if (!selectedFile.value) {
-    message.warning('请先选择 .xlsx 文件')
+    message.warning('请先选择要上传的 .xlsx 表格')
     return
   }
   uploadingExcel.value = true
@@ -153,10 +172,10 @@ async function handleUploadExcel() {
     fileList.value = []
     lastApplied.value = null
     activeBatchId.value = res.batchId
-    message.success(`已解析 ${res.summary.total} 首歌曲，请确认差异预览`)
+    message.success(`已读取 ${res.summary.total} 首歌曲，请核对下方结果`)
     await fetchHistory()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '解析 Excel 失败')
+    message.error(err instanceof ApiError ? err.message : '读取 Excel 失败，请检查表格格式')
   } finally {
     uploadingExcel.value = false
   }
@@ -168,11 +187,7 @@ function handleBatchCreated(batchId: number) {
   void fetchHistory()
 }
 
-function handleApplied(res: {
-  batchId: number
-  stats: { added: number; updated: number; skipped: number; deleted: number }
-  dataRev: number
-}) {
+function handleApplied(res: { batchId: number; stats: ImportStats; dataRev: number }) {
   activeBatchId.value = null
   lastApplied.value = res
   void fetchHistory()
@@ -187,15 +202,11 @@ async function cancelHistoryBatch(batchId: number) {
   try {
     await unwrap(eden.api.imports({ batchId: String(batchId) }).delete())
     if (activeBatchId.value === batchId) activeBatchId.value = null
-    message.info(`已取消批次 #${batchId}`)
+    message.info('已取消该次导入')
     await fetchHistory()
   } catch (err) {
-    message.error(err instanceof ApiError ? err.message : '取消批次失败')
+    message.error(err instanceof ApiError ? err.message : '取消失败')
   }
-}
-
-function handleModeChange(val: unknown) {
-  mode.value = val === 'replace' ? 'replace' : 'append'
 }
 
 function handleSourceTabChange(val: unknown) {
@@ -221,10 +232,11 @@ onMounted(() => {
     <!-- 页面标题 -->
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <div class="console-eyebrow">IMPORT WIZARD · /{{ streamerId }}</div>
+        <div class="console-eyebrow">IMPORT · /{{ streamerId }}</div>
         <h1 class="text-xl font-600 a-color-text m-0 mt-1">导入歌单</h1>
         <p class="text-xs a-color-text-secondary mt-1 mb-0">
-          支持 Excel 模板与外部站点（songlist.cc / 2some）同步，所有导入均先进入差异预览与冲突决策，再单事务写入。
+          支持上传 Excel 歌单，或直接粘贴 songlist.cc / 2some.ren / suki.live
+          歌单网址导入；导入前会先展示核对预览，确认后才会改动曲库。
         </p>
       </div>
 
@@ -240,9 +252,9 @@ onMounted(() => {
         :current="currentStep"
         size="small"
         :items="[
-          { title: '选择来源与模式', description: 'Excel 或外部站点' },
-          { title: '差异预览与决策', description: '1:N 同名确认与字段保护' },
-          { title: '应用完成', description: '核对后手动发布上线' }
+          { title: '选择导入方式', description: '上传表格或同步外部歌单' },
+          { title: '核对重名歌曲', description: '确认重复歌曲保留哪一首' },
+          { title: '导入完成', description: '检查无误后发布上线' }
         ]"
       />
     </div>
@@ -252,8 +264,8 @@ onMounted(() => {
       v-if="lastApplied && activeBatchId === null"
       type="success"
       showIcon
-      :title="`批次 #${lastApplied.batchId} 已成功写入数据库（尚未自动发布）`"
-      :description="`新增 ${lastApplied.stats.added} 首 · 更新 ${lastApplied.stats.updated} 首 · 跳过 ${lastApplied.stats.skipped} 首 · 软删 ${lastApplied.stats.deleted} 首。`"
+      title="导入已完成（尚未发布到观众页）"
+      :description="`${formatStatsSummary(lastApplied.stats)}。你可以先去「歌曲管理」检查，确认无误后再发布上线。`"
     >
       <template #action>
         <ASpace :size="8">
@@ -263,7 +275,7 @@ onMounted(() => {
       </template>
     </AAlert>
 
-    <!-- Step 2：预览与决策面板 -->
+    <!-- Step 2：预览与重名核对面板 -->
     <ImportPreviewPanel
       v-if="activeBatchId !== null"
       :batchId="activeBatchId"
@@ -272,26 +284,65 @@ onMounted(() => {
       @cancelled="handleCancelled"
     />
 
-    <!-- Step 1：来源与模式配置 -->
+    <!-- Step 1：导入方式与来源 -->
     <section v-else class="console-panel p-5 space-y-5">
-      <!-- 导入模式 -->
-      <div class="space-y-2">
-        <div class="text-sm font-600 a-color-text">1. 选择导入模式</div>
-        <ARadioGroup :value="mode" @change="e => handleModeChange(e.target.value)">
-          <ARadio value="append">追加导入（保留现有曲库，仅新增或更新同名歌曲）</ARadio>
-          <ARadio value="replace">全量覆盖（以本次导入集为最终歌单，未沿用旧歌软删）</ARadio>
-        </ARadioGroup>
+      <!-- 导入方式 -->
+      <div class="space-y-2.5">
+        <div class="text-sm font-600 a-color-text">1. 选择导入方式</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div
+            role="button"
+            tabindex="0"
+            class="text-left p-3.5 rounded-[6px] border cursor-pointer transition-colors"
+            :class="
+              mode === 'append'
+                ? 'a-bg-primary-bg a-border-primary'
+                : 'a-bg-container a-border-border-secondary hover:a-border-border'
+            "
+            @click="mode = 'append'"
+            @keydown.enter.prevent="mode = 'append'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-600 a-color-text">追加导入（推荐）</span>
+              <CheckCircleFilled v-if="mode === 'append'" class="a-color-primary" />
+            </div>
+            <p class="text-xs a-color-text-secondary mt-1 mb-0 leading-relaxed">
+              保留现有歌单，把新歌曲加进来；遇到同名歌曲时，可在下一步选择保留哪一首。
+            </p>
+          </div>
+
+          <div
+            role="button"
+            tabindex="0"
+            class="text-left p-3.5 rounded-[6px] border cursor-pointer transition-colors"
+            :class="
+              mode === 'replace'
+                ? 'a-bg-warning-bg a-border-warning'
+                : 'a-bg-container a-border-border-secondary hover:a-border-border'
+            "
+            @click="mode = 'replace'"
+            @keydown.enter.prevent="mode = 'replace'"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-600 a-color-text">全部替换</span>
+              <WarningFilled v-if="mode === 'replace'" class="a-color-warning" />
+            </div>
+            <p class="text-xs a-color-text-secondary mt-1 mb-0 leading-relaxed">
+              以本次导入的歌单为准，不在本次列表里的旧歌会被移除（仍可在「歌曲管理」或「歌曲备份」中找回）。
+            </p>
+          </div>
+        </div>
       </div>
 
       <!-- 来源选择 -->
       <div class="space-y-3 pt-4 border-t a-border-border-secondary">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-sm font-600 a-color-text">2. 选择导入来源</div>
+          <div class="text-sm font-600 a-color-text">2. 选择歌单来源</div>
           <ASegmented
             :value="sourceTab"
             :options="[
-              { label: 'Excel 上传 (.xlsx)', value: 'excel' },
-              { label: '外部歌单同步 (songlist.cc / 2some)', value: 'remote' }
+              { label: '上传 Excel (.xlsx)', value: 'excel' },
+              { label: '从外部歌单同步', value: 'remote' }
             ]"
             @change="handleSourceTabChange"
           />
@@ -302,13 +353,25 @@ onMounted(() => {
           <AAlert
             type="info"
             showIcon
-            title="模板要求：表头需包含 歌名、歌手、语种、类型、付费、歌切、备注（≤ 5MB，≤ 10,000 行）；若包含「站点配置」表可在预览时按需勾选同步。"
+            title="请按标准模板填写，模板文件内已填写好表头和示例数据，表头内的文字请不要修改。"
           >
             <template #action>
               <AButton size="small" :loading="downloadingTpl" @click="handleDownloadTemplate">
                 <template #icon><DownloadOutlined /></template>
                 下载标准模板
               </AButton>
+            </template>
+            <template #description>
+              <div>
+                1. 网页歌单里歌曲顺序默认按照 Excel 里的顺序出现，所以如果想要新歌优先显示可以往前插入，也可以通过 Excel
+                随意调整任意歌曲的顺序
+              </div>
+              <div>
+                2. 可设置歌曲付费，"付费"
+                一栏可以写需要的付费内容，礼物名、SC、舰队等均可，会原样显示在卡片右上角，同时卡片边缘会变红用于强调
+              </div>
+              <div>3. 歌切一栏可以填写 BV 号，有 BV 号的歌曲卡片会在右上角显示标识，点击可以跳转具体投稿</div>
+              <div>4. "类型" 一栏会被代码智能分隔成页面上的 tag 用于点击筛选，目前支持中、英文的分号、顿号、斜杠。</div>
             </template>
           </AAlert>
 
@@ -323,42 +386,30 @@ onMounted(() => {
               <FileExcelOutlined v-if="selectedFile" />
               <InboxOutlined v-else />
             </p>
-            <p class="text-sm font-500 a-color-text m-0">点击或拖拽 .xlsx 文件到此区域</p>
-            <p class="text-xs a-color-text-tertiary mt-1 mb-0">
-              解析后先进入差异预览，不会直接改动正式曲库
-            </p>
+            <p class="text-sm font-500 a-color-text m-0">点击或拖拽 .xlsx 文件到这里</p>
+            <p class="text-xs a-color-text-tertiary mt-1 mb-0">上传后会先进入核对预览，不会直接改动现有歌单</p>
           </AUploadDragger>
 
           <div class="flex justify-end">
-            <AButton
-              type="primary"
-              :disabled="!selectedFile"
-              :loading="uploadingExcel"
-              @click="handleUploadExcel"
-            >
+            <AButton type="primary" :disabled="!selectedFile" :loading="uploadingExcel" @click="handleUploadExcel">
               <template #icon><UploadOutlined /></template>
-              上传并生成预览
+              上传并核对
             </AButton>
           </div>
         </div>
 
         <!-- 外部来源管理与抓取 -->
-        <ImportSourcesPanel
-          v-else
-          :streamerId="streamerId"
-          :mode="mode"
-          @batchCreated="handleBatchCreated"
-        />
+        <ImportSourcesPanel v-else :streamerId="streamerId" :mode="mode" @batchCreated="handleBatchCreated" />
       </div>
     </section>
 
-    <!-- 导入批次历史（只展示，不支持批次级回滚；误操作回滚请前往歌曲备份） -->
+    <!-- 导入记录 -->
     <section class="console-panel overflow-hidden">
       <div class="px-4 py-3 border-b a-border-border-secondary flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <CloudDownloadOutlined class="a-color-text-tertiary" />
-          <span class="font-600 text-sm a-color-text">导入批次历史</span>
-          <span class="text-xs a-color-text-tertiary">（仅展示记录；如需恢复旧版歌单请前往「歌曲备份」）</span>
+          <span class="font-600 text-sm a-color-text">导入记录</span>
+          <span class="text-xs a-color-text-tertiary">（仅作记录查看；如需恢复旧版歌单，请前往「歌曲备份」）</span>
         </div>
         <AButton size="small" :loading="historyLoading" @click="fetchHistory">
           <template #icon><ReloadOutlined /></template>
@@ -396,7 +447,7 @@ onMounted(() => {
 
             <template v-else-if="column.key === 'mode'">
               <ATag :color="record.mode === 'replace' ? 'warning' : 'default'" class="m-0!">
-                {{ record.mode === 'replace' ? '全量覆盖' : '追加' }}
+                {{ record.mode === 'replace' ? '全部替换' : '追加导入' }}
               </ATag>
             </template>
 
@@ -408,8 +459,7 @@ onMounted(() => {
 
             <template v-else-if="column.key === 'stats'">
               <span v-if="record.stats" class="text-xs a-color-text-secondary tabular-nums">
-                +{{ record.stats.added }} 新增 / {{ record.stats.updated }} 更新 / {{ record.stats.skipped }} 跳过 /
-                {{ record.stats.deleted }} 软删
+                {{ formatStatsSummary(record.stats) }}
               </span>
               <span v-else class="a-color-text-tertiary">—</span>
             </template>
@@ -422,10 +472,10 @@ onMounted(() => {
 
             <template v-else-if="column.key === 'actions'">
               <ASpace v-if="record.status === 'previewed' || record.status === 'parsed'" :size="6">
-                <AButton size="small" type="link" class="px-0!" @click="activeBatchId = record.id">继续预览</AButton>
+                <AButton size="small" type="link" class="px-0!" @click="activeBatchId = record.id">继续核对</AButton>
                 <APopconfirm
-                  title="确认取消该待预览批次？"
-                  okText="取消"
+                  title="确定取消这次导入吗？"
+                  okText="确定取消"
                   cancelText="保留"
                   @confirm="cancelHistoryBatch(record.id)"
                 >

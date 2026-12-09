@@ -6,6 +6,7 @@ import { AppError } from '../../lib/errors'
 import { nowIso } from '../../lib/time'
 import {
   starlwrConfigSchema,
+  sukiConfigSchema,
   twosomeConfigSchema,
   type SourceCreateInput,
   type SourcePatchInput
@@ -30,7 +31,12 @@ export function toImportSourceDto(row: ImportSourceRow): ImportSourceDto {
   try {
     config = JSON.parse(row.config) as ImportSourceConfig
   } catch {
-    config = row.type === 'starlwr' ? { host: '', uid: '' } : { slug: '', nextActionId: '' }
+    config =
+      row.type === 'starlwr'
+        ? { host: '', uid: '' }
+        : row.type === 'suki'
+          ? { slug: '' }
+          : { slug: '', nextActionId: '' }
   }
   return {
     id: row.id,
@@ -107,7 +113,9 @@ export function updateImportSource(
     const parsed =
       existing.type === 'starlwr'
         ? starlwrConfigSchema.safeParse(input.config)
-        : twosomeConfigSchema.safeParse(input.config)
+        : existing.type === 'suki'
+          ? sukiConfigSchema.safeParse(input.config)
+          : twosomeConfigSchema.safeParse(input.config)
 
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0]
@@ -146,4 +154,52 @@ export function deleteImportSource(db: AppDb, streamerId: string, sourceId: numb
   if (!deleted) {
     throw new AppError('NOT_FOUND', 404, '导入来源配置不存在')
   }
+}
+
+/** 按 (streamerId, type) 写入或更新已记住的外部歌单来源（用于直接粘贴网址一键导入） */
+export function upsertImportSourceByType(
+  db: AppDb,
+  streamerId: string,
+  params: {
+    type: RemoteSourceType
+    label: string
+    config: ImportSourceConfig
+  }
+): ImportSourceDto {
+  const existing = db
+    .select()
+    .from(importSources)
+    .where(and(eq(importSources.streamerId, streamerId), eq(importSources.type, params.type)))
+    .get()
+
+  const now = nowIso()
+  if (existing) {
+    const updated = db
+      .update(importSources)
+      .set({
+        label: params.label,
+        config: JSON.stringify(params.config),
+        enabled: 1,
+        updatedAt: now
+      })
+      .where(eq(importSources.id, existing.id))
+      .returning()
+      .get()
+    return toImportSourceDto(updated)
+  }
+
+  const inserted = db
+    .insert(importSources)
+    .values({
+      streamerId,
+      type: params.type,
+      label: params.label,
+      config: JSON.stringify(params.config),
+      enabled: 1,
+      createdAt: now,
+      updatedAt: now
+    })
+    .returning()
+    .get()
+  return toImportSourceDto(inserted)
 }

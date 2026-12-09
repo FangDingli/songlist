@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { AppstoreOutlined, PlusOutlined, SearchOutlined } from '@antdv-next/icons'
+import { AppstoreOutlined, BulbOutlined, PlusOutlined, SearchOutlined, WarningOutlined } from '@antdv-next/icons'
 import { DEFAULT_QUICK_GENRES, isBlankOrUnknown, PRESET_GENRE_GROUPS, PRESET_LANGUAGES } from '@songlist/shared'
 import { computeViewerTheme, ViewerSongCard, type ViewerSong } from '@songlist/viewer-ui'
 import { App, type SegmentedProps } from 'antdv-next'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ApiError, eden, unwrap } from '../api/client'
 import { isDark } from '../composables/useTheme'
 import { auth, loadStreamerDetail, syncStreamerRef } from '../stores/auth'
@@ -23,6 +23,14 @@ export interface SongItem {
   fieldProvenance: Record<string, string>
   deletedAt: string | null
   updatedAt: string
+}
+
+export interface SongLookupSuggestion {
+  title: string
+  singer: string
+  lang: string
+  genre: string
+  occurrences: number
 }
 
 const DEFAULT_LANGS = ['国语', '粤语', '英语', '日语', '韩语', '纯音乐']
@@ -58,6 +66,14 @@ const langPickerOpen = ref(false)
 const genrePickerOpen = ref(false)
 const genreSearch = ref('')
 const genreGroupFilter = ref<string>('all')
+
+const lookupLoading = ref(false)
+const lookupExistsInOwn = ref(false)
+const lookupSuggestions = ref<SongLookupSuggestion[]>([])
+const lookupDismissed = ref(false)
+const lastQueriedTitle = ref('')
+let lookupSeq = 0
+let lookupTimer: ReturnType<typeof setTimeout> | null = null
 
 const form = reactive({
   title: '',
@@ -189,9 +205,91 @@ function addSearchedGenre() {
   genreSearch.value = ''
 }
 
+function clearLookupTimer() {
+  if (lookupTimer !== null) {
+    clearTimeout(lookupTimer)
+    lookupTimer = null
+  }
+}
+
+function resetLookupState() {
+  clearLookupTimer()
+  lookupSeq++
+  lookupLoading.value = false
+  lookupExistsInOwn.value = false
+  lookupSuggestions.value = []
+  lookupDismissed.value = false
+  lastQueriedTitle.value = ''
+}
+
+async function runTitleLookup(rawTitle: string) {
+  const trimmed = rawTitle.trim()
+  if (!props.open || isEdit.value || !props.streamerId || !trimmed) {
+    resetLookupState()
+    return
+  }
+  if (trimmed === lastQueriedTitle.value) return
+
+  const seq = ++lookupSeq
+  lastQueriedTitle.value = trimmed
+  lookupLoading.value = true
+  try {
+    const res = await unwrap(
+      eden.api.streamers({ id: props.streamerId }).songs.lookup.get({
+        query: { title: trimmed }
+      })
+    )
+    if (seq !== lookupSeq || !props.open || isEdit.value) return
+    lookupExistsInOwn.value = res.existsInOwn
+    lookupSuggestions.value = res.items as SongLookupSuggestion[]
+  } catch {
+    if (seq !== lookupSeq) return
+    lookupExistsInOwn.value = false
+    lookupSuggestions.value = []
+  } finally {
+    if (seq === lookupSeq) {
+      lookupLoading.value = false
+    }
+  }
+}
+
+function handleTitleBlur() {
+  if (isEdit.value) return
+  const trimmed = form.title.trim()
+  clearLookupTimer()
+  if (!trimmed) {
+    resetLookupState()
+    return
+  }
+  if (trimmed !== lastQueriedTitle.value) {
+    void runTitleLookup(trimmed)
+  }
+}
+
+function applyLookupSuggestion(item: SongLookupSuggestion) {
+  const filled: string[] = []
+  if (item.singer) {
+    form.singer = item.singer
+    filled.push('歌手')
+  }
+  if (item.lang) {
+    form.lang = item.lang
+    filled.push('语种')
+  }
+  if (item.genre) {
+    form.genre = item.genre
+    filled.push('曲风')
+  }
+  lookupDismissed.value = true
+  if (filled.length > 0) {
+    message.success(`已自动填充：${filled.join('、')}`)
+  }
+}
+
 watch(
   () => [props.open, props.editingSong] as const,
   ([isOpen, song]) => {
+    resetLookupState()
     if (!isOpen) {
       langPickerOpen.value = false
       genrePickerOpen.value = false
@@ -219,6 +317,29 @@ watch(
   },
   { immediate: true }
 )
+
+watch(
+  () => form.title,
+  val => {
+    if (!props.open || isEdit.value) return
+    const trimmed = val.trim()
+    lookupDismissed.value = false
+    clearLookupTimer()
+    if (!trimmed) {
+      resetLookupState()
+      return
+    }
+    if (trimmed === lastQueriedTitle.value) return
+    lookupTimer = setTimeout(() => {
+      lookupTimer = null
+      void runTitleLookup(trimmed)
+    }, 350)
+  }
+)
+
+onBeforeUnmount(() => {
+  clearLookupTimer()
+})
 
 watch(genrePickerOpen, isOpen => {
   if (isOpen) {
@@ -317,15 +438,64 @@ async function handleOk() {
 
       <AForm layout="horizontal" :labelCol="{ span: 4 }">
         <AFormItem label="歌名" required class="mb-3">
-          <AInput v-model:value="form.title" placeholder="必填，如 晴天" :maxlength="200" allowClear />
+          <AInput v-model:value="form.title" placeholder="必填，如 月牙湾" :maxlength="200" @blur="handleTitleBlur" />
+
+          <!-- 新增模式：同名歌曲自动提示与一键填充 -->
+          <div v-if="!isEdit" class="space-y-1.5">
+            <div v-if="lookupExistsInOwn" class="mt-1.5 flex items-center gap-1.5 text-xs a-color-warning">
+              <WarningOutlined class="shrink-0" />
+              <span>当前歌单中已有同名歌曲，请注意避免重复添加</span>
+            </div>
+
+            <div
+              v-if="!lookupDismissed && lookupSuggestions.length > 0"
+              class="mt-1.5 rounded-[6px] border a-border-primary-border a-bg-primary-bg px-3 py-2 space-y-1.5"
+            >
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="inline-flex items-center gap-1.5 font-500 a-color-text">
+                  <BulbOutlined class="a-color-primary shrink-0" />
+                  曲库中查到同名歌曲，点击可自动填充歌手 / 语种 / 曲风：
+                </span>
+                <AButton size="small" type="link" class="px-1! h-auto! text-xs!" @click="lookupDismissed = true">
+                  收起
+                </AButton>
+              </div>
+
+              <div class="space-y-1">
+                <div
+                  v-for="(item, idx) in lookupSuggestions"
+                  :key="`${item.singer}-${item.lang}-${item.genre}-${idx}`"
+                  role="button"
+                  tabindex="0"
+                  class="rounded border a-border-border-secondary a-bg-container hover:a-border-primary px-2.5 py-1.5 text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                  @click="applyLookupSuggestion(item)"
+                  @keydown.enter.prevent="applyLookupSuggestion(item)"
+                >
+                  <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span class="font-500 a-color-text">{{ item.singer || '未填歌手' }}</span>
+                    <ATag v-if="item.lang" class="m-0!">{{ item.lang }}</ATag>
+                    <ATag v-if="item.genre" class="m-0!">{{ item.genre }}</ATag>
+                    <span v-if="item.occurrences > 1" class="text-[11px] a-color-text-tertiary tabular-nums">
+                      （{{ item.occurrences }} 条记录）
+                    </span>
+                  </div>
+                  <span class="a-color-primary font-500 shrink-0">点击填充</span>
+                </div>
+              </div>
+            </div>
+
+            <div v-else-if="lookupLoading && form.title.trim()" class="mt-1 text-[11px] a-color-text-tertiary">
+              正在查询同名歌曲信息...
+            </div>
+          </div>
         </AFormItem>
 
         <AFormItem label="歌手" class="mb-3">
-          <AInput v-model:value="form.singer" placeholder="允许多歌手" :maxlength="500" allowClear />
+          <AInput v-model:value="form.singer" placeholder="允许多歌手" :maxlength="500" />
         </AFormItem>
 
         <AFormItem label="语种" class="mb-3">
-          <AInput v-model:value="form.lang" placeholder="如 国语、日语、国语/英语" :maxlength="100" allowClear />
+          <AInput v-model:value="form.lang" placeholder="如 国语、日语、国语/英语" :maxlength="100" />
           <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
             <AButton
               v-for="l in quickLangs"
@@ -350,10 +520,8 @@ async function handleOk() {
             v-model:value="form.genre"
             placeholder="如 流行/怀旧/摇滚, 多标签可用斜杠 / 顿号 / 逗号分隔"
             :maxlength="200"
-            allowClear
           />
           <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-            <span class="text-xs a-color-text-tertiary mr-0.5">常用：</span>
             <AButton
               v-for="g in quickGenres"
               :key="g"
@@ -377,12 +545,11 @@ async function handleOk() {
             v-model:value="form.paid"
             placeholder="如 30SC、舰长、提督、具体礼物名称，留空免费"
             :maxlength="200"
-            allowClear
           />
         </AFormItem>
 
         <AFormItem label="歌切 BV 号" class="mb-3">
-          <AInput v-model:value="form.video" placeholder="如 BV1xx411c7mD（可选）" :maxlength="200" allowClear />
+          <AInput v-model:value="form.video" placeholder="可选" :maxlength="200" />
         </AFormItem>
 
         <AFormItem label="备注（可选）" class="mb-0">
@@ -508,7 +675,7 @@ async function handleOk() {
 
       <!-- 搜索与分类快速筛选 -->
       <div class="space-y-2">
-        <AInput v-model:value="genreSearch" placeholder="搜索曲风标签，如 古风、ACG、高音、R&B..." allowClear>
+        <AInput v-model:value="genreSearch" placeholder="搜索曲风标签，如 古风、ACG、高音、R&B...">
           <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>
         </AInput>
         <div class="overflow-x-auto pb-0.5">

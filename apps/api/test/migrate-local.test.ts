@@ -91,9 +91,9 @@ describe('P2-1 / P2-2 / P2-4 / P2-5 本地数据与背景图迁移及回退演�
     expect(prep.candidates[1]!.status).toBe('account_missing')
 
     // 未满足前置条件时 --apply 必须直接中止且不创建账号
-    await expect(
-      applyLocalMigration(ctx.deps, { dataLocalDir: srcDir, publicDir: PUBLIC_DIR })
-    ).rejects.toThrow(/迁移中止/)
+    await expect(applyLocalMigration(ctx.deps, { dataLocalDir: srcDir, publicDir: PUBLIC_DIR })).rejects.toThrow(
+      /迁移中止/
+    )
 
     const accCount = ctx.deps.db.select().from(accounts).all().length
     expect(accCount).toBe(1)

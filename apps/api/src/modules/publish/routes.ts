@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { AppDeps } from '../../deps'
 import { requireAdmin, requireStreamerAccess } from '../../plugins/auth'
 import { extractClientIp } from '../../plugins/rate-limit'
-import { publishAllStreamers, publishStreamer } from './service'
+import { publishAllStreamers, publishStreamer, unpublishStreamer } from './service'
 
 const publishAllBodySchema = z
   .object({
@@ -18,6 +18,11 @@ export function createPublishRoutes(deps: AppDeps) {
       const ctx = requireStreamerAccess(deps, request, params.id)
       const ip = extractClientIp(request, deps.env.TRUST_PROXY)
       return publishStreamer(deps, ctx.streamer.id, ctx.account, ip)
+    })
+    .post('/streamers/:id/unpublish', async ({ params, request }) => {
+      const ctx = requireAdmin(deps, request)
+      const ip = extractClientIp(request, deps.env.TRUST_PROXY)
+      return unpublishStreamer(deps, normalizeId(params.id), ctx.account, ip)
     })
     .post(
       '/publish',

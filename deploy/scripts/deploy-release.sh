@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 本地构建并发布到香港 VPS（严禁在 1C1G 服务器上跑前端 Vite 构建）
-# 用法：VPS_HOST=38.147.188.229 VPS_USER=root bash deploy/scripts/deploy-release.sh
+# 用法：VPS_HOST=<your-vps-ip> VPS_USER=root bash deploy/scripts/deploy-release.sh
 set -euo pipefail
 
-VPS_HOST="${VPS_HOST:?请设置环境变量 VPS_HOST，如 38.147.188.229}"
+VPS_HOST="${VPS_HOST:?请设置环境变量 VPS_HOST，如 203.0.113.10}"
 VPS_USER="${VPS_USER:-root}"
 SSH_PORT="${SSH_PORT:-22}"
 SSH_TARGET="${VPS_USER}@${VPS_HOST}"

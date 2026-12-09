@@ -419,7 +419,7 @@ onMounted(() => {
       <!-- 主筛选工具条 -->
       <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b a-border-border-secondary">
         <div class="flex flex-wrap items-center gap-3 flex-1 min-w-0">
-          <AInput v-model:value="keyword" placeholder="搜索歌名、歌手、标签或备注..." class="w-full sm:w-64" allowClear>
+          <AInput v-model:value="keyword" placeholder="搜索歌名、歌手、标签或备注..." class="w-full sm:w-64">
             <template #prefix><SearchOutlined class="a-color-text-tertiary" /></template>
           </AInput>
 

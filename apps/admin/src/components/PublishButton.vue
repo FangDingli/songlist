@@ -15,11 +15,13 @@ const props = withDefaults(
     songCount?: number
     size?: 'small' | 'middle' | 'large'
     label?: string
+    disabled?: boolean
   }>(),
   {
     dirty: false,
     size: 'middle',
-    label: ''
+    label: '',
+    disabled: false
   }
 )
 
@@ -81,7 +83,13 @@ async function handleConfirmPublish() {
 </script>
 
 <template>
-  <AButton :type="effectiveDirty ? 'primary' : 'default'" :size="size" :loading="publishing" @click.stop="openConfirm">
+  <AButton
+    :type="effectiveDirty && !disabled ? 'primary' : 'default'"
+    :size="size"
+    :loading="publishing"
+    :disabled="disabled"
+    @click.stop="openConfirm"
+  >
     <template #icon><CloudUploadOutlined /></template>
     {{ buttonText }}
   </AButton>

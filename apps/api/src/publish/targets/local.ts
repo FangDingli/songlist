@@ -59,4 +59,18 @@ export class LocalDirTarget implements PublishTarget {
 
     return { publicBaseUrl: this.baseUrl }
   }
+
+  async remove(paths: string[], updateFiles: PublishFile[] = []): Promise<PublishResult> {
+    // 先更新清单（如 streamers.json）再删除目录，确保读者先看到最新清单而不读到半残目录
+    if (updateFiles.length > 0) {
+      await this.write(updateFiles)
+    }
+
+    for (const relPath of paths) {
+      const dest = resolveSafeDest(this.publishDir, relPath)
+      await rm(dest, { recursive: true, force: true })
+    }
+
+    return { publicBaseUrl: this.baseUrl }
+  }
 }

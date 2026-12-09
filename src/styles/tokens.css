@@ -70,6 +70,19 @@ body {
   transition: background-color 0.3s var(--ease-in-out);
 }
 
+/* OBS 透明滚动歌单模式：强制 html/body/#app 完全透明且隐藏滚动条，避免浏览器源露底或闪烁 */
+html.overlay-transparent,
+body.overlay-transparent,
+body.overlay-transparent #app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden !important;
+  background: transparent !important;
+  transition: none !important;
+}
+
 button,
 input {
   font-family: inherit;

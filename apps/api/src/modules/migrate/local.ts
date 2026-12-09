@@ -347,7 +347,9 @@ export async function applyLocalMigration(deps: AppDeps, opts: ApplyMigrationOpt
   const blockers = targets.filter(c => c.status !== 'ready')
   if (blockers.length > 0) {
     const detail = blockers.map(b => `  - ${b.id} (${b.status}): ${b.reason ?? '校验未通过'}`).join('\n')
-    throw new Error(`迁移中止：以下 ${blockers.length} 位主播前置校验未通过（请先在后台核对 UID 并新建主播）：\n${detail}`)
+    throw new Error(
+      `迁移中止：以下 ${blockers.length} 位主播前置校验未通过（请先在后台核对 UID 并新建主播）：\n${detail}`
+    )
   }
 
   const fetcher = opts.fetcher ?? (url => fetch(url, { redirect: 'follow' }))

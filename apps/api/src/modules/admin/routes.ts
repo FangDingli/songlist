@@ -14,6 +14,7 @@ import {
 import {
   adminCreateAdminAccount,
   adminCreateStreamer,
+  adminDeleteStreamer,
   adminPatchAccount,
   adminUpdateStreamersOrder,
   listAdminAccounts,
@@ -49,6 +50,11 @@ export function createAdminRoutes(deps: AppDeps) {
       },
       { body: createStreamerBodySchema }
     )
+    .delete('/streamers/:id', async ({ params, request }) => {
+      const ctx = requireAdmin(deps, request)
+      const ip = extractClientIp(request, deps.env.TRUST_PROXY)
+      return adminDeleteStreamer(deps, params.id, ctx.account, ip)
+    })
     .post(
       '/accounts',
       async ({ body, request, set }) => {

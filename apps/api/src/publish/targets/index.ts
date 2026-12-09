@@ -19,6 +19,8 @@ export interface PublishTarget {
   publicBaseUrl(): string
   /** 将本次发布产物写出到目标存储 */
   write(files: PublishFile[]): Promise<PublishResult>
+  /** 清理已下线/删除主播的静态产物，并原子更新清单等文件（如 streamers.json） */
+  remove?(paths: string[], updateFiles?: PublishFile[]): Promise<PublishResult>
 }
 
 /** 按环境配置创建对应的发布目标（local = 本地目录；cf = Cloudflare Workers Static Assets） */

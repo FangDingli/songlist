@@ -46,7 +46,7 @@ const themeConfig = computed<ThemeConfig>(() => ({
 </script>
 
 <template>
-  <AConfigProvider :locale="zhCN" :theme="themeConfig">
+  <AConfigProvider :locale="zhCN" :theme="themeConfig" :input="{ allowClear: { tabIndex: -1 } }">
     <AApp class="min-h-screen">
       <router-view />
     </AApp>

@@ -51,7 +51,11 @@ export function parseTwosomeRscPage(rscText: string): TwosomeRawItem[] {
   }
 
   if (!payload || typeof payload !== 'object' || !Array.isArray((payload as { items?: unknown }).items)) {
-    throw new AppError('UPSTREAM_ERROR', 502, '2some.ren 返回结构异常（未找到 items 列表），请检查来源配置中的 nextActionId')
+    throw new AppError(
+      'UPSTREAM_ERROR',
+      502,
+      '2some.ren 返回结构异常（未找到 items 列表），请检查来源配置中的 nextActionId'
+    )
   }
 
   return (payload as { items: TwosomeRawItem[] }).items

@@ -209,4 +209,84 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     }
     expect(afterRestore.total).toBe(3)
   })
+
+  test('同名歌曲查询接口 lookup：跨主播聚合公共信息、不泄漏私有字段、准确标记 existsInOwn', async () => {
+    ctx = await createTestContext()
+    const admin = await seedDefaultAdmin(ctx)
+
+    // 开通两位主播：alpha 与 beta
+    expect(
+      (
+        await ctx.req('/api/admin/streamers', {
+          method: 'POST',
+          session: admin.session,
+          body: { id: 'alpha', uid: '10001', title: 'Alpha 歌单' }
+        })
+      ).status
+    ).toBe(201)
+    expect(
+      (
+        await ctx.req('/api/admin/streamers', {
+          method: 'POST',
+          session: admin.session,
+          body: { id: 'beta', uid: '10002', title: 'Beta 歌单' }
+        })
+      ).status
+    ).toBe(201)
+
+    // alpha 录入「Lemon」（含私人 paid / video / remark）和一条信息全为「未知」的记录
+    await ctx.req('/api/streamers/alpha/songs', {
+      method: 'POST',
+      session: admin.session,
+      body: {
+        title: 'Lemon',
+        singer: '米津玄师',
+        lang: '日语',
+        genre: '日系/流行',
+        paid: '50SC',
+        video: 'BV1xx411c7mD',
+        remark: '私人降调备注'
+      }
+    })
+    await ctx.req('/api/streamers/alpha/songs', {
+      method: 'POST',
+      session: admin.session,
+      body: { title: '未知测试', singer: '未知', lang: '未知', genre: '' }
+    })
+
+    // beta 查询小写 'lemon'：跨主播命中 alpha 的公共字段，existsInOwn 为 false，且不含 paid/video/remark
+    const lookupRes = await ctx.req('/api/streamers/beta/songs/lookup?title=lemon', { session: admin.session })
+    expect(lookupRes.status).toBe(200)
+    const lookupBody = (await lookupRes.json()) as {
+      existsInOwn: boolean
+      items: Array<Record<string, unknown>>
+    }
+    expect(lookupBody.existsInOwn).toBe(false)
+    expect(lookupBody.items).toEqual([
+      {
+        title: 'Lemon',
+        singer: '米津玄师',
+        lang: '日语',
+        genre: '日系/流行',
+        occurrences: 1
+      }
+    ])
+    expect(lookupBody.items[0]).not.toHaveProperty('paid')
+    expect(lookupBody.items[0]).not.toHaveProperty('video')
+    expect(lookupBody.items[0]).not.toHaveProperty('remark')
+    expect(lookupBody.items[0]).not.toHaveProperty('streamerId')
+
+    // 仅含「未知」占位的不应作为填充建议返回
+    const unknownRes = await ctx.req(`/api/streamers/beta/songs/lookup?title=${encodeURIComponent('未知测试')}`, {
+      session: admin.session
+    })
+    const unknownBody = (await unknownRes.json()) as { existsInOwn: boolean; items: unknown[] }
+    expect(unknownBody.items).toHaveLength(0)
+
+    // alpha 自己查询 'Lemon' 时 existsInOwn 为 true
+    const ownRes = await ctx.req('/api/streamers/alpha/songs/lookup?title=Lemon', { session: admin.session })
+    const ownBody = (await ownRes.json()) as { existsInOwn: boolean; items: unknown[] }
+    expect(ownBody.existsInOwn).toBe(true)
+    expect(ownBody.items).toHaveLength(1)
+  })
 })

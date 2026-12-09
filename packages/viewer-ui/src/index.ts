@@ -19,5 +19,6 @@ export {
   type ViewerSong
 } from './types'
 export { default as ViewerAvatar } from './ViewerAvatar.vue'
+export { default as ViewerOverlayMarquee } from './ViewerOverlayMarquee.vue'
 export { default as ViewerSongCard } from './ViewerSongCard.vue'
 export { default as ViewerSonglistPage } from './ViewerSonglistPage.vue'

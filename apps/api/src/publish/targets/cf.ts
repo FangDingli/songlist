@@ -191,19 +191,8 @@ export class CfWorkerTarget implements PublishTarget {
     }
   }
 
-  async write(files: PublishFile[]): Promise<PublishResult> {
-    // 1) 先原子更新本地持久化发布目录（兼作本地快照备份，并保留其他已发布主播的文件）
-    await this.local.write([
-      ...files,
-      {
-        path: '_headers',
-        content: CF_DEFAULT_HEADERS,
-        contentType: 'text/plain; charset=utf-8',
-        cacheControl: 'no-cache'
-      }
-    ])
-
-    // 2) 扫描完整发布目录，组装全量资产清单（避免单主播发布抹掉其他主播资产）
+  private async deploySnapshot(): Promise<PublishResult> {
+    // 扫描完整发布目录，组装全量资产清单（避免单主播发布抹掉其他主播资产）
     const assets = await scanPublishDirectory(this.publishDir)
     if (assets.length === 0) {
       throw new AppError('INTERNAL', 500, '发布目录为空，无法推送至 Cloudflare')
@@ -218,7 +207,7 @@ export class CfWorkerTarget implements PublishTarget {
       }
     }
 
-    // 3) Step 1：创建资产上传会话，由 Cloudflare 返回需要增量上传的哈希分桶
+    // Step 1：创建资产上传会话，由 Cloudflare 返回需要增量上传的哈希分桶
     const sessionUrl = `${this.apiBaseUrl}/accounts/${encodeURIComponent(this.accountId)}/workers/scripts/${encodeURIComponent(this.workerName)}/assets-upload-session`
     const session = await this.requestCf<{ jwt: string; buckets?: string[][] }>(
       sessionUrl,
@@ -237,7 +226,7 @@ export class CfWorkerTarget implements PublishTarget {
       throw new AppError('UPSTREAM_ERROR', 502, 'Cloudflare 未返回资产上传会话令牌')
     }
 
-    // 4) Step 2：仅上传 Cloudflare 尚缺的文件分桶（未改动文件自动跳过）
+    // Step 2：仅上传 Cloudflare 尚缺的文件分桶（未改动文件自动跳过）
     const buckets = Array.isArray(session.buckets) ? session.buckets : []
     let completionJwt = session.jwt
 
@@ -270,7 +259,7 @@ export class CfWorkerTarget implements PublishTarget {
       }
     }
 
-    // 5) Step 3：提交纯静态资产 Worker 版本（整包原子生效，附带 _headers 跨域与缓存策略）
+    // Step 3：提交纯静态资产 Worker 版本（整包原子生效，附带 _headers 跨域与缓存策略）
     const deployUrl = `${this.apiBaseUrl}/accounts/${encodeURIComponent(this.accountId)}/workers/scripts/${encodeURIComponent(this.workerName)}`
     const metadata = {
       compatibility_date: this.compatibilityDate,
@@ -295,5 +284,35 @@ export class CfWorkerTarget implements PublishTarget {
     )
 
     return { publicBaseUrl: this.baseUrl }
+  }
+
+  async write(files: PublishFile[]): Promise<PublishResult> {
+    // 先原子更新本地持久化发布目录（兼作本地快照备份，并保留其他已发布主播的文件）
+    await this.local.write([
+      ...files,
+      {
+        path: '_headers',
+        content: CF_DEFAULT_HEADERS,
+        contentType: 'text/plain; charset=utf-8',
+        cacheControl: 'no-cache'
+      }
+    ])
+
+    return this.deploySnapshot()
+  }
+
+  async remove(paths: string[], updateFiles: PublishFile[] = []): Promise<PublishResult> {
+    // 先在本地发布目录移除已下线/删除主播的产物并重写清单，再将最新全量快照推送至 Cloudflare
+    await this.local.remove(paths, [
+      ...updateFiles,
+      {
+        path: '_headers',
+        content: CF_DEFAULT_HEADERS,
+        contentType: 'text/plain; charset=utf-8',
+        cacheControl: 'no-cache'
+      }
+    ])
+
+    return this.deploySnapshot()
   }
 }

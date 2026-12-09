@@ -60,6 +60,12 @@ export const router = createRouter({
           meta: { title: '站点配置' }
         },
         {
+          path: 'streamers/:id/overlay',
+          name: 'streamer-overlay',
+          component: () => import('./pages/OverlayPage.vue'),
+          meta: { title: '滚动歌单' }
+        },
+        {
           path: 'streamers/:id/backups',
           name: 'streamer-backups',
           component: () => import('./pages/BackupsPage.vue'),

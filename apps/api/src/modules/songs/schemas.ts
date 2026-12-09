@@ -11,6 +11,10 @@ export const songListQuerySchema = z.object({
   includeDeleted: z.preprocess(v => v === true || v === 'true' || v === '1', z.boolean()).default(false)
 })
 
+export const songLookupQuerySchema = z.object({
+  title: z.string().trim().min(1, '歌名不能为空').max(200)
+})
+
 export const songCreateSchema = z.object({
   title: z.string().trim().min(1, '歌名不能为空').max(200),
   singer: z.string().trim().max(500).optional(),
@@ -29,6 +33,7 @@ export const reorderSchema = z.object({
 })
 
 export type SongListQuery = z.infer<typeof songListQuerySchema>
+export type SongLookupQuery = z.infer<typeof songLookupQuerySchema>
 export type SongCreateInput = z.infer<typeof songCreateSchema>
 export type SongPatchInput = z.infer<typeof songPatchSchema>
 export type ReorderInput = z.infer<typeof reorderSchema>

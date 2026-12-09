@@ -66,8 +66,11 @@ export interface PreviewMatchSong {
   fieldProvenance: Record<string, string>
 }
 
+export type PreviewConflictKind = 'none' | 'one_to_one' | 'multi' | 'batch_duplicate'
+
 export interface PreviewGroup {
   normalizedTitle: string
+  conflictKind: PreviewConflictKind
   hasConflict: boolean
   isBatchDuplicate: boolean
   hasDbMatch: boolean
@@ -80,6 +83,8 @@ export interface ImportPreviewSummary {
   new: number
   duplicateRows: number
   conflictGroups: number
+  oneToOneGroups: number
+  pendingGroups: number
   pendingRows: number
   warnings: number
 }
@@ -112,10 +117,10 @@ export function provenanceForNew(raw: RawImportSong, sourceType: ImportSourceTyp
 
 /**
  * 唯一推荐决策纯函数（预览与 apply 共用，杜绝两份漂移逻辑）：
- * - 命中 1 首库内同名：首行推荐 reuse，其余行 pending
- * - 命中多首库内同名（1:N）：全部 pending（禁止自动合并到第一条）
- * - 无库内同名且批内重复：首行按 mode 推荐 add_anyway/force_new，其余行 pending
- * - 单行且无同名：按 mode 推荐 add_anyway/force_new
+ * - 1 对 1 同名（库内 1 首且本次 1 首）：默认推荐 skip + matchedSongId（即「保留已有，放弃本次新增」，不静默覆盖旧歌）
+ * - 1 对多 / 多对一 / 多对多（库内已有且双方合计 ≥ 3 首）：整组 pending，须人工勾选保留项
+ * - 仅本次导入内重复（库内无同名但本次 ≥ 2 首）：首行预设新增，其余行 pending，须人工确认
+ * - 单行且无同名：按 mode 直接新增（add_anyway / force_new）
  */
 export function computeImportDecisions(
   staged: StagedSongRow[],
@@ -141,12 +146,9 @@ export function computeImportDecisions(
 
   for (const [normTitle, rows] of stagedByTitle.entries()) {
     const matches = currentByTitle.get(normTitle) ?? []
-    if (matches.length === 1) {
-      result.set(rows[0]!.rowNo, { decision: 'reuse', matchedSongId: matches[0]!.id })
-      for (let i = 1; i < rows.length; i++) {
-        result.set(rows[i]!.rowNo, { decision: 'pending' })
-      }
-    } else if (matches.length > 1) {
+    if (matches.length === 1 && rows.length === 1) {
+      result.set(rows[0]!.rowNo, { decision: 'skip', matchedSongId: matches[0]!.id })
+    } else if (matches.length >= 1) {
       for (const r of rows) {
         result.set(r.rowNo, { decision: 'pending' })
       }
@@ -285,6 +287,8 @@ export function buildPreviewGroups(
   let newCount = 0
   let duplicateRows = 0
   let conflictGroups = 0
+  let oneToOneGroups = 0
+  let pendingGroups = 0
   let pendingRows = 0
 
   const allGroups: PreviewGroup[] = []
@@ -294,17 +298,29 @@ export function buildPreviewGroups(
     const isBatchDuplicate = g.rows.length > 1
     const hasDbMatch = matches.length > 0
     const hasConflict = isBatchDuplicate || hasDbMatch
+    const conflictKind: PreviewConflictKind = !hasConflict
+      ? 'none'
+      : matches.length === 1 && g.rows.length === 1
+        ? 'one_to_one'
+        : hasDbMatch
+          ? 'multi'
+          : 'batch_duplicate'
 
     if (hasConflict) {
       conflictGroups++
       duplicateRows += g.rows.length
+      if (conflictKind === 'one_to_one') oneToOneGroups++
     } else {
       newCount += g.rows.length
     }
 
+    let groupHasPending = false
     const previewRows: PreviewGroupRow[] = g.rows.map(r => {
       const def = defaults.get(r.rowNo) ?? { decision: 'pending' as const }
-      if (def.decision === 'pending') pendingRows++
+      if (def.decision === 'pending') {
+        pendingRows++
+        groupHasPending = true
+      }
 
       const protectedDiffs: Record<number, ProtectedFieldDiff[]> = {}
       for (const m of matches) {
@@ -323,6 +339,7 @@ export function buildPreviewGroups(
         protectedDiffs
       }
     })
+    if (groupHasPending) pendingGroups++
 
     const previewMatches: PreviewMatchSong[] = matches.map(m => ({
       songId: m.id,
@@ -341,6 +358,7 @@ export function buildPreviewGroups(
 
     allGroups.push({
       normalizedTitle: g.normTitle,
+      conflictKind,
       hasConflict,
       isBatchDuplicate,
       hasDbMatch,
@@ -354,10 +372,13 @@ export function buildPreviewGroups(
     if (query.filter === 'conflicts' && !g.hasConflict) return false
     if (!kw) return true
     if (g.normalizedTitle.includes(kw)) return true
-    return g.rows.some(r => r.raw.title.toLowerCase().includes(kw) || r.raw.singer.toLowerCase().includes(kw))
+    return (
+      g.rows.some(r => r.raw.title.toLowerCase().includes(kw) || r.raw.singer.toLowerCase().includes(kw)) ||
+      g.matches.some(m => m.title.toLowerCase().includes(kw) || m.singer.toLowerCase().includes(kw))
+    )
   })
 
-  // 冲突页优先把存在 pending 行（1:N 或批内重复）的分组排在前面，减少用户翻页查找
+  // 冲突页优先把待确认的多首重名/批内重复排在前面，减少翻页查找
   if (query.filter === 'conflicts') {
     filtered.sort((a, b) => {
       const aPending = a.rows.some(r => r.decision === 'pending') ? 0 : 1
@@ -375,6 +396,8 @@ export function buildPreviewGroups(
       new: newCount,
       duplicateRows,
       conflictGroups,
+      oneToOneGroups,
+      pendingGroups,
       pendingRows,
       warnings: warningCount
     },

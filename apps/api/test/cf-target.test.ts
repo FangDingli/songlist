@@ -195,6 +195,23 @@ describe('P4-4 CfWorkerTarget (Cloudflare Workers Static Assets Direct Upload)',
       '/streamers/alpha/config.json',
       '/streamers/beta/config.json'
     ])
+
+    // 下线/删除主播 A 后，本地目录清理 A 并推送仅含 B 的新快照
+    await target.remove(
+      ['streamers/alpha', 'bg/alpha'],
+      [
+        {
+          path: 'streamers.json',
+          content: JSON.stringify([{ id: 'beta', config: { title: 'B' } }]),
+          contentType: 'application/json',
+          cacheControl: 'public, max-age=0, must-revalidate'
+        }
+      ]
+    )
+
+    expect(existsSync(join(tmpDir, 'streamers', 'alpha'))).toBe(false)
+    expect(existsSync(join(tmpDir, 'bg', 'alpha'))).toBe(false)
+    expect(Object.keys(capturedManifest).sort()).toEqual(['/streamers.json', '/streamers/beta/config.json'])
   })
 
   test('所有文件均已缓存（buckets 为空）时跳过分桶上传；CF 报错返回 502 且不泄漏 API Token', async () => {
@@ -211,9 +228,12 @@ describe('P4-4 CfWorkerTarget (Cloudflare Workers Static Assets Direct Upload)',
       fetcher: async (url, init) => {
         urls.push(url)
         if (url.endsWith('/assets-upload-session')) {
-          return new Response(JSON.stringify({ success: true, result: { jwt: 'direct_completion_jwt', buckets: [] } }), {
-            status: 200
-          })
+          return new Response(
+            JSON.stringify({ success: true, result: { jwt: 'direct_completion_jwt', buckets: [] } }),
+            {
+              status: 200
+            }
+          )
         }
         const form = init?.body as FormData
         const meta = JSON.parse(await (form.get('metadata') as Blob).text()) as { assets: { jwt: string } }

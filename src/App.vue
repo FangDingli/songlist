@@ -2,6 +2,7 @@
 import { ViewerSonglistPage } from '@songlist/viewer-ui'
 import { computed, onMounted, ref, shallowRef, watchEffect } from 'vue'
 import LandingPage from '@/components/LandingPage.vue'
+import OverlayPage from '@/components/OverlayPage.vue'
 import QrModal from '@/components/QrModal.vue'
 import SonglistImageModal from '@/components/SonglistImageModal.vue'
 import { useTheme } from '@/composables/useTheme'
@@ -9,14 +10,16 @@ import { DATA_BASE_URL, FALLBACK_META, dataUrl } from '@/config'
 import type { Song, StreamerMeta } from '@/types'
 import { resolveAvatar } from '@/utils/avatar'
 import { withIds } from '@/utils/songs'
-import { getStreamerId } from '@/utils/streamer'
+import { getViewerRoute } from '@/utils/streamer'
 import { applyStreamerTheme } from '@/utils/theme'
 
 const { mode, resolved, cycleMode } = useTheme()
 
-/* ---------- 主播识别与静态数据加载 ---------- */
-const streamerId = ref<string | null>(getStreamerId())
-const isLanding = computed(() => streamerId.value === null)
+/* ---------- 路径识别与静态数据加载 ---------- */
+const viewerRoute = getViewerRoute()
+const isLanding = computed(() => viewerRoute.kind === 'landing')
+const isOverlay = computed(() => viewerRoute.kind === 'overlay')
+const streamerId = ref<string | null>(viewerRoute.kind === 'landing' ? null : viewerRoute.streamerId)
 const meta = ref<StreamerMeta>({ ...FALLBACK_META })
 const songs = shallowRef<Song[]>([])
 const dataStatus = ref<'loading' | 'ready' | 'not-found'>('loading')
@@ -41,7 +44,7 @@ async function fetchJson(path: string): Promise<unknown | null> {
 }
 
 async function loadStreamerData() {
-  if (isLanding.value) return
+  if (isLanding.value || isOverlay.value) return
   let id = streamerId.value as string
 
   let config = (await fetchJson(`/streamers/${id}/config.json`)) as StreamerMeta | null
@@ -76,13 +79,18 @@ async function loadStreamerData() {
 onMounted(loadStreamerData)
 
 watchEffect(() => {
+  if (isOverlay.value) return
   document.title = isLanding.value ? '省心的主播歌单展示' : meta.value.title
 })
 
-watchEffect(() => applyStreamerTheme(meta.value.theme, resolved.value === 'dark', meta.value.themeForced))
+watchEffect(() => {
+  if (isOverlay.value) return
+  applyStreamerTheme(meta.value.theme, resolved.value === 'dark', meta.value.themeForced)
+})
 
 // 站点 favicon：优先主播配置，缺省动态解析/头像
 watchEffect(() => {
+  if (isOverlay.value) return
   const href = meta.value.favicon || resolveAvatar(meta.value)
   if (!href) return
   let link = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null
@@ -109,6 +117,8 @@ const qrUrl = computed(() => `${location.origin}/${streamerId.value}`)
 
 <template>
   <LandingPage v-if="isLanding" />
+
+  <OverlayPage v-else-if="isOverlay" :streamer-id="streamerId ?? ''" />
 
   <template v-else-if="dataStatus === 'ready'">
     <ViewerSonglistPage
