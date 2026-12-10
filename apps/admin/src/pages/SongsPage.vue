@@ -386,7 +386,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <ASpace wrap :size="8">
+      <ASpace wrap :size="8" data-tour="songs-actions">
         <AButton :loading="loading" @click="fetchAllSongs">
           <template #icon><ReloadOutlined /></template>
           刷新
@@ -415,7 +415,7 @@ onMounted(() => {
     </section>
 
     <!-- 曲库筛选与虚拟滚动表格容器（所有筛选前端瞬时生效，滚动仅发生在表格内部） -->
-    <section class="console-panel overflow-hidden">
+    <section class="console-panel overflow-hidden" data-tour="songs-table">
       <!-- 主筛选工具条 -->
       <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b a-border-border-secondary">
         <div class="flex flex-wrap items-center gap-3 flex-1 min-w-0">
@@ -691,6 +691,7 @@ onMounted(() => {
       v-model:open="editorOpen"
       :streamerId="streamerId"
       :editingSong="editingSong"
+      :activeSongs="activeSongs"
       :suggestedLangs="suggestedLangs"
       :suggestedGenres="suggestedGenres"
       :langCounts="langCountsMap"

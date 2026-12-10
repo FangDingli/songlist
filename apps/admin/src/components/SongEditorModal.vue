@@ -40,6 +40,8 @@ const props = withDefaults(
     open: boolean
     streamerId: string
     editingSong: SongItem | null
+    /** 当前主播按展示顺序排列的有效歌曲列表（用于新增歌曲时预览指定行号） */
+    activeSongs?: SongItem[]
     /** 已按当前主播曲库出现频次从高到低排好序的语种列表 */
     suggestedLangs?: string[]
     /** 已按当前主播曲库出现频次从高到低排好序的曲风列表 */
@@ -48,6 +50,7 @@ const props = withDefaults(
     genreCounts?: Record<string, number>
   }>(),
   {
+    activeSongs: () => [],
     suggestedLangs: () => [],
     suggestedGenres: () => [],
     langCounts: () => ({}),
@@ -75,6 +78,8 @@ const lastQueriedTitle = ref('')
 let lookupSeq = 0
 let lookupTimer: ReturnType<typeof setTimeout> | null = null
 
+type InsertPositionMode = 'end' | 'start' | 'after'
+
 const form = reactive({
   title: '',
   singer: '',
@@ -82,8 +87,31 @@ const form = reactive({
   genre: '',
   paid: '',
   video: '',
-  remark: ''
+  remark: '',
+  insertPosition: 'end' as InsertPositionMode,
+  insertAfterRow: 1
 })
+
+const insertPositionOptions = computed<SegmentedProps['options']>(() => [
+  { value: 'end', label: '末尾（默认）' },
+  { value: 'start', label: '开头' },
+  { value: 'after', label: '指定行后', disabled: props.activeSongs.length === 0 }
+])
+
+const targetRowSong = computed(() => {
+  if (form.insertPosition !== 'after' || props.activeSongs.length === 0) return null
+  const idx = Math.max(1, Math.min(props.activeSongs.length, Math.floor(form.insertAfterRow || 1))) - 1
+  return props.activeSongs[idx] ?? null
+})
+
+function handleInsertPositionChange(val: string | number) {
+  if (val === 'end' || val === 'start' || val === 'after') {
+    form.insertPosition = val
+    if (val === 'after' && props.activeSongs.length > 0) {
+      form.insertAfterRow = Math.max(1, Math.min(props.activeSongs.length, form.insertAfterRow || 1))
+    }
+  }
+}
 
 const isEdit = computed(() => props.editingSong !== null)
 const okText = computed(() => (auth.account?.role === 'admin' ? '以管理员身份保存' : '保存'))
@@ -313,6 +341,8 @@ watch(
       form.paid = ''
       form.video = ''
       form.remark = ''
+      form.insertPosition = 'end'
+      form.insertAfterRow = 1
     }
   },
   { immediate: true }
@@ -357,7 +387,7 @@ async function handleOk() {
 
   saving.value = true
   try {
-    const payload = {
+    const basePayload = {
       title,
       singer: form.singer.trim(),
       lang: form.lang.trim(),
@@ -368,14 +398,22 @@ async function handleOk() {
       remark: form.remark.trim() || null
     }
 
+    const createPayload = {
+      ...basePayload,
+      insertPosition: form.insertPosition,
+      ...(form.insertPosition === 'after'
+        ? { insertAfterRow: Math.max(1, Math.floor(Number(form.insertAfterRow) || 1)) }
+        : {})
+    }
+
     const res = props.editingSong
       ? await unwrap(
           eden.api
             .streamers({ id: props.streamerId })
             .songs({ songId: String(props.editingSong.id) })
-            .patch(payload)
+            .patch(basePayload)
         )
-      : await unwrap(eden.api.streamers({ id: props.streamerId }).songs.post(payload))
+      : await unwrap(eden.api.streamers({ id: props.streamerId }).songs.post(createPayload))
 
     syncStreamerRef(props.streamerId, { dirty: true })
     await loadStreamerDetail(props.streamerId).catch(() => {})
@@ -550,6 +588,33 @@ async function handleOk() {
 
         <AFormItem label="歌切 BV 号" class="mb-3">
           <AInput v-model:value="form.video" placeholder="可选" :maxlength="200" />
+        </AFormItem>
+
+        <AFormItem v-if="!isEdit" label="歌曲插入位置" class="mb-3">
+          <div class="space-y-2">
+            <ASegmented
+              :value="form.insertPosition"
+              :options="insertPositionOptions"
+              size="small"
+              @change="handleInsertPositionChange"
+            />
+            <div v-if="form.insertPosition === 'after'" class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="a-color-text-secondary">插入到第</span>
+              <AInputNumber
+                :value="form.insertAfterRow"
+                :min="1"
+                :max="Math.max(1, activeSongs.length)"
+                :precision="0"
+                size="small"
+                class="w-24!"
+                @update:value="(v: number | string | null) => (form.insertAfterRow = Number(v) || 1)"
+              />
+              <span class="a-color-text-secondary">行后面（共 {{ activeSongs.length }} 首）</span>
+              <span v-if="targetRowSong" class="a-color-primary truncate max-w-220px">
+                → 将排在「{{ targetRowSong.title }}」之后
+              </span>
+            </div>
+          </div>
         </AFormItem>
 
         <AFormItem label="备注（可选）" class="mb-0">
@@ -745,6 +810,7 @@ async function handleOk() {
 
       <div class="pt-1 flex items-center justify-between gap-2 border-t a-border-border-secondary">
         <span class="text-[11px] a-color-text-tertiary">支持多选，自动使用斜杠 / 分隔写入输入框</span>
+        <span class="text-[11px] a-color-text-tertiary">感谢 bot.starlwr.com 提供的分类数据</span>
         <AButton type="primary" @click="genrePickerOpen = false">完成</AButton>
       </div>
     </div>

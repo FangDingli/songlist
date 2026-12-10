@@ -78,10 +78,22 @@ export const router = createRouter({
           meta: { requiresAdmin: true, title: '账号管理' }
         },
         {
+          path: 'admin/announcements',
+          name: 'admin-announcements',
+          component: () => import('./pages/admin/AnnouncementsPage.vue'),
+          meta: { requiresAdmin: true, title: '系统公告' }
+        },
+        {
           path: 'admin/audit',
           name: 'admin-audit',
           component: () => import('./pages/admin/AuditPage.vue'),
           meta: { requiresAdmin: true, title: '审计日志' }
+        },
+        {
+          path: 'about',
+          name: 'about',
+          component: () => import('./pages/AboutPage.vue'),
+          meta: { title: '关于项目' }
         }
       ]
     },

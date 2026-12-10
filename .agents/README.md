@@ -10,6 +10,7 @@
 | 编写或修改前端 / 后端代码 | `.agents/rules/coding-style.md` |
 | 编写或调试 `ATable`（虚拟滚动、内滚、列宽、固定列、单行省略） | `.agents/skills/project-guides/antdv-table-layout.md` |
 | 维护观众端与管理后台实时预览一致性 | `.agents/skills/project-guides/viewer-and-preview.md` |
+| 生产服务器（VPS）发布、Cloudflare 同步与项目踩坑 | `.agents/skills/project-guides/ops-and-deploy.md` |
 | 后端改造与实施规格 | 根目录 `BACKEND-REDESIGN.md`、`BACKEND-IMPLEMENTATION.md` |
 
 ## 目录职责

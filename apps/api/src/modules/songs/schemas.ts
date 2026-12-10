@@ -15,7 +15,7 @@ export const songLookupQuerySchema = z.object({
   title: z.string().trim().min(1, '歌名不能为空').max(200)
 })
 
-export const songCreateSchema = z.object({
+const songBaseFieldsSchema = z.object({
   title: z.string().trim().min(1, '歌名不能为空').max(200),
   singer: z.string().trim().max(500).optional(),
   lang: z.string().trim().max(100).optional(),
@@ -26,7 +26,23 @@ export const songCreateSchema = z.object({
   video: emptyToNull(z.string().trim().max(200).nullable()).optional()
 })
 
-export const songPatchSchema = songCreateSchema.partial()
+export const songCreateSchema = songBaseFieldsSchema
+  .extend({
+    /** 新增歌曲插入位置：end（末尾，默认）、start（开头）、after（指定行后，1 起始） */
+    insertPosition: z.enum(['end', 'start', 'after']).optional(),
+    insertAfterRow: z.number().int().min(1, '指定行号必须大于等于 1').optional()
+  })
+  .superRefine((val, ctx) => {
+    if (val.insertPosition === 'after' && val.insertAfterRow === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['insertAfterRow'],
+        message: '选择插入到指定行后面时必须填写行号'
+      })
+    }
+  })
+
+export const songPatchSchema = songBaseFieldsSchema.partial()
 
 export const reorderSchema = z.object({
   orderedIds: z.array(z.number().int().positive()).min(1, '排序列表不能为空')

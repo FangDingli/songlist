@@ -12,7 +12,7 @@
 - `apps/api/`（`@songlist/api`）：Bun + Elysia + Drizzle ORM（SQLite）+ Zod + ExcelJS 后端 API，默认端口 `3000`。详见 `BACKEND-REDESIGN.md` 与 `BACKEND-IMPLEMENTATION.md`。
 - `apps/admin/`（`@songlist/admin`）：Vue 3.5 + Antdv-Next + `@antdv-next/icons` + UnoCSS 管理后台，端口 `5173`。
 - `scripts/`：遗留 CLI 工具与转换脚本（excel / songlist.cc / 2some 导入导出与静态发布脚本）。
-- `.agents/`：项目级编码规范（`rules/coding-style.md`）与技术指南（`skills/project-guides/`）。
+- `.agents/`：项目级编码规范（`rules/coding-style.md`）与技术指南（`skills/project-guides/`，含表格布局、预览共享与生产 VPS 运维/部署避坑 `ops-and-deploy.md`）。
 
 ## 常用命令
 

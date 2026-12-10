@@ -223,6 +223,13 @@ describe('共享纯函数与工具单元测试', () => {
   })
 
   test('overlay URL 编解码仅输出非默认值并支持从完整链接无损还原', () => {
+    expect(DEFAULT_OVERLAY_CONFIG.showPaid).toBe(true)
+    expect(DEFAULT_OVERLAY_CONFIG.showSinger).toBe(false)
+    expect(DEFAULT_OVERLAY_CONFIG.showLang).toBe(false)
+    expect(DEFAULT_OVERLAY_CONFIG.showGenre).toBe(false)
+    expect(DEFAULT_OVERLAY_CONFIG.showIndex).toBe(false)
+    expect(DEFAULT_OVERLAY_CONFIG.accentColor).toBe('#FB7299')
+
     expect(encodeOverlayConfig(DEFAULT_OVERLAY_CONFIG)).toBe('')
     expect(buildOverlayUrl('https://vupsong.com/', 'shio', DEFAULT_OVERLAY_CONFIG)).toBe(
       'https://vupsong.com/shio/overlay'
@@ -232,7 +239,7 @@ describe('共享纯函数与工具单元测试', () => {
       ...DEFAULT_OVERLAY_CONFIG,
       dir: 'left' as const,
       speed: 72,
-      showSinger: false,
+      showSinger: true,
       showLang: true,
       paidFilter: 'paid' as const,
       lang: '日语',
@@ -240,8 +247,11 @@ describe('共享纯函数与工具单元测试', () => {
       headerPos: 'bottom' as const,
       font: 'HarmonyOS Sans SC',
       size: 24,
+      lineHeight: 0.85,
       color: '#fef08a',
-      effect: 'stroke' as const,
+      strokeWidth: 2.5,
+      strokeColor: '#fb7299',
+      effect: 'shadow' as const,
       effectColor: '#111827',
       effectSize: 3,
       bgMode: 'panel' as const,
@@ -258,7 +268,7 @@ describe('共享纯函数与工具单元测试', () => {
     const parsed = parseOverlayConfig(url)
     expect(parsed.dir).toBe('left')
     expect(parsed.speed).toBe(72)
-    expect(parsed.showSinger).toBe(false)
+    expect(parsed.showSinger).toBe(true)
     expect(parsed.showLang).toBe(true)
     expect(parsed.paidFilter).toBe('paid')
     expect(parsed.lang).toBe('日语')
@@ -266,23 +276,36 @@ describe('共享纯函数与工具单元测试', () => {
     expect(parsed.headerPos).toBe('bottom')
     expect(parsed.font).toBe('HarmonyOS Sans SC')
     expect(parsed.size).toBe(24)
+    expect(parsed.lineHeight).toBe(0.85)
     expect(parsed.color).toBe('#FEF08A')
-    expect(parsed.effect).toBe('stroke')
+    expect(parsed.strokeWidth).toBe(2.5)
+    expect(parsed.strokeColor).toBe('#FB7299')
+    expect(parsed.effect).toBe('shadow')
     expect(parsed.effectColor).toBe('#111827')
     expect(parsed.effectSize).toBe(3)
     expect(parsed.bgMode).toBe('panel')
     expect(parsed.bgColor).toBe('#000000')
     expect(parsed.bgOpacity).toBe(70)
     expect(parsed.radius).toBe(14)
+
+    // 描边为 0 时不序列化 strokeColor；旧链接 effect=stroke 仍可兼容解析
+    expect(encodeOverlayConfig({ ...DEFAULT_OVERLAY_CONFIG, strokeWidth: 0, strokeColor: '#FF0000' })).toBe('')
+    const legacy = parseOverlayConfig('?effect=stroke&effectColor=%23111827&effectSize=3')
+    expect(legacy.effect).toBe('stroke')
+    expect(legacy.effectColor).toBe('#111827')
+    expect(legacy.effectSize).toBe(3)
   })
 
   test('parseOverlayConfig 对非法颜色、越界数值和注入字体安全收敛', () => {
     const parsed = parseOverlayConfig(
-      '?dir=invalid&speed=9999&size=2&color=not-a-color&font=Arial;background:red{}<>&bgAlpha=-50&cols=9&headerPos=middle'
+      '?dir=invalid&speed=9999&size=2&lh=0.2&stroke=99&strokeColor=not-hex&color=not-a-color&font=Arial;background:red{}<>&bgAlpha=-50&cols=9&headerPos=middle'
     )
     expect(parsed.dir).toBe(DEFAULT_OVERLAY_CONFIG.dir)
     expect(parsed.speed).toBe(200)
     expect(parsed.size).toBe(12)
+    expect(parsed.lineHeight).toBe(0.8)
+    expect(parsed.strokeWidth).toBe(6)
+    expect(parsed.strokeColor).toBe(DEFAULT_OVERLAY_CONFIG.strokeColor)
     expect(parsed.color).toBe(DEFAULT_OVERLAY_CONFIG.color)
     expect(parsed.font).toBe('Arialbackground:red')
     expect(parsed.bgOpacity).toBe(0)

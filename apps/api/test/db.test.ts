@@ -10,6 +10,8 @@ import { parseEnv, resolveRootPath, ROOT_DIR } from '../src/env'
 
 const EXPECTED_TABLES = [
   'accounts',
+  'announcement_reads',
+  'announcements',
   'audit_logs',
   'background_images',
   'import_batches',
@@ -24,6 +26,8 @@ const EXPECTED_TABLES = [
 
 const EXPECTED_INDEXES = [
   'idx_accounts_role',
+  'idx_announcement_reads_account',
+  'idx_announcements_status_pub',
   'idx_streamers_order',
   'idx_songs_streamer_pos',
   'idx_songs_streamer_title',

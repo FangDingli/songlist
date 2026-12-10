@@ -1,5 +1,5 @@
 import { desc, sql } from 'drizzle-orm'
-import { check, index, integer, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, primaryKey, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 // ------------------------------------------------------------
 // accounts（登录账号：UID + 密码，只禁用不硬删）
@@ -318,6 +318,53 @@ export const backgroundImages = sqliteTable(
   ]
 )
 
+// ------------------------------------------------------------
+// announcements（系统公告，管理员维护并发布，全员登录可见）
+// ------------------------------------------------------------
+export const announcements = sqliteTable(
+  'announcements',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    title: text('title').notNull(),
+    content: text('content').notNull(),
+    level: text('level').notNull().default('info'),
+    pinned: integer('pinned').notNull().default(0),
+    status: text('status').notNull().default('draft'),
+    authorId: integer('author_id').references(() => accounts.id, { onDelete: 'set null' }),
+    publishedAt: text('published_at'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull()
+  },
+  t => [
+    check('chk_announcements_title_nonempty', sql`length(trim(${t.title})) > 0`),
+    check('chk_announcements_content_nonempty', sql`length(trim(${t.content})) > 0`),
+    check('chk_announcements_level', sql`${t.level} IN ('info', 'warning', 'success')`),
+    check('chk_announcements_pinned', sql`${t.pinned} IN (0, 1)`),
+    check('chk_announcements_status', sql`${t.status} IN ('draft', 'published')`),
+    index('idx_announcements_status_pub').on(t.status, desc(t.pinned), desc(t.publishedAt), desc(t.id))
+  ]
+)
+
+// ------------------------------------------------------------
+// announcement_reads（公告已读记录，跨设备持久记录）
+// ------------------------------------------------------------
+export const announcementReads = sqliteTable(
+  'announcement_reads',
+  {
+    accountId: integer('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    announcementId: integer('announcement_id')
+      .notNull()
+      .references(() => announcements.id, { onDelete: 'cascade' }),
+    readAt: text('read_at').notNull()
+  },
+  t => [
+    primaryKey({ columns: [t.accountId, t.announcementId] }),
+    index('idx_announcement_reads_account').on(t.accountId)
+  ]
+)
+
 export const schema = {
   accounts,
   streamers,
@@ -329,7 +376,9 @@ export const schema = {
   importSources,
   importBatches,
   importStaging,
-  backgroundImages
+  backgroundImages,
+  announcements,
+  announcementReads
 }
 
 export type AccountRow = typeof accounts.$inferSelect
@@ -343,3 +392,5 @@ export type ImportSourceRow = typeof importSources.$inferSelect
 export type ImportBatchRow = typeof importBatches.$inferSelect
 export type ImportStagingRow = typeof importStaging.$inferSelect
 export type BackgroundImageRow = typeof backgroundImages.$inferSelect
+export type AnnouncementRow = typeof announcements.$inferSelect
+export type AnnouncementReadRow = typeof announcementReads.$inferSelect

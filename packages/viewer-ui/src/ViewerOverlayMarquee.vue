@@ -118,24 +118,55 @@ const trackRef = ref<HTMLElement | null>(null)
 const viewportW = ref(380)
 const viewportH = ref(600)
 const headVirtual = ref(0)
-const offsetPx = ref(0)
 const extraBuffer = ref(0)
 
-// 缓存每个逻辑单元的实际测量尺寸，用于反向滚动（down / right）无跳动补齐
-const unitSizeCache = new Map<number, number>()
-let avgUnitSize = 48
+// 反向滚动（down / right）保持顶部/左侧离屏缓冲，避免节点在视口边缘才临时插入
+const PREPEND_BUFFER_PX = 32
+
+// 直接驱动 trackRef.style.transform，避免每帧触发 Vue 重渲染；仅在虚拟头索引变化时更新 DOM
+let offsetPx = 0
+
+// 缓存每个逻辑单元的实际测量步长（含 gap，子像素精度），用于反向滚动初始估算
+const unitStepCache = new Map<number, number>()
+let avgUnitStep = 48
+
+// 记录反向滚动刚触发的头部插入，待 Vue 同帧微任务挂载后用真实 DOM 尺寸做零误差校正
+let pendingPrepend: {
+  count: number
+  estimatedTotalStep: number
+  headAtPrepend: number
+} | null = null
 
 function mod(n: number, m: number): number {
   if (m <= 0) return 0
   return ((n % m) + m) % m
 }
 
-function resetScrollState() {
-  headVirtual.value = 0
-  offsetPx.value = 0
-  extraBuffer.value = 0
-  unitSizeCache.clear()
-  avgUnitSize = isHorizontal.value ? 200 : Math.max(32, Math.round(cfg.value.size * cfg.value.lineHeight + 16))
+function applyTrackTransform() {
+  const track = trackRef.value
+  if (!track) return
+  const px = Math.round(offsetPx * 100) / 100
+  track.style.transform = isHorizontal.value ? `translate3d(${-px}px, 0, 0)` : `translate3d(0, ${-px}px, 0)`
+}
+
+function measureUnitStep(track: HTMLElement, childIndex: number): number {
+  const current = track.children[childIndex] as HTMLElement | undefined
+  if (!current) return 0
+  const next = track.children[childIndex + 1] as HTMLElement | undefined
+  const currRect = current.getBoundingClientRect()
+  if (next) {
+    const nextRect = next.getBoundingClientRect()
+    const step = isHorizontal.value ? nextRect.left - currRect.left : nextRect.top - currRect.top
+    if (step > 0) return step
+  }
+  const size = isHorizontal.value ? currRect.width : currRect.height
+  return size > 0 ? size + cfg.value.gap : 0
+}
+
+function recordUnitStep(unitIndex: number, step: number) {
+  if (step <= 0) return
+  unitStepCache.set(unitIndex, step)
+  avgUnitStep = avgUnitStep * 0.8 + step * 0.2
 }
 
 const estimatedUnitSize = computed(() => {
@@ -145,15 +176,25 @@ const estimatedUnitSize = computed(() => {
   const hasSecondLine = cfg.value.showSinger || cfg.value.showLang || cfg.value.showGenre
   const baseTextH = cfg.value.size * cfg.value.lineHeight + (hasSecondLine ? cfg.value.subSize * 1.35 + 4 : 0)
   const cardPad = cfg.value.bgMode === 'card' ? 18 : 2
-  return Math.max(26, Math.round(baseTextH + cardPad))
+  return Math.max(14, Math.round(baseTextH + cardPad))
 })
+
+function resetScrollState() {
+  headVirtual.value = 0
+  offsetPx = 0
+  pendingPrepend = null
+  extraBuffer.value = 0
+  unitStepCache.clear()
+  avgUnitStep = Math.max(16, estimatedUnitSize.value + cfg.value.gap)
+  applyTrackTransform()
+}
 
 const renderCount = computed(() => {
   if (totalUnits.value === 0) return 0
   const span = isHorizontal.value ? viewportW.value : viewportH.value
-  const step = Math.max(24, estimatedUnitSize.value + cfg.value.gap)
-  const needed = Math.ceil(span / step) + 6 + extraBuffer.value
-  const cap = isHorizontal.value ? 64 : 80
+  const step = Math.max(14, estimatedUnitSize.value + cfg.value.gap)
+  const needed = Math.ceil(span / step) + 8 + extraBuffer.value
+  const cap = isHorizontal.value ? 80 : 120
   return Math.min(cap, Math.max(8, needed))
 })
 
@@ -193,31 +234,59 @@ const renderedHorizontalItems = computed<RenderedHorizontalItem[]>(() => {
   return out
 })
 
-function measureFirstUnitSize(): number {
-  const track = trackRef.value
-  if (!track) return 0
-  const first = track.firstElementChild as HTMLElement | null
-  if (!first) return 0
-  const size = isHorizontal.value ? first.offsetWidth : first.offsetHeight
-  if (size > 0 && totalUnits.value > 0) {
-    const uIdx = mod(headVirtual.value, totalUnits.value)
-    unitSizeCache.set(uIdx, size)
-    avgUnitSize = avgUnitSize * 0.8 + size * 0.2
-  }
-  return size
-}
-
-/** 确认当前渲染总长度已足够覆盖视口 + 缓冲，不足时动态补槽（解决极短歌名在超宽画布露白问题） */
+/** 确认当前渲染总长度已足够覆盖视口 + 顶部缓冲 + 尾部缓冲，不足时动态补槽 */
 function ensureTrackCoverage() {
   const track = trackRef.value
   if (!track || totalUnits.value === 0) return
   const contentSpan = isHorizontal.value ? track.scrollWidth : track.scrollHeight
-  const targetSpan = (isHorizontal.value ? viewportW.value : viewportH.value) + 320
-  const maxExtra = isHorizontal.value ? 48 : 56
+  const targetSpan = (isHorizontal.value ? viewportW.value : viewportH.value) + Math.ceil(Math.max(0, offsetPx)) + 320
+  const maxExtra = isHorizontal.value ? 64 : 96
   if (contentSpan > 0 && contentSpan < targetSpan && extraBuffer.value < maxExtra) {
     extraBuffer.value = Math.min(maxExtra, extraBuffer.value + 4)
   }
 }
+
+// 反向滚动头部插入 DOM 后，在同一帧浏览器绘制前用真实 DOM 间距校正 offsetPx，彻底消除闪烁与跳动
+watch(
+  headVirtual,
+  () => {
+    const pending = pendingPrepend
+    if (!pending) return
+    pendingPrepend = null
+    if (pending.headAtPrepend !== headVirtual.value) return
+    const track = trackRef.value
+    if (!track) return
+
+    const first = track.children[0] as HTMLElement | undefined
+    const anchor = track.children[pending.count] as HTMLElement | undefined
+    if (!first || !anchor) return
+
+    const firstRect = first.getBoundingClientRect()
+    const anchorRect = anchor.getBoundingClientRect()
+    const actualTotalStep = isHorizontal.value ? anchorRect.left - firstRect.left : anchorRect.top - firstRect.top
+    if (actualTotalStep <= 0) return
+
+    const len = totalUnits.value
+    if (len > 0) {
+      for (let i = 0; i < pending.count; i++) {
+        const step = measureUnitStep(track, i)
+        if (step > 0) recordUnitStep(mod(headVirtual.value + i, len), step)
+      }
+    }
+
+    offsetPx += actualTotalStep - pending.estimatedTotalStep
+    applyTrackTransform()
+  },
+  { flush: 'post' }
+)
+
+watch(
+  trackRef,
+  () => {
+    applyTrackTransform()
+  },
+  { flush: 'post' }
+)
 
 let rafId = 0
 let lastTs = 0
@@ -241,31 +310,51 @@ function tick(ts: number) {
     ensureTrackCoverage()
   }
 
-  const gap = cfg.value.gap
   const delta = dt * cfg.value.speed
   const forward = cfg.value.dir === 'up' || cfg.value.dir === 'left'
 
   if (forward) {
-    offsetPx.value += delta
-    let guard = 0
-    while (guard < 5) {
-      const size = measureFirstUnitSize()
-      const step = size + gap
-      if (size <= 0 || offsetPx.value < step) break
-      offsetPx.value -= step
-      headVirtual.value += 1
-      guard += 1
+    offsetPx += delta
+    const track = trackRef.value
+    if (track) {
+      let popped = 0
+      while (popped < 5) {
+        const step = measureUnitStep(track, popped)
+        if (step <= 0 || offsetPx < step) break
+        const uIdx = mod(headVirtual.value + popped, totalUnits.value)
+        recordUnitStep(uIdx, step)
+        offsetPx -= step
+        popped += 1
+      }
+      if (popped > 0) {
+        headVirtual.value += popped
+      }
     }
+    applyTrackTransform()
   } else {
-    offsetPx.value -= delta
-    let guard = 0
-    while (offsetPx.value < 0 && guard < 5) {
-      headVirtual.value -= 1
-      const prevIdx = mod(headVirtual.value, totalUnits.value)
-      const prevSize = unitSizeCache.get(prevIdx) ?? Math.max(24, avgUnitSize)
-      offsetPx.value += prevSize + gap
-      guard += 1
+    offsetPx -= delta
+    if (!pendingPrepend && offsetPx < PREPEND_BUFFER_PX) {
+      let count = 0
+      let estTotal = 0
+      let nextHead = headVirtual.value
+      while (offsetPx + estTotal < PREPEND_BUFFER_PX && count < 5) {
+        nextHead -= 1
+        const prevIdx = mod(nextHead, totalUnits.value)
+        const estStep = unitStepCache.get(prevIdx) ?? Math.max(16, avgUnitStep)
+        estTotal += estStep
+        count += 1
+      }
+      if (count > 0) {
+        offsetPx += estTotal
+        pendingPrepend = {
+          count,
+          estimatedTotalStep: estTotal,
+          headAtPrepend: nextHead
+        }
+        headVirtual.value = nextHead
+      }
     }
+    applyTrackTransform()
   }
 }
 
@@ -278,8 +367,11 @@ function updateViewportMetrics() {
   const h = el.clientHeight
   if (w > 0) viewportW.value = w
   if (h > 0) viewportH.value = h
-  unitSizeCache.clear()
-  nextTick(ensureTrackCoverage)
+  unitStepCache.clear()
+  nextTick(() => {
+    applyTrackTransform()
+    ensureTrackCoverage()
+  })
 }
 
 onMounted(() => {
@@ -300,17 +392,21 @@ onBeforeUnmount(() => {
   resizeObserver = null
 })
 
-// 方向、列数、字体大小或歌曲集发生变化时重置偏移与尺寸缓存
+// 方向、列数、间距、字体大小或歌曲集发生变化时重置偏移与尺寸缓存
 watch(
   [
     () => cfg.value.dir,
     () => cfg.value.cols,
+    () => cfg.value.gap,
     () => cfg.value.size,
     () => cfg.value.subSize,
+    () => cfg.value.weight,
     () => cfg.value.lineHeight,
     () => cfg.value.font,
     () => cfg.value.bgMode,
     () => cfg.value.showSinger,
+    () => cfg.value.showPaid,
+    () => cfg.value.showIndex,
     () => cfg.value.showLang,
     () => cfg.value.showGenre,
     orderedSongs
@@ -318,6 +414,14 @@ watch(
   () => {
     resetScrollState()
     nextTick(ensureTrackCoverage)
+  }
+)
+
+// 仅影响描边外扩留白时清理步长缓存，不打断当前滚动位置
+watch(
+  () => cfg.value.strokeWidth,
+  () => {
+    unitStepCache.clear()
   }
 )
 
@@ -329,24 +433,37 @@ const fontFamilyCss = computed(() => {
   return `'${cfg.value.font}', ${fallback}`
 })
 
+const activeStrokeWidth = computed(() => {
+  const { strokeWidth, effect, effectSize } = cfg.value
+  return strokeWidth > 0 ? strokeWidth : effect === 'stroke' ? effectSize : 0
+})
+
 const textEffectStyle = computed((): Record<string, string> => {
-  const { effect, effectColor, effectSize } = cfg.value
+  const { strokeWidth, strokeColor, effect, effectColor, effectSize } = cfg.value
   const style: Record<string, string> = {}
-  if (effect === 'none') return style
-  if (effect === 'stroke') {
-    const w = effectSize * 2
-    style.WebkitTextStroke = `${w}px ${effectColor}`
+
+  // 支持独立描边与柔和阴影自由叠加，同时兼容历史仅传 effect=stroke 的 URL
+  const activeStrokeW = activeStrokeWidth.value
+  const activeStrokeColor = strokeWidth > 0 ? strokeColor : effectColor
+  if (activeStrokeW > 0) {
+    style.WebkitTextStroke = `${activeStrokeW * 2}px ${activeStrokeColor}`
     style.paintOrder = 'stroke fill'
-    style.textShadow = `0 1px ${Math.max(2, effectSize * 1.6)}px rgba(0, 0, 0, 0.45)`
-    return style
   }
-  const blur = Math.round(effectSize * 2.4)
-  style.textShadow = `0 ${effectSize}px ${blur}px ${effectColor}, 0 1px ${Math.max(1, effectSize)}px ${effectColor}`
+
+  if (effect === 'shadow') {
+    const blur = Math.round(effectSize * 2.4)
+    style.textShadow = `0 ${effectSize}px ${blur}px ${effectColor}, 0 1px ${Math.max(1, effectSize)}px ${effectColor}`
+  } else if (effect === 'stroke' && strokeWidth === 0) {
+    style.textShadow = `0 1px ${Math.max(2, effectSize * 1.6)}px rgba(0, 0, 0, 0.45)`
+  }
+
   return style
 })
 
 const rootStyle = computed<Record<string, string>>(() => {
   const c = cfg.value
+  // 描边向外扩展会超出文字盒模型，预留水平/垂直安全留白避免左对齐或右对齐时被视口边缘裁切
+  const strokePad = activeStrokeWidth.value > 0 ? Math.ceil(activeStrokeWidth.value) + 2 : 0
   const base: Record<string, string> = {
     fontFamily: fontFamilyCss.value,
     padding: `${c.padding}px`,
@@ -361,6 +478,7 @@ const rootStyle = computed<Record<string, string>>(() => {
     '--ov-lh': String(c.lineHeight),
     '--ov-gap': `${c.gap}px`,
     '--ov-radius': `${c.radius}px`,
+    '--ov-stroke-pad': `${strokePad}px`,
     '--ov-card-bg': hexToRgba(c.bgColor, c.bgOpacity)
   }
 
@@ -382,13 +500,6 @@ const viewportMaskStyle = computed((): Record<string, string> => {
   style.maskImage = mask
   style.WebkitMaskImage = mask
   return style
-})
-
-const trackTransformStyle = computed<Record<string, string>>(() => {
-  const px = Math.round(offsetPx.value * 100) / 100
-  return {
-    transform: isHorizontal.value ? `translate3d(${-px}px, 0, 0)` : `translate3d(0, ${-px}px, 0)`
-  }
 })
 
 const alignClass = computed(() => {
@@ -429,7 +540,7 @@ defineExpose({ reshuffle })
     <!-- 滚动视口 -->
     <div v-else ref="viewportRef" class="ov-viewport" :style="viewportMaskStyle">
       <!-- 纵向无缝轨道 -->
-      <div v-if="!isHorizontal" ref="trackRef" class="ov-track ov-track-vertical" :style="trackTransformStyle">
+      <div v-if="!isHorizontal" ref="trackRef" class="ov-track ov-track-vertical">
         <div
           v-for="row in renderedVerticalRows"
           :key="row.virtualIndex"
@@ -475,7 +586,7 @@ defineExpose({ reshuffle })
       </div>
 
       <!-- 横向无缝轨道 -->
-      <div v-else ref="trackRef" class="ov-track ov-track-horizontal" :style="trackTransformStyle">
+      <div v-else ref="trackRef" class="ov-track ov-track-horizontal">
         <div
           v-for="entry in renderedHorizontalItems"
           :key="entry.virtualIndex"
@@ -574,6 +685,7 @@ defineExpose({ reshuffle })
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  padding-inline: var(--ov-stroke-pad);
 }
 
 .ov-empty {
@@ -603,6 +715,8 @@ defineExpose({ reshuffle })
   flex-direction: column;
   gap: var(--ov-gap);
   width: 100%;
+  box-sizing: border-box;
+  padding-inline: var(--ov-stroke-pad);
 }
 
 .ov-track-horizontal {
@@ -611,6 +725,8 @@ defineExpose({ reshuffle })
   align-items: center;
   gap: var(--ov-gap);
   height: 100%;
+  box-sizing: border-box;
+  padding-block: var(--ov-stroke-pad);
   white-space: nowrap;
 }
 

@@ -5,6 +5,7 @@ import type { AppDeps } from './deps'
 import { ROOT_DIR } from './env'
 import { AppError } from './lib/errors'
 import { createAdminRoutes } from './modules/admin/routes'
+import { createAnnouncementRoutes } from './modules/announcements/routes'
 import { createAuthRoutes } from './modules/auth/routes'
 import { createBackupRoutes } from './modules/backups/routes'
 import { createImageRoutes } from './modules/images/routes'
@@ -67,6 +68,7 @@ export function createApp(deps: AppDeps) {
     .use(createImageRoutes(deps))
     .use(createImportRoutes(deps))
     .use(createSimpleImportRoutes(deps))
+    .use(createAnnouncementRoutes(deps))
     .use(createAdminRoutes(deps))
 }
 

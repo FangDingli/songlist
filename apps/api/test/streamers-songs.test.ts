@@ -289,4 +289,88 @@ describe('P1-5 / P1-6 主播配置与歌曲 CRUD / 排序 / 标签统计', () =>
     expect(ownBody.existsInOwn).toBe(true)
     expect(ownBody.items).toHaveLength(1)
   })
+
+  test('新增歌曲支持插入位置：默认末尾、开头与指定行后', async () => {
+    ctx = await createTestContext()
+    const admin = await seedDefaultAdmin(ctx)
+
+    expect(
+      (
+        await ctx.req('/api/admin/streamers', {
+          method: 'POST',
+          session: admin.session,
+          body: { id: 'pos', uid: '10009', title: '位置测试歌单' }
+        })
+      ).status
+    ).toBe(201)
+
+    // 1) 默认末尾依次插入 A、B
+    expect(
+      (
+        await ctx.req('/api/streamers/pos/songs', {
+          method: 'POST',
+          session: admin.session,
+          body: { title: '曲目A' }
+        })
+      ).status
+    ).toBe(201)
+    expect(
+      (
+        await ctx.req('/api/streamers/pos/songs', {
+          method: 'POST',
+          session: admin.session,
+          body: { title: '曲目B', insertPosition: 'end' }
+        })
+      ).status
+    ).toBe(201)
+
+    // 2) 插入开头：应为 [曲目Head, 曲目A, 曲目B]
+    expect(
+      (
+        await ctx.req('/api/streamers/pos/songs', {
+          method: 'POST',
+          session: admin.session,
+          body: { title: '曲目Head', insertPosition: 'start' }
+        })
+      ).status
+    ).toBe(201)
+
+    // 3) 插入第 2 行（曲目A）后面：应为 [曲目Head, 曲目A, 曲目Mid, 曲目B]
+    expect(
+      (
+        await ctx.req('/api/streamers/pos/songs', {
+          method: 'POST',
+          session: admin.session,
+          body: { title: '曲目Mid', insertPosition: 'after', insertAfterRow: 2 }
+        })
+      ).status
+    ).toBe(201)
+
+    // 4) 指定行号超过总数时回退到末尾：应为 [曲目Head, 曲目A, 曲目Mid, 曲目B, 曲目Tail]
+    expect(
+      (
+        await ctx.req('/api/streamers/pos/songs', {
+          method: 'POST',
+          session: admin.session,
+          body: { title: '曲目Tail', insertPosition: 'after', insertAfterRow: 999 }
+        })
+      ).status
+    ).toBe(201)
+
+    // 5) insertPosition='after' 但缺 insertAfterRow 返回 400
+    expect(
+      (
+        await ctx.req('/api/streamers/pos/songs', {
+          method: 'POST',
+          session: admin.session,
+          body: { title: '非法插入', insertPosition: 'after' }
+        })
+      ).status
+    ).toBe(400)
+
+    const listRes = await ctx.req('/api/streamers/pos/songs?all=true', { session: admin.session })
+    const listBody = (await listRes.json()) as { items: Array<{ title: string; position: number }> }
+    expect(listBody.items.map(s => s.title)).toEqual(['曲目Head', '曲目A', '曲目Mid', '曲目B', '曲目Tail'])
+    expect(listBody.items.map(s => s.position)).toEqual([10, 20, 30, 40, 50])
+  })
 })

@@ -3,17 +3,21 @@ import {
   AppstoreOutlined,
   AuditOutlined,
   CloudDownloadOutlined,
+  CoffeeOutlined,
   CustomerServiceOutlined,
   DownOutlined,
   HistoryOutlined,
+  InfoCircleOutlined,
   KeyOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuOutlined,
   MenuUnfoldOutlined,
+  NotificationOutlined,
   OrderedListOutlined,
   PlaySquareOutlined,
   QrcodeOutlined,
+  QuestionCircleOutlined,
   SearchOutlined,
   SettingOutlined,
   SwapOutlined,
@@ -24,11 +28,14 @@ import type { MenuProps } from 'antdv-next'
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AdminBanner from '../components/AdminBanner.vue'
+import AnnouncementCenter from '../components/AnnouncementCenter.vue'
 import ChangePasswordModal from '../components/ChangePasswordModal.vue'
 import DirtyBadge from '../components/DirtyBadge.vue'
+import OnboardingTour from '../components/OnboardingTour.vue'
 import PublishButton from '../components/PublishButton.vue'
 import StreamerAvatar from '../components/StreamerAvatar.vue'
 import StreamerQrModal from '../components/StreamerQrModal.vue'
+import SupportModal from '../components/SupportModal.vue'
 import ThemeColorPicker from '../components/ThemeColorPicker.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import { isDark } from '../composables/useTheme'
@@ -43,6 +50,9 @@ const drawerOpen = ref(false)
 const switcherOpen = ref(false)
 const switcherQuery = ref('')
 const qrOpen = ref(false)
+const supportOpen = ref(false)
+const tourRef = ref<InstanceType<typeof OnboardingTour> | null>(null)
+const tourActive = ref(false)
 
 const isAdmin = computed(() => auth.account?.role === 'admin')
 
@@ -113,6 +123,7 @@ const selectedMenuKeys = computed(() => {
   if (routeName.value === 'streamer-overlay') return ['overlay']
   if (routeName.value === 'streamer-backups') return ['backups']
   if (routeName.value === 'admin-accounts') return ['accounts']
+  if (routeName.value === 'admin-announcements') return ['announcements']
   if (routeName.value === 'admin-audit') return ['audit']
   return []
 })
@@ -197,6 +208,11 @@ const navMenuItems = computed<NonNullable<MenuProps['items']>>(() => {
           label: '账号管理'
         },
         {
+          key: 'announcements',
+          icon: () => h(NotificationOutlined),
+          label: '系统公告'
+        },
+        {
           key: 'audit',
           icon: () => h(AuditOutlined),
           label: '审计日志'
@@ -208,8 +224,8 @@ const navMenuItems = computed<NonNullable<MenuProps['items']>>(() => {
   return groups
 })
 
-const userDropdownMenu = computed<MenuProps>(() => ({
-  items: [
+const userDropdownMenu = computed<MenuProps>(() => {
+  const menuItems: NonNullable<MenuProps['items']> = [
     {
       key: 'uid-info',
       label: `B 站 UID：${auth.account?.uid ?? '—'}`,
@@ -220,6 +236,27 @@ const userDropdownMenu = computed<MenuProps>(() => ({
       key: 'pwd',
       icon: () => h(KeyOutlined),
       label: '修改密码'
+    }
+  ]
+
+  if (!isAdmin.value) {
+    menuItems.push({
+      key: 'tour',
+      icon: () => h(QuestionCircleOutlined),
+      label: '重看新手引导'
+    })
+  }
+
+  menuItems.push(
+    {
+      key: 'about',
+      icon: () => h(InfoCircleOutlined),
+      label: '关于项目'
+    },
+    {
+      key: 'support',
+      icon: () => h(CoffeeOutlined),
+      label: '支持作者'
     },
     { type: 'divider' },
     {
@@ -228,8 +265,10 @@ const userDropdownMenu = computed<MenuProps>(() => ({
       label: '退出登录',
       danger: true
     }
-  ]
-}))
+  )
+
+  return { items: menuItems }
+})
 
 async function syncCurrentStreamer() {
   const id = currentStreamerId.value
@@ -269,6 +308,7 @@ function handleMenuClick(info: { key: string | number }) {
   else if (key === 'overlay' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/overlay`)
   else if (key === 'backups' && currentStreamerId.value) go(`/streamers/${currentStreamerId.value}/backups`)
   else if (key === 'accounts') go('/admin/accounts')
+  else if (key === 'announcements') go('/admin/announcements')
   else if (key === 'audit') go('/admin/audit')
 }
 
@@ -291,9 +331,20 @@ function switchStreamer(targetId: string) {
   router.push(`/streamers/${targetId}/${suffix}`)
 }
 
+function replayTour() {
+  drawerOpen.value = false
+  tourRef.value?.start(true)
+}
+
 async function handleUserMenuClick(info: { key: string | number }) {
   if (info.key === 'pwd') {
     auth.passwordModalOpen = true
+  } else if (info.key === 'tour') {
+    replayTour()
+  } else if (info.key === 'about') {
+    go('/about')
+  } else if (info.key === 'support') {
+    supportOpen.value = true
   } else if (info.key === 'logout') {
     await logout()
     router.replace({ name: 'login' })
@@ -433,7 +484,7 @@ function handlePasswordChanged() {
         </div>
 
         <!-- 原生 Antdv-Next 内嵌导航菜单 -->
-        <div class="flex-1 overflow-y-auto py-2">
+        <div class="flex-1 overflow-y-auto py-2" data-tour="sidebar-nav">
           <AMenu
             mode="inline"
             :inlineCollapsed="siderCollapsed"
@@ -442,6 +493,43 @@ function handlePasswordChanged() {
             class="border-e-0! bg-transparent!"
             @click="handleMenuClick"
           />
+        </div>
+
+        <!-- 侧栏底部轻量区：支持作者与关于入口（一眼可见但不打扰歌曲维护） -->
+        <div class="px-3 pb-2.5 shrink-0">
+          <div v-if="!siderCollapsed" class="grid grid-cols-2 gap-1.5">
+            <AButton
+              size="small"
+              :type="routeName === 'about' ? 'primary' : 'default'"
+              :ghost="routeName === 'about'"
+              class="text-xs!"
+              @click="go('/about')"
+            >
+              <template #icon><InfoCircleOutlined /></template>
+              关于
+            </AButton>
+            <AButton size="small" class="text-xs!" @click="supportOpen = true">
+              <template #icon><CoffeeOutlined class="a-color-warning" /></template>
+              请喝咖啡
+            </AButton>
+          </div>
+          <div v-else class="flex flex-col items-center gap-1">
+            <ATooltip title="关于项目" placement="right">
+              <AButton
+                type="text"
+                size="small"
+                :class="routeName === 'about' ? 'a-color-primary!' : ''"
+                @click="go('/about')"
+              >
+                <template #icon><InfoCircleOutlined /></template>
+              </AButton>
+            </ATooltip>
+            <ATooltip title="支持作者 · 请喝咖啡" placement="right">
+              <AButton type="text" size="small" @click="supportOpen = true">
+                <template #icon><CoffeeOutlined class="a-color-warning" /></template>
+              </AButton>
+            </ATooltip>
+          </div>
         </div>
 
         <!-- 侧栏底部：外观模式与折叠控制 -->
@@ -503,7 +591,30 @@ function handlePasswordChanged() {
           />
         </div>
 
-        <div class="px-4 pt-3 border-t a-border-border-secondary">
+        <div class="px-4 pt-3 border-t a-border-border-secondary space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <AButton
+              size="small"
+              :type="routeName === 'about' ? 'primary' : 'default'"
+              :ghost="routeName === 'about'"
+              @click="go('/about')"
+            >
+              <template #icon><InfoCircleOutlined /></template>
+              关于
+            </AButton>
+            <AButton
+              size="small"
+              @click="
+                () => {
+                  drawerOpen = false
+                  supportOpen = true
+                }
+              "
+            >
+              <template #icon><CoffeeOutlined class="a-color-warning" /></template>
+              请喝咖啡
+            </AButton>
+          </div>
           <ThemeToggle variant="segmented" block />
         </div>
       </div>
@@ -563,12 +674,23 @@ function handlePasswordChanged() {
             </AButton>
           </ATooltip>
 
-          <PublishButton
+          <span
             v-if="currentStreamerId && !auth.account?.mustChangePassword"
-            :streamerId="currentStreamerId"
-            :dirty="currentDirty"
-            size="small"
-          />
+            data-tour="header-publish"
+            class="inline-flex items-center"
+          >
+            <PublishButton :streamerId="currentStreamerId" :dirty="currentDirty" size="small" />
+          </span>
+
+          <span v-if="!auth.account?.mustChangePassword" data-tour="header-help" class="inline-flex items-center gap-1">
+            <AnnouncementCenter :suppressAutoPopup="tourActive" />
+
+            <ATooltip v-if="!isAdmin" title="新手引导">
+              <AButton type="text" size="small" @click="replayTour">
+                <template #icon><QuestionCircleOutlined /></template>
+              </AButton>
+            </ATooltip>
+          </span>
 
           <ThemeColorPicker />
 
@@ -613,6 +735,10 @@ function handlePasswordChanged() {
     </ALayout>
 
     <ChangePasswordModal @changed="handlePasswordChanged" />
+
+    <OnboardingTour ref="tourRef" @activeChange="tourActive = $event" />
+
+    <SupportModal v-model:open="supportOpen" />
 
     <StreamerQrModal
       v-if="currentStreamerId"

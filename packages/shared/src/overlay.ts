@@ -65,11 +65,15 @@ export interface OverlayConfig {
   subColor: string
   /** 强调色（付费徽标与固定提示条，#RRGGBB） */
   accentColor: string
-  /** 复杂直播画面下的文字增强方式 */
+  /** 文字描边粗细（px，0 表示关闭，支持 0.5 步进，可与阴影叠加） */
+  strokeWidth: number
+  /** 文字描边颜色（#RRGGBB） */
+  strokeColor: string
+  /** 复杂直播画面下的文字增强方式（shadow 柔和阴影 / none 关闭；兼容历史 stroke 参数） */
   effect: OverlayTextEffect
-  /** 描边或阴影颜色（#RRGGBB） */
+  /** 阴影颜色（兼容历史描边颜色，#RRGGBB） */
   effectColor: string
-  /** 描边粗细或阴影强度（px） */
+  /** 阴影强度（兼容历史描边粗细，px） */
   effectSize: number
 
   /** 背景表面模式：transparent 纯透明 / panel 整体半透底板 / card 单条半透胶囊 */
@@ -84,12 +88,13 @@ export interface OverlayConfig {
 
 export const OVERLAY_LIMITS = {
   speed: { min: 10, max: 200 },
-  gap: { min: 4, max: 48 },
+  gap: { min: 0, max: 48 },
   padding: { min: 0, max: 48 },
   fade: { min: 0, max: 120 },
   size: { min: 12, max: 48 },
   subSize: { min: 10, max: 36 },
-  lineHeight: { min: 1.1, max: 2.0 },
+  lineHeight: { min: 0.8, max: 2.0 },
+  strokeWidth: { min: 0, max: 6 },
   effectSize: { min: 1, max: 6 },
   bgOpacity: { min: 0, max: 100 },
   radius: { min: 0, max: 24 },
@@ -107,7 +112,7 @@ export const DEFAULT_OVERLAY_CONFIG: OverlayConfig = {
   fade: 32,
   align: 'left',
 
-  showSinger: true,
+  showSinger: false,
   showLang: false,
   showGenre: false,
   showPaid: true,
@@ -128,6 +133,8 @@ export const DEFAULT_OVERLAY_CONFIG: OverlayConfig = {
   color: '#FFFFFF',
   subColor: '#D9E4FF',
   accentColor: '#FB7299',
+  strokeWidth: 0,
+  strokeColor: '#1F2937',
   effect: 'shadow',
   effectColor: '#000000',
   effectSize: 2,
@@ -159,6 +166,7 @@ export const OVERLAY_PRESETS: readonly OverlayPreset[] = [
       align: 'left',
       color: '#FFFFFF',
       subColor: '#D9E4FF',
+      strokeWidth: 0,
       effect: 'shadow',
       effectColor: '#000000',
       effectSize: 2,
@@ -177,9 +185,9 @@ export const OVERLAY_PRESETS: readonly OverlayPreset[] = [
       fade: 28,
       color: '#FFFFFF',
       subColor: '#FFE4EC',
-      effect: 'stroke',
-      effectColor: '#1F2937',
-      effectSize: 3,
+      strokeWidth: 2.5,
+      strokeColor: '#1F2937',
+      effect: 'none',
       bgMode: 'transparent'
     }
   },
@@ -196,6 +204,7 @@ export const OVERLAY_PRESETS: readonly OverlayPreset[] = [
       fade: 28,
       color: '#F8FAFC',
       subColor: '#CBD5E1',
+      strokeWidth: 0,
       effect: 'none',
       bgMode: 'panel',
       bgColor: '#0F172A',
@@ -214,9 +223,9 @@ export const OVERLAY_PRESETS: readonly OverlayPreset[] = [
       gap: 10,
       padding: 12,
       fade: 32,
-      showLang: true,
       color: '#FFFFFF',
       subColor: '#E2E8F0',
+      strokeWidth: 0,
       effect: 'none',
       bgMode: 'card',
       bgColor: '#1E293B',
@@ -239,6 +248,7 @@ export const OVERLAY_PRESETS: readonly OverlayPreset[] = [
       subSize: 13,
       color: '#FFFFFF',
       subColor: '#E2E8F0',
+      strokeWidth: 0,
       effect: 'shadow',
       effectColor: '#000000',
       effectSize: 2,
@@ -420,6 +430,14 @@ export function normalizeOverlayConfig(partial: Partial<OverlayConfig>): Overlay
     color: normalizeOverlayHex(partial.color, d.color),
     subColor: normalizeOverlayHex(partial.subColor, d.subColor),
     accentColor: normalizeOverlayHex(partial.accentColor, d.accentColor),
+    strokeWidth: clampNumber(
+      partial.strokeWidth,
+      OVERLAY_LIMITS.strokeWidth.min,
+      OVERLAY_LIMITS.strokeWidth.max,
+      d.strokeWidth,
+      1
+    ),
+    strokeColor: normalizeOverlayHex(partial.strokeColor, d.strokeColor),
     effect,
     effectColor: normalizeOverlayHex(partial.effectColor, d.effectColor),
     effectSize: clampNumber(
@@ -472,6 +490,8 @@ export function parseOverlayConfig(input: string | QueryReadable): OverlayConfig
     color: get('color') ?? d.color,
     subColor: get('subColor') ?? d.subColor,
     accentColor: get('accent') ?? d.accentColor,
+    strokeWidth: get('stroke') !== null ? Number(get('stroke')) : d.strokeWidth,
+    strokeColor: get('strokeColor') ?? d.strokeColor,
     effect: (get('effect') ?? undefined) as OverlayTextEffect | undefined,
     effectColor: get('effectColor') ?? d.effectColor,
     effectSize: get('effectSize') !== null ? Number(get('effectSize')) : d.effectSize,
@@ -535,6 +555,10 @@ export function encodeOverlayConfig(input: Partial<OverlayConfig>): string {
   setIfDiff('color', 'color')
   setIfDiff('subColor', 'subColor')
   setIfDiff('accent', 'accentColor')
+  setIfDiff('stroke', 'strokeWidth')
+  if (cfg.strokeWidth > 0) {
+    setIfDiff('strokeColor', 'strokeColor')
+  }
   setIfDiff('effect', 'effect')
   if (cfg.effect !== 'none') {
     setIfDiff('effectColor', 'effectColor')

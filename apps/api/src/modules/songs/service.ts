@@ -295,19 +295,62 @@ export async function createSong(
     const normalized = normalizeTitle(title)
     const now = nowIso()
 
-    const maxPosRow = deps.db
-      .select({ max: max(songs.position) })
-      .from(songs)
-      .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
-      .get()
-    const nextPos = (maxPosRow?.max ?? 0) + 10
+    const insertMode = input.insertPosition ?? 'end'
 
     const created = deps.db.transaction(tx => {
-      const row = tx
+      if (insertMode === 'end') {
+        const maxPosRow = tx
+          .select({ max: max(songs.position) })
+          .from(songs)
+          .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
+          .get()
+        const nextPos = (maxPosRow?.max ?? 0) + 10
+
+        const row = tx
+          .insert(songs)
+          .values({
+            streamerId,
+            position: nextPos,
+            title,
+            normalizedTitle: normalized,
+            singer: input.singer ?? '',
+            lang: input.lang ?? '',
+            genre: input.genre ?? '',
+            sc: input.sc ?? null,
+            paid: input.paid ?? null,
+            remark: input.remark ?? null,
+            video: input.video ?? null,
+            source: 'manual',
+            fieldProvenance: JSON.stringify(buildManualProvenance(input)),
+            createdAt: now,
+            updatedAt: now
+          })
+          .returning()
+          .get()
+
+        bumpDataRev(tx, streamerId, { songsUpdatedAt: today() })
+        return row
+      }
+
+      // 插入到开头或指定行后：读取当前有效歌曲顺序，拼接后按步长 10 规范化 position
+      const activeRows = tx
+        .select({ id: songs.id, position: songs.position })
+        .from(songs)
+        .where(and(eq(songs.streamerId, streamerId), isNull(songs.deletedAt)))
+        .orderBy(asc(songs.position), asc(songs.id))
+        .all()
+
+      const insertIdx =
+        insertMode === 'start' ? 0 : Math.min(activeRows.length, Math.max(0, input.insertAfterRow ?? activeRows.length))
+
+      const initialPos =
+        insertIdx >= activeRows.length ? (activeRows[activeRows.length - 1]?.position ?? 0) + 10 : (insertIdx + 1) * 10
+
+      const inserted = tx
         .insert(songs)
         .values({
           streamerId,
-          position: nextPos,
+          position: initialPos,
           title,
           normalizedTitle: normalized,
           singer: input.singer ?? '',
@@ -325,8 +368,28 @@ export async function createSong(
         .returning()
         .get()
 
+      if (insertIdx < activeRows.length) {
+        const ordered = [
+          ...activeRows.slice(0, insertIdx).map(r => ({ id: r.id, position: r.position })),
+          { id: inserted.id, position: initialPos },
+          ...activeRows.slice(insertIdx).map(r => ({ id: r.id, position: r.position }))
+        ]
+
+        for (let i = 0; i < ordered.length; i++) {
+          const item = ordered[i]!
+          const targetPos = (i + 1) * 10
+          if (item.position !== targetPos) {
+            tx.update(songs)
+              .set({ position: targetPos })
+              .where(and(eq(songs.id, item.id), eq(songs.streamerId, streamerId)))
+              .run()
+          }
+        }
+        inserted.position = (insertIdx + 1) * 10
+      }
+
       bumpDataRev(tx, streamerId, { songsUpdatedAt: today() })
-      return row
+      return inserted
     })
 
     const duplicates = findSameTitleIds(deps.db, streamerId, normalized, created.id)
