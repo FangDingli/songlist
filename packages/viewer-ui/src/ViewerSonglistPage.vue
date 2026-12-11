@@ -22,15 +22,13 @@ const props = withDefaults(
     songs: ViewerSong[]
     dark: boolean
     themeModeLabel?: string
-    /** 控制是否显示图片歌单 / 二维码入口按钮（后台预览可隐藏） */
-    showImageExport?: boolean
+    /** 控制是否显示二维码入口按钮（后台预览可隐藏） */
     showQrExport?: boolean
     /** 预览模式：强制以手机宽度（如 390px）或自适应渲染 */
     forceMobilePreview?: boolean
   }>(),
   {
     themeModeLabel: '切换明暗主题',
-    showImageExport: true,
     showQrExport: true,
     forceMobilePreview: false
   }
@@ -39,7 +37,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   cycleTheme: []
   openQr: []
-  openImageModal: []
 }>()
 
 /* ---------- 虚拟滚动常量（严格同步 ViewerSongCard 高度 90px + 间距 16px，宽屏紧凑排布 4~5 列） ---------- */
@@ -664,19 +661,6 @@ onBeforeUnmount(() => {
             <div class="vp-profile-tools">
               <div class="vp-tool-group">
                 <button
-                  v-if="showImageExport"
-                  type="button"
-                  class="vp-icon-btn"
-                  title="生成图片歌单"
-                  @click="emit('openImageModal')"
-                >
-                  <svg viewBox="0 0 24 24" class="vp-svg" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="3" width="18" height="18" rx="2" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" />
-                  </svg>
-                </button>
-                <button
                   v-if="showQrExport"
                   type="button"
                   class="vp-icon-btn"
@@ -923,8 +907,8 @@ onBeforeUnmount(() => {
       </button>
     </Transition>
 
-    <!-- Toast 轻提示 -->
-    <div class="vp-toast-stack" aria-live="polite">
+    <!-- Toast 轻提示（从下往上平滑滑入与渐隐） -->
+    <TransitionGroup name="vp-toast-up" tag="div" class="vp-toast-stack" aria-live="polite">
       <div
         v-for="t in toasts"
         :key="t.id"
@@ -933,7 +917,7 @@ onBeforeUnmount(() => {
       >
         {{ t.text }}
       </div>
-    </div>
+    </TransitionGroup>
   </div>
 </template>
 
@@ -1810,10 +1794,45 @@ onBeforeUnmount(() => {
   transform: translateY(-100%);
 }
 
+.vp-toast-up-enter-active {
+  transition:
+    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vp-toast-up-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.vp-toast-up-move {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vp-toast-up-enter-from {
+  opacity: 0;
+  transform: translateY(18px) scale(0.96);
+}
+
+.vp-toast-up-leave-to {
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vp-disc-ring,
   .vp-grid-shuffling .vsc-card {
     animation: none;
+  }
+  .vp-toast-up-enter-active,
+  .vp-toast-up-leave-active,
+  .vp-toast-up-move {
+    transition: opacity 0.15s ease;
+  }
+  .vp-toast-up-enter-from,
+  .vp-toast-up-leave-to {
+    transform: none;
   }
 }
 </style>

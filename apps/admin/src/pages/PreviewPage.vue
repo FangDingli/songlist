@@ -126,7 +126,6 @@ onMounted(() => {
         :meta="effectiveMeta"
         :songs="songs"
         :dark="previewDark"
-        :showImageExport="false"
         :showQrExport="false"
         @cycleTheme="previewDark = !previewDark"
       />
@@ -143,7 +142,6 @@ onMounted(() => {
           :meta="effectiveMeta"
           :songs="songs"
           :dark="previewDark"
-          :showImageExport="false"
           :showQrExport="false"
           forceMobilePreview
           @cycleTheme="previewDark = !previewDark"

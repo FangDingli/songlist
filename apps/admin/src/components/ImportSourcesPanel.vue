@@ -33,21 +33,17 @@ const SUPPORTED_PLATFORMS = [
   {
     name: 'songlist.cc / starlwr.com',
     color: 'blue',
-    examples: [
-      'https://shio.songlist.cc/',
-      'https://shiro.starlwr.com/',
-      'https://bot.starlwr.com/songlist?uid=514442152'
-    ]
+    examples: ['https://xxx.songlist.cc/', 'https://xxx.starlwr.com/', 'https://bot.starlwr.com/songlist?uid=11111111']
   },
   {
     name: '2some.ren',
     color: 'cyan',
-    examples: ['https://2some.ren/你的标识/songs']
+    examples: ['https://2some.ren/xxxx/songs']
   },
   {
     name: 'suki.live',
     color: 'purple',
-    examples: ['https://xitang.suki.live/']
+    examples: ['https://xxx.suki.live/']
   }
 ] as const
 
@@ -221,7 +217,7 @@ onMounted(() => {
           v-model:value="urlInput"
           size="large"
           :status="inputStatus"
-          placeholder="粘贴完整歌单网址，例如 https://shio.songlist.cc/ 或 https://xitang.suki.live/"
+          placeholder="粘贴完整歌单网址，例如 https://xxx.songlist.cc/ 或 https://xxx.suki.live/"
           @pressEnter="handleImportByUrl"
         >
           <template #prefix>

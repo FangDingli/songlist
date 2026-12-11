@@ -4,7 +4,6 @@ import { computed, onMounted, ref, shallowRef, watchEffect } from 'vue'
 import LandingPage from '@/components/LandingPage.vue'
 import OverlayPage from '@/components/OverlayPage.vue'
 import QrModal from '@/components/QrModal.vue'
-import SonglistImageModal from '@/components/SonglistImageModal.vue'
 import { useTheme } from '@/composables/useTheme'
 import { DATA_BASE_URL, FALLBACK_META, dataUrl } from '@/config'
 import type { Song, StreamerMeta } from '@/types'
@@ -111,7 +110,6 @@ const themeTitle = computed(() =>
 )
 
 const showQr = ref(false)
-const showImageModal = ref(false)
 const qrUrl = computed(() => `${location.origin}/${streamerId.value}`)
 </script>
 
@@ -129,7 +127,6 @@ const qrUrl = computed(() => `${location.origin}/${streamerId.value}`)
       :theme-mode-label="themeTitle"
       @cycle-theme="cycleMode"
       @open-qr="showQr = true"
-      @open-image-modal="showImageModal = true"
     >
       <template #footer="{ dataMeta }">
         <footer class="text-center px-16px pt-12px pb-32px text-12px text-text-secondary">
@@ -171,9 +168,6 @@ const qrUrl = computed(() => `${location.origin}/${streamerId.value}`)
       :title="meta.title"
       @close="showQr = false"
     />
-
-    <!-- 图片歌单生成 -->
-    <SonglistImageModal :open="showImageModal" :songs="songs" :meta="meta" @close="showImageModal = false" />
   </template>
 
   <div v-else class="min-h-screen bg-bg-base flex items-center justify-center p-24px">

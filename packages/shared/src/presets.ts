@@ -20,7 +20,7 @@ export const PRESET_LANGUAGES: readonly string[] = [
   '潮语',
   '泰语',
   '纯音乐',
-  '其他',
+  '其他'
 ]
 
 /** 树形歌曲曲风 / 分类预设（按用途分组，供歌曲编辑页「更多」弹窗选择） */
@@ -73,20 +73,20 @@ export const PRESET_GENRE_GROUPS: readonly PresetGenreGroup[] = [
       '配音',
       '方言',
       '约德尔',
-      '其他',
-    ],
+      '其他'
+    ]
   },
   {
     label: '声音分类',
-    items: ['安静', '适中', '较吵'],
+    items: ['安静', '适中', '较吵']
   },
   {
     label: '音高分类',
-    items: ['高音', '中音', '低音'],
+    items: ['高音', '中音', '低音']
   },
   {
     label: '小众分类',
-    items: ['甜歌', '苦情', '推荐', '招牌', '小众'],
+    items: ['甜歌', '苦情', '推荐', '招牌', '小众']
   },
   {
     label: 'QQ音乐分类',
@@ -107,9 +107,9 @@ export const PRESET_GENRE_GROUPS: readonly PresetGenreGroup[] = [
       'World Music',
       'Alternative',
       'Animation',
-      'Country',
-    ],
-  },
+      'Country'
+    ]
+  }
 ]
 
 /** 新歌单无历史数据时用于兜底的默认高频曲风 */
@@ -123,5 +123,5 @@ export const DEFAULT_QUICK_GENRES: readonly string[] = [
   '摇滚',
   '治愈',
   '弹唱',
-  '动漫',
+  '动漫'
 ]

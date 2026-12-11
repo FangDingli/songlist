@@ -155,7 +155,7 @@ export function computeViewerTheme(
     '--v-bili-bg': dark ? 'rgba(251, 114, 153, 0.18)' : 'rgba(251, 114, 153, 0.12)',
     '--v-bili-border': dark ? 'rgba(251, 114, 153, 0.34)' : 'rgba(251, 114, 153, 0.24)',
 
-    /* 同步旧版 tokens.css 语义变量，保证 QrModal / SonglistImageModal / LandingPage 兼容 */
+    /* 同步旧版 tokens.css 语义变量，保证 QrModal / LandingPage 兼容 */
     '--brand': brandTriplet,
     '--brand-strong': strongTriplet,
     '--on-brand': onBrandTriplet,
